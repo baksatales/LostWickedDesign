@@ -1,5 +1,10 @@
 export const SAMPLE_SESSION_KEY = "baksa-sample-account-session";
 
+/** Thrown when sampleApi is called but a real Supabase session is active — callers should silently ignore this. */
+export class SampleApiSkippedError extends Error {
+  constructor() { super('sample-api-skipped'); }
+}
+
 export async function submitSampleCorporateEnquiry(input: {
   purpose: string; qty: number; budgetPaise: number; neededBy: string; name: string; company: string; contact: string;
 }) {
@@ -15,6 +20,10 @@ export async function submitSampleCorporateEnquiry(input: {
 }
 
 export async function sampleApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // Skip silently when a real Supabase user is signed in — no sample workspace applies.
+  const hasSupabaseSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  if (hasSupabaseSession) throw new SampleApiSkippedError();
+
   let token: string | null = null;
   try {
     token = localStorage.getItem(SAMPLE_SESSION_KEY);

@@ -6,6 +6,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 
 import './demo/approved.css';
 import './premium-refinements.css';
+import './baksa.css';
 
 const apiUrl = import.meta.env.VITE_API_URL as string | undefined;
 if (apiUrl) setBaseUrl(apiUrl);

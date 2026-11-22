@@ -5,8 +5,47 @@ import {
   setReviewCheck, spotChecks, subscribe, update,
 } from '../store';
 import { longDate, shortDate } from './maker';
-import { sampleApi } from '../sample-api';
+import { sampleApi, SampleApiSkippedError } from '../sample-api';
 import type { DemoEnquiry, DemoOrder, DemoProduct } from '../catalog';
+
+/** Blank pre-seeded demo products and orders when a real admin user is signed in. */
+function clearAdminDemoData() {
+  const hasSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  if (!hasSession) return;
+  // Also wipe the persisted store so a hard reload doesn't restore demo data.
+  localStorage.removeItem('baksa-approved-demo-v1');
+  update(state => ({ ...state, orders: [], products: [] }));
+}
+
+/**
+ * Run on every admin page for real Supabase users.
+ * Hides the "Sample data" chip, zeros sidebar badges, and clears all
+ * hardcoded .li rows so no Tathaastu/demo data leaks through.
+ * Called from hydrateChrome (chrome.ts) for the kind='admin' case.
+ */
+export function clearAdminSampleData(root: HTMLElement) {
+  const hasSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  if (!hasSession) return;
+  // Hide the sample badge chip present in every admin template header
+  $$(root, '.sample').forEach(el => { (el as HTMLElement).style.display = 'none'; });
+  // Zero sidebar badge counts
+  $$(root, 'aside nav a .ct').forEach(ct => { ct.textContent = '0'; });
+  // Remove all hardcoded list rows (.li) in the main content area
+  $$(root, 'main .li').forEach(li => li.remove());
+  // Zero .card.stat n/d values
+  $$(root, '.card.stat').forEach(card => {
+    const n = $(card as HTMLElement, '.n'); if (n) n.textContent = '—';
+    const d = $(card as HTMLElement, '.d'); if (d) d.textContent = '';
+  });
+  // Zero bottom quick-link cards (.serif number + sub-label)
+  $$(root, 'a.card').forEach(card => {
+    const serif = $(card as HTMLElement, '.serif'); if (serif) serif.textContent = '—';
+    const sub = $(card as HTMLElement, '.xs.muted'); if (sub) sub.textContent = '';
+  });
+}
+
+/** @deprecated use clearAdminSampleData */
+function clearAdminSidebarBadges(root: HTMLElement) { clearAdminSampleData(root); }
 
 /** Generic two-state pill group (period switches): the odd-one-out style is "active". */
 export function wirePeriodGroups(ctx: Ctx) {
@@ -25,6 +64,48 @@ export function wirePeriodGroups(ctx: Ctx) {
 /* ------------------------------------------------------------------ Overview */
 export function hydrateAdminOverview(ctx: Ctx) {
   wirePeriodGroups(ctx);
+  clearAdminDemoData();
+  clearAdminSidebarBadges(ctx.root);
+  // Zero out hardcoded stat card values before sample API resolves.
+  const hasSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  if (hasSession) {
+    $$(ctx.root, '.card.stat').forEach(card => {
+      const n = $(card as HTMLElement, '.n'); if (n) n.textContent = '—';
+      const d = $(card as HTMLElement, '.d'); if (d) d.textContent = 'Loading…';
+    });
+    // Hide the "Sample data" badge — real account, not Tathaastu demo
+    $$(ctx.root, '.sample').forEach(el => { (el as HTMLElement).style.display = 'none'; });
+    // Clear hardcoded "Needs your attention" items and pill
+    const attentionCard = $$(ctx.root, '.card').find(c => $(c as HTMLElement, 'h3')?.textContent?.includes('Needs your attention')) as HTMLElement | undefined;
+    if (attentionCard) {
+      $$(attentionCard, '.li').forEach(li => li.remove());
+      const pill = $(attentionCard, '.pill'); if (pill) pill.textContent = '0 things';
+    }
+    // Clear hardcoded "Best sellers" items
+    const bestCard = $$(ctx.root, '.card').find(c => $(c as HTMLElement, 'h3')?.textContent?.includes('Best sellers')) as HTMLElement | undefined;
+    if (bestCard) $$(bestCard, '.li').forEach(li => li.remove());
+    // Clear hardcoded "Latest activity" items
+    const activityCard = $$(ctx.root, '.card').find(c => $(c as HTMLElement, 'h3')?.textContent?.includes('Latest activity')) as HTMLElement | undefined;
+    if (activityCard) $$(activityCard, '.li').forEach(li => li.remove());
+    // Clear "Sales, last 8 weeks" chart card: zero the big number and hide the SVG
+    const salesChartCard = $$(ctx.root, '.card').find(c => $(c as HTMLElement, 'h3')?.textContent?.includes('Sales, last 8 weeks')) as HTMLElement | undefined;
+    if (salesChartCard) {
+      const big = $(salesChartCard, '.serif'); if (big) big.textContent = '—';
+      const trend = salesChartCard.querySelector<HTMLElement>('.up'); if (trend) trend.remove();
+      const svg = salesChartCard.querySelector<SVGElement>('svg'); if (svg) svg.style.display = 'none';
+    }
+    // Clear "Gifting moods picked" bars
+    const moodsCard = $$(ctx.root, '.card').find(c => $(c as HTMLElement, 'h3')?.textContent?.includes('Gifting moods')) as HTMLElement | undefined;
+    if (moodsCard) {
+      moodsCard.querySelectorAll<HTMLElement>('.bar i').forEach(bar => { bar.style.width = '0%'; });
+      moodsCard.querySelectorAll<HTMLElement>('.muted').forEach(el => { el.textContent = '—'; });
+    }
+    // Zero bottom quick-stat cards (Listing reviews=6, Vendor apps=3, Corporate=2, Journal, Buzz Lab, Launch checks)
+    $$(ctx.root, 'a.card').forEach(card => {
+      const serif = $(card as HTMLElement, '.serif'); if (serif) serif.textContent = '—';
+      const sub = $(card as HTMLElement, '.xs.muted'); if (sub) sub.textContent = '';
+    });
+  }
   const paint = () => {
     const s = getState();
     const live = s.products.filter(p => p.status === 'live').length; const makers = s.makers.filter(m => m.published).length;
@@ -89,6 +170,7 @@ export function hydrateAdminOverview(ctx: Ctx) {
       });
     })
     .catch(error => {
+      if (error instanceof SampleApiSkippedError) return;
       const msg = document.createElement('p'); msg.setAttribute('role', 'alert');
       msg.textContent = error instanceof Error ? error.message : 'Admin overview could not be loaded.';
       msg.setAttribute('style', 'padding:12px;color:#8E2A22;background:#F7D9CF;border-radius:12px');
@@ -99,6 +181,8 @@ export function hydrateAdminOverview(ctx: Ctx) {
 /* ------------------------------------------------------------------ Reviews */
 export function hydrateAdminReviews(ctx: Ctx) {
   const { root } = ctx;
+  clearAdminDemoData();
+  clearAdminSidebarBadges(root);
   const tabs = $$<HTMLButtonElement>(root, 'div[aria-label="Review type"] button');
   const tA = styleOf(tabs[0]), tI = styleOf(tabs[1]);
   const section = tabs[0].parentElement!.nextElementSibling as HTMLElement;
@@ -253,7 +337,7 @@ export function hydrateAdminReviews(ctx: Ctx) {
       render();
     })
     .catch(error => {
-      if (!reviewsAlive) return;
+      if (!reviewsAlive || error instanceof SampleApiSkippedError) return;
       flash = error instanceof Error ? error.message : 'Sample review items could not be loaded.';
       render();
     });
@@ -318,6 +402,8 @@ export function hydrateAdminReviews(ctx: Ctx) {
 /* ------------------------------------------------------------------ Orders and payouts */
 export function hydrateAdminOrders(ctx: Ctx) {
   const { root } = ctx;
+  clearAdminDemoData();
+  clearAdminSidebarBadges(root);
   const table = $(root, 'main table')!;
   const wrap = document.createElement('div'); wrap.setAttribute('data-bt-scroll', ''); wrap.style.overflowX = 'auto'; table.replaceWith(wrap); wrap.appendChild(table);
   const tbody = $(table, 'tbody')!; const rows = $$<HTMLTableRowElement>(tbody, 'tr');
@@ -326,12 +412,12 @@ export function hydrateAdminOrders(ctx: Ctx) {
   rows.forEach(r => { const c = $(r, 'td:last-child span'); if (c) chipStyle[norm(c.textContent)] = styleOf(c); });
   const show = $<HTMLSelectElement>(root, 'main select')!; tid(show, 'select-order-filter');
   ['all', 'attention', 'delivered'].forEach((v, i) => (show.options[i].value = v));
-  const runSec = byText(root, 'p', 'This payout run')!.closest('section')!;
-  const runRows = $$<HTMLElement>(runSec, ':scope > div').filter(d => $(d, 'button'));
-  const runTpl = cloneEl(runRows[0]); const runHost = runRows[0].parentElement!;
+  const runSec = byText(root, 'p', 'This payout run')?.closest('section') ?? null;
+  const runRows = runSec ? $$<HTMLElement>(runSec, ':scope > div').filter(d => $(d, 'button')) : [];
+  const runTpl = runRows[0] ? cloneEl(runRows[0]) : null; const runHost = runRows[0]?.parentElement ?? null;
   runRows.forEach(r => r.remove());
-  const h2 = $(runSec, 'h2'); const rates = $(runSec, 'a[href="#rates"]'); tid(rates, 'link-edit-rates');
-  on(ctx, rates, 'click', e => { e.preventDefault(); e.stopPropagation(); ctx.navigate('/admin/academy'); });
+  const h2 = runSec ? $(runSec, 'h2') : null; const rates = runSec ? $(runSec, 'a[href="#rates"]') : null; if (rates) tid(rates, 'link-edit-rates');
+  if (rates) on(ctx, rates, 'click', e => { e.preventDefault(); e.stopPropagation(); ctx.navigate('/admin/academy'); });
   let serverReady = false;
   let alive = true;
   type ServerOrder = {
@@ -406,33 +492,35 @@ export function hydrateAdminOrders(ctx: Ctx) {
     }));
     const runs = payoutData?.runs ?? [];
     if (h2) h2.textContent = runs[0] ? longDate(runs[0].date.slice(0, 10)).replace(/ (\w{3})$/, (m, mo) => ` ${({ Nov: 'November', Dec: 'December', Oct: 'October' } as Record<string, string>)[mo] ?? mo}`) : payoutData ? 'Nothing due' : 'Loading weekly payout runs';
-    $$(runHost, '[data-run]').forEach(x => x.remove());
-    const anchor = runHost.lastElementChild?.nextSibling ?? null;
-    const items = [
-      ...runs.map(r => ({ makerId: r.makerId, brand: r.makerBrand, date: r.date, orderIds: r.orderIds, grossPaise: r.split.grossPaise, payoutPaise: r.split.payoutPaise, isPaid: false })),
-      ...(payoutData?.paidRuns ?? []).map(r => ({ makerId: r.makerId, brand: r.makerBrand, date: r.date, orderIds: r.orderIds, grossPaise: r.grossPaise, payoutPaise: r.payoutPaise, isPaid: true })),
-    ];
-    items.forEach(r => {
-      const uiMakerId = makerKey(r.makerId);
-      const el = cloneEl(runTpl); el.setAttribute('data-run', uiMakerId); tid(el, `row-payout-${uiMakerId}${r.isPaid ? '-paid' : ''}`);
-      const leaf = $$(el, 'span').filter(x => !x.children.length);
-      leaf[0].textContent = r.brand; leaf[1].textContent = `${r.orderIds.length} order${r.orderIds.length === 1 ? '' : 's'}, customers paid ${formatINR(r.grossPaise)}`; leaf[2].textContent = formatINR(r.payoutPaise);
-      const b = $<HTMLButtonElement>(el, 'button')!; tid(b, `button-mark-paid-${uiMakerId}`);
-      if (r.isPaid) { b.textContent = 'Paid'; b.disabled = true; b.style.opacity = '.6'; el.setAttribute('data-paid', 'true'); tid(b, `status-paid-${uiMakerId}`); }
-      else b.onclick = async () => {
-        b.disabled = true;
-        try {
-          const date = r.date.slice(0, 10);
-          await sampleApi(`/sample/admin/payouts/${encodeURIComponent(r.makerId)}/${date}/paid`, { method: 'POST' });
-          payoutData = await sampleApi('/sample/admin/payouts');
-          render();
-        } catch (error) {
-          b.disabled = false;
-          fieldError(el, error instanceof Error ? error.message : 'Payout was not recorded.', `error-payout-${uiMakerId}`);
-        }
-      };
-      runHost.insertBefore(el, anchor);
-    });
+    if (runHost && runTpl) {
+      $$(runHost, '[data-run]').forEach(x => x.remove());
+      const anchor = runHost.lastElementChild?.nextSibling ?? null;
+      const items = [
+        ...runs.map(r => ({ makerId: r.makerId, brand: r.makerBrand, date: r.date, orderIds: r.orderIds, grossPaise: r.split.grossPaise, payoutPaise: r.split.payoutPaise, isPaid: false })),
+        ...(payoutData?.paidRuns ?? []).map(r => ({ makerId: r.makerId, brand: r.makerBrand, date: r.date, orderIds: r.orderIds, grossPaise: r.grossPaise, payoutPaise: r.payoutPaise, isPaid: true })),
+      ];
+      items.forEach(r => {
+        const uiMakerId = makerKey(r.makerId);
+        const el = cloneEl(runTpl); el.setAttribute('data-run', uiMakerId); tid(el, `row-payout-${uiMakerId}${r.isPaid ? '-paid' : ''}`);
+        const leaf = $$(el, 'span').filter(x => !x.children.length);
+        leaf[0].textContent = r.brand; leaf[1].textContent = `${r.orderIds.length} order${r.orderIds.length === 1 ? '' : 's'}, customers paid ${formatINR(r.grossPaise)}`; leaf[2].textContent = formatINR(r.payoutPaise);
+        const b = $<HTMLButtonElement>(el, 'button')!; tid(b, `button-mark-paid-${uiMakerId}`);
+        if (r.isPaid) { b.textContent = 'Paid'; b.disabled = true; b.style.opacity = '.6'; el.setAttribute('data-paid', 'true'); tid(b, `status-paid-${uiMakerId}`); }
+        else b.onclick = async () => {
+          b.disabled = true;
+          try {
+            const date = r.date.slice(0, 10);
+            await sampleApi(`/sample/admin/payouts/${encodeURIComponent(r.makerId)}/${date}/paid`, { method: 'POST' });
+            payoutData = await sampleApi('/sample/admin/payouts');
+            render();
+          } catch (error) {
+            b.disabled = false;
+            fieldError(el, error instanceof Error ? error.message : 'Payout was not recorded.', `error-payout-${uiMakerId}`);
+          }
+        };
+        runHost.insertBefore(el, anchor);
+      });
+    }
   };
   on(ctx, show, 'change', render);
   render();
@@ -448,7 +536,7 @@ export function hydrateAdminOrders(ctx: Ctx) {
       update(state => ({ ...state, orders: remote }));
     })
     .catch(error => {
-      if (!alive) return;
+      if (!alive || error instanceof SampleApiSkippedError) return;
       const p = document.createElement('p'); p.setAttribute('role', 'alert');
       p.textContent = error instanceof Error ? error.message : 'Could not load server orders.';
       p.style.cssText = 'padding: 12px; color: #8E2A22; background: #F7D9CF; border-radius: 12px;';
@@ -460,6 +548,8 @@ export function hydrateAdminOrders(ctx: Ctx) {
 /* ------------------------------------------------------------------ Enquiries */
 export function hydrateAdminEnquiries(ctx: Ctx) {
   const { root } = ctx;
+  clearAdminDemoData();
+  clearAdminSidebarBadges(root);
   const arts = $$<HTMLElement>(root, 'main article');
   const main = arts[0]; const acme = arts[1];
   const stats = $$(root, 'main section > div');
@@ -620,13 +710,15 @@ export function hydrateAdminEnquiries(ctx: Ctx) {
         ],
       }));
     })
-    .catch(error => { msg = error instanceof Error ? error.message : 'Corporate enquiries could not be loaded.'; render(); });
+    .catch(error => { if (!(error instanceof SampleApiSkippedError)) { msg = error instanceof Error ? error.message : 'Corporate enquiries could not be loaded.'; render(); } });
 }
 
 /* ------------------------------------------------------------------ Academy and settings */
 export function hydrateAdminAcademy(ctx: Ctx) {
   const { root } = ctx;
   wirePeriodGroups(ctx);
+  clearAdminDemoData();
+  clearAdminSidebarBadges(root);
   const table = $(root, 'main table');
   if (table) { const w = document.createElement('div'); w.setAttribute('data-bt-scroll', ''); w.style.overflowX = 'auto'; table.replaceWith(w); w.appendChild(table); }
   const prop = byText(root, 'p', 'Shape a soy wax lotus');
@@ -705,7 +797,7 @@ export function hydrateAdminAcademy(ctx: Ctx) {
   });
   void sampleApi<AcademySalesData>('/sample/admin/academy')
     .then(paintAcademySales)
-    .catch(error => { salesHost.setAttribute('role', 'alert'); salesHost.textContent = error instanceof Error ? error.message : 'Class sales could not be loaded.'; });
+    .catch(error => { if (!(error instanceof SampleApiSkippedError)) { salesHost.setAttribute('role', 'alert'); salesHost.textContent = error instanceof Error ? error.message : 'Class sales could not be loaded.'; } });
   const proposalPanel = byText(root, 'h2', 'Class proposals')?.parentElement;
   if (proposalPanel) {
     let submittedHost = $(proposalPanel, '[data-testid="submitted-class-proposals"]');

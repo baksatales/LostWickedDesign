@@ -5,9 +5,14 @@
 import { $, $$, ARVO, type Ctx, fieldError, norm, on, setStyle, styleOf, tid } from './dom';
 import { routeHref } from './templates';
 import { bagCount, getState, normalisePhone, setBagOpen, subscribe, update } from './store';
+import { clearAdminSampleData } from './pages/admin';
 
 // Each approved screen embeds its own exact chrome, sometimes with small
 // page-specific differences. Share the behavior below, never replace that
+
+let _portalUser: string | null = null;
+export function setPortalUser(email: string | null) { _portalUser = email; }
+export function getPortalUser(): string | null { return _portalUser; }
 // markup with the standalone Header/Footer/Nav examples.
 
 /** Active link styling in the sidebars: the approved markup marks one link differently. */
@@ -50,50 +55,73 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
       }
     }
     sidebarActive(root, ctx.path);
+    // Replace hardcoded name in sidebar footer with the signed-in user's email
+    if (_portalUser) {
+      const meDiv = $(root, '.me');
+      if (meDiv) {
+        const nameEl = meDiv.querySelector<HTMLElement>('div > div:first-child');
+        const avEl = meDiv.querySelector<HTMLElement>('.av');
+        const initial = _portalUser[0].toUpperCase();
+        const display = _portalUser.includes('@') ? _portalUser.split('@')[0] : _portalUser;
+        if (nameEl) nameEl.textContent = display;
+        if (avEl) avEl.textContent = initial;
+      }
+      // Replace greeting text e.g. "Good afternoon, Preeti"
+      const greeting = $(root, '.eb');
+      if (greeting && greeting.textContent?.includes(',')) {
+        const timeOfDay = greeting.textContent.split(',')[0];
+        const display = _portalUser.includes('@') ? _portalUser.split('@')[0] : _portalUser;
+        greeting.textContent = `${timeOfDay}, ${display}`;
+      }
+    }
     const aside = $(root, 'aside');
     const nav = aside && $(aside, 'nav');
-    if (kind === 'admin' && nav && !nav.querySelector('[data-route="/admin/launch"]')) {
-      const templateLink = nav.querySelector('a');
-      if (templateLink) {
-        const link = templateLink.cloneNode(true) as HTMLAnchorElement;
-        link.textContent = 'Launch checks · real account';
-        link.setAttribute('href', routeHref('/admin/launch'));
-        link.setAttribute('data-route', '/admin/launch');
+    if (kind === 'admin' && nav) {      // Fix every hardcoded admin-*.html href in the sidebar to its SPA route.
+      const ADMIN_HREF_MAP: Record<string, string> = {
+        'admin.html': '/admin',
+        'admin-orders.html': '/admin/orders',
+        'admin-payouts.html': '/admin/payouts',
+        'admin-products.html': '/admin/products',
+        'admin-listing-reviews.html': '/admin/reviews',
+        'admin-coupons.html': '/admin/coupons',
+        'admin-makers.html': '/admin/makers',
+        'admin-vendor-applications.html': '/admin/makers/applications',
+        'admin-customers.html': '/admin/customers',
+        'admin-corporate-enquiries.html': '/admin/enquiries',
+        'admin-journal.html': '/admin/journal',
+        'admin-media.html': '/admin/media',
+        'admin-buzz-lab.html': '/admin/buzz-lab',
+        'admin-kala-samagam.html': '/admin/kala-samagam',
+        'admin-analytics.html': '/admin/analytics',
+        'admin-bea.html': '/admin/bea',
+        'admin-launch-checks.html': '/admin/launch',
+        'admin-team.html': '/admin/team',
+        'admin-settings.html': '/admin/settings',
+        'admin-dev-requests.html': '/admin/dev',
+      };
+      $$<HTMLAnchorElement>(nav, 'a').forEach(a => {
+        const rawHref = a.getAttribute('href') ?? '';
+        const route = ADMIN_HREF_MAP[rawHref];
+        if (route) {
+          a.setAttribute('href', routeHref(route));
+          a.setAttribute('data-route', route);
+        }
+      });
+      // Inject extra links that don't exist in the template
+      const addLink = (text: string, route: string) => {
+        if ($$<HTMLAnchorElement>(nav, 'a').some(l => l.getAttribute('data-route') === route)) return;
+        const tpl = nav.querySelector('a');
+        if (!tpl) return;
+        const link = tpl.cloneNode(true) as HTMLAnchorElement;
+        link.textContent = text;
+        link.setAttribute('href', routeHref(route));
+        link.setAttribute('data-route', route);
         nav.appendChild(link);
-      }
-    }
-    if (kind === 'admin' && nav && !$$<HTMLAnchorElement>(nav, 'a').some(link => norm(link.textContent) === 'Coupons')) {
-      const templateLink = $$<HTMLAnchorElement>(nav, 'a').find(link => norm(link.textContent) === 'Academy')
-        ?? $$<HTMLAnchorElement>(nav, 'a').at(-1);
-      if (templateLink) {
-        const couponLink = templateLink.cloneNode(true) as HTMLAnchorElement;
-        couponLink.textContent = 'Coupons';
-        couponLink.setAttribute('href', routeHref('/admin/coupons'));
-        couponLink.setAttribute('data-route', '/admin/coupons');
-        nav.appendChild(couponLink);
-      }
-    }
-    if (kind === 'admin' && nav && !$$<HTMLAnchorElement>(nav, 'a').some(link => norm(link.textContent) === 'Blog')) {
-      const templateLink = $$<HTMLAnchorElement>(nav, 'a').find(link => norm(link.textContent) === 'Academy')
-        ?? $$<HTMLAnchorElement>(nav, 'a').at(-1);
-      if (templateLink) {
-        const blogLink = templateLink.cloneNode(true) as HTMLAnchorElement;
-        blogLink.textContent = 'Blog';
-        blogLink.setAttribute('href', routeHref('/admin/blog'));
-        blogLink.setAttribute('data-route', '/admin/blog');
-        nav.appendChild(blogLink);
-      }
-    }
-    if (kind === 'admin' && nav && !$$<HTMLAnchorElement>(nav, 'a').some(link => norm(link.textContent).startsWith('Site Studio'))) {
-      const templateLink = $$<HTMLAnchorElement>(nav, 'a').find(link => norm(link.textContent) === 'Academy')
-        ?? $$<HTMLAnchorElement>(nav, 'a').at(-1);
-      if (templateLink) {
-        const siteLink = templateLink.cloneNode(true) as HTMLAnchorElement;
-        siteLink.textContent = 'Site Studio · secure';
-        siteLink.setAttribute('href', routeHref('/admin/site'));
-        siteLink.setAttribute('data-route', '/admin/site');
-        nav.appendChild(siteLink);
-      }
+      };
+      addLink('Coupons', '/admin/coupons');
+      addLink('Blog', '/admin/blog');
+      // Clear all sample data for real users on every admin page
+      clearAdminSampleData(root);
     }
     if (aside && nav) {
       aside.setAttribute('data-bt-sidebar', kind);
@@ -117,6 +145,52 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
     const ask = $(root, 'aside a[href="#ask"]');
     if (ask) { tid(ask, 'link-ask-sahayak'); ask.setAttribute('href', routeHref('/maker/sahayak')); ask.setAttribute('data-route', '/maker/sahayak'); on(ctx, ask, 'click', e => { e.preventDefault(); ctx.navigate('/maker/sahayak'); }); }
   }
+
+  // Fix studio-*.html hrefs on any page (Studio pages use kind='none' so they aren't caught by the admin block).
+  const STUDIO_HREF_MAP: Record<string, string> = {
+    'studio.html': '/studio',
+    'studio-brand.html': '/studio/brand',
+    'studio-look-and-feel.html': '/studio/look-and-feel',
+    'studio-navigation.html': '/studio/navigation',
+    'studio-announcements.html': '/studio/announcements',
+    'studio-pages.html': '/studio/pages',
+    'studio-page-landing.html': '/studio/page/landing',
+    'studio-page-home.html': '/studio/page/home',
+    'studio-page-shop.html': '/studio/page/shop',
+    'studio-page-product.html': '/studio/page/product',
+    'studio-page-maker.html': '/studio/page/maker',
+    'studio-page-makers.html': '/studio/page/makers',
+    'studio-page-gifting-studio.html': '/studio/page/gifting-studio',
+    'studio-page-gifting-edit.html': '/studio/page/gifting-edit',
+    'studio-page-gifting-moods.html': '/studio/page/gifting-moods',
+    'studio-gifting-moods.html': '/studio/gifting-moods',
+    'studio-page-journal.html': '/studio/page/journal',
+    'studio-stories.html': '/studio/stories',
+    'studio-edits.html': '/studio/edits',
+    'studio-page-buzz-lab.html': '/studio/page/buzz-lab',
+    'studio-page-dsdt.html': '/studio/page/dsdt',
+    'studio-page-kala.html': '/studio/page/kala',
+    'studio-page-about.html': '/studio/page/about',
+    'studio-page-sell.html': '/studio/page/sell',
+    'studio-page-account.html': '/studio/page/account',
+    'studio-page-faqs.html': '/studio/page/faqs',
+    'studio-page-contact.html': '/studio/page/contact',
+    'studio-page-checkout.html': '/studio/page/checkout',
+    'studio-page-policies.html': '/studio/page/policies',
+    'studio-bea.html': '/studio/bea',
+    'studio-seo.html': '/studio/seo',
+    'studio-messages.html': '/studio/messages',
+    'studio-ai-writing.html': '/studio/ai-writing',
+    'studio-versions.html': '/studio/versions',
+  };
+  $$<HTMLAnchorElement>(root, 'a').forEach(a => {
+    const rawHref = a.getAttribute('href') ?? '';
+    const route = STUDIO_HREF_MAP[rawHref];
+    if (route) {
+      a.setAttribute('href', routeHref(route));
+      a.setAttribute('data-route', route);
+    }
+  });
 
   if (kind === 'store') {
     $$<HTMLAnchorElement>(root, 'a').forEach(a => {

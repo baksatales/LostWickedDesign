@@ -73,6 +73,8 @@ async function sendToOllama(messages: ChatMessage[]): Promise<string> {
   return data.reply ?? '';
 }
 
+const BEA_BASE = `${import.meta.env.BASE_URL}images/baksa/bea`.replace(/\/+/g, '/').replace(/\/$/, '');
+
 export function BeaWidget({ autoOpenKey = '', autoOpenDetail = {} }: { autoOpenKey?: string; autoOpenDetail?: BeaOpenDetail }) {
   const [open, setOpen] = useState(false);
   const openRef = useRef(open); openRef.current = open;
@@ -107,7 +109,7 @@ export function BeaWidget({ autoOpenKey = '', autoOpenDetail = {} }: { autoOpenK
       {!open && (
         <button type="button" className="bt-bea-launcher" data-testid="button-open-bea"
           aria-label="Ask Bea" aria-expanded="false" onClick={() => launch()}>
-          <span className="bt-bea-launcher-icon" aria-hidden="true">B</span>
+          <img src={`${BEA_BASE}/bea-chat-button.svg`} alt="" aria-hidden="true" className="bt-bea-launcher-icon" width="48" height="48" />
           <span>Ask Bea</span>
         </button>
       )}
@@ -212,9 +214,19 @@ function BeaPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
         aria-labelledby="bt-bea-title" data-testid="bea-popover">
 
         <header className="bt-bea-popover-head">
-          <div>
-            <span>BAKSA TALES · GIFTING CONCIERGE</span>
-            <h2 id="bt-bea-title">Ask Bea</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <img
+              src={loading ? `${BEA_BASE}/bea-thinking.svg` : `${BEA_BASE}/bea-hello.svg`}
+              alt=""
+              aria-hidden="true"
+              className="bt-bea-avatar"
+              width="44"
+              height="44"
+            />
+            <div>
+              <span>BAKSA TALES · GIFTING CONCIERGE</span>
+              <h2 id="bt-bea-title">Ask Bea</h2>
+            </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {hasConversation && (
@@ -234,6 +246,16 @@ function BeaPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
               const slug = msg.role === 'assistant' ? findSlug(msg.content) : undefined;
               return (
                 <div key={i} className="bt-bea-turn">
+                  {msg.role === 'assistant' && (
+                    <img
+                      src={slug ? `${BEA_BASE}/bea-found-it.svg` : `${BEA_BASE}/bea-hello.svg`}
+                      alt=""
+                      aria-hidden="true"
+                      className="bt-bea-turn-avatar"
+                      width="28"
+                      height="28"
+                    />
+                  )}
                   <p className={msg.role === 'user' ? 'bt-bea-reply' : 'bt-bea-message'}>
                     {msg.content}
                   </p>
@@ -248,6 +270,7 @@ function BeaPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
             })}
             {loading && (
               <div className="bt-bea-turn">
+                <img src={`${BEA_BASE}/bea-thinking.svg`} alt="Bea is thinking" className="bt-bea-turn-avatar" width="28" height="28" />
                 <p className="bt-bea-message bt-bea-typing" aria-label="Bea is thinking">
                   <span /><span /><span />
                 </p>

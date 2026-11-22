@@ -3,8 +3,20 @@ import {
   HEALTH_LABEL, ORDER_STEP_LABEL, TODAY, emptyDraft, formatINR, getState, growthHealth, imgUrl, makerEarnings, makerOrders,
   productById, respondOpp, salePreview, setStock, subscribe, update, validateProposal, type ProductDraft,
 } from '../store';
-import { sampleApi } from '../sample-api';
+import { sampleApi, SampleApiSkippedError } from '../sample-api';
 import type { DemoOrder } from '../catalog';
+
+/** Blank Tathaastu's pre-seeded demo data when a real user is signed in. */
+function clearDemoMakerData() {
+  const hasSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  if (!hasSession) return;
+  localStorage.removeItem('baksa-approved-demo-v1');
+  update(state => ({
+    ...state,
+    orders: state.orders.filter(o => o.makerId !== 'm1'),
+    products: state.products.filter(p => p.makerId !== 'm1'),
+  }));
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -14,8 +26,74 @@ export const longDate = (iso: string) => `${DAYS[d(iso).getUTCDay()]} ${shortDat
 const minus = (p: number) => `− ${formatINR(p)}`;
 
 /* ------------------------------------------------------------------ Home */
+/** Zero out sidebar badge counts when a real user is signed in (no demo data). */
+function clearSidebarBadges(root: HTMLElement) {
+  const hasSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  if (!hasSession) return;
+  $$(root, 'aside nav a .ct').forEach(ct => { ct.textContent = '0'; });
+}
+
+
 export function hydrateMakerHome(ctx: Ctx) {
   const { root } = ctx;
+  clearDemoMakerData();
+  clearSidebarBadges(root);
+
+  // Replace Tathaastu-specific greeting and attention items for other signed-in users.
+  const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  if (sessionKey) {
+    let email: string | null = null;
+    try { email = JSON.parse(localStorage.getItem(sessionKey) ?? '{}')?.user?.email ?? null; } catch { /* */ }
+    const displayName = email ? email.split('@')[0] : null;
+
+    // Fix the date: replace hardcoded "Thursday, 19 November" with today's real date
+    const eb = $(root, '.eb');
+    if (eb) {
+      const now = new Date();
+      eb.textContent = `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`;
+    }
+
+    // Hide the "Sample data" badge — it only applies to Tathaastu's pre-seeded demo
+    $$(root, '.sample').forEach(el => { (el as HTMLElement).style.display = 'none'; });
+
+    // Replace greeting name in <h1>Namaste, <em>Tathaastu.</em></h1>
+    const em = $(root, 'h1 em');
+    if (em && displayName) em.textContent = `${displayName}.`;
+
+    // Replace subtitle with neutral copy
+    const sub = $(root, 'p.sub');
+    if (sub) sub.textContent = 'Your dashboard is ready. Add your products and orders will appear here.';
+
+    // Hide all hardcoded Tathaastu attention rows and their counter pill
+    const needsCard = $$(root, '.card').find(c => $(c, 'h3')?.textContent?.includes('Needs you'));
+    if (needsCard) {
+      $$(needsCard, '.li').forEach(li => li.remove());
+      const pill = $(needsCard, '.pill');
+      if (pill) pill.textContent = '0';
+      const h3 = $(needsCard, 'h3');
+      if (h3) h3.textContent = 'Nothing needs you today';
+    }
+
+    // Zero out the hardcoded payout card (₹53,867 / Wednesday 25 November / to your UPI)
+    const payoutCap = $$(root, '.cap').find(el => norm(el.textContent) === 'Next payout');
+    const payoutCard = payoutCap?.closest('.card') as HTMLElement | null;
+    if (payoutCard) {
+      const big = $(payoutCard, '.big');
+      if (big) big.textContent = '₹0';
+      const divs = Array.from(payoutCard.querySelectorAll<HTMLElement>(':scope > div'));
+      const dateLine = divs.find(d => !d.classList.contains('cap') && !d.classList.contains('big') && !d.classList.contains('row') && d.style.height !== '1px');
+      if (dateLine) dateLine.textContent = 'Nothing due yet';
+      const ordersSpan = $(payoutCard, '.row span');
+      if (ordersSpan) ordersSpan.textContent = '0 orders';
+    }
+
+    // Zero out hardcoded monthly stat cards
+    $$(root, '.card.stat').forEach(card => {
+      const n = $(card as HTMLElement, '.n'); if (n) n.textContent = '—';
+      const d = $(card as HTMLElement, '.d'); if (d) d.textContent = '';
+    });
+  }
+
   const main = $(root, 'main') ?? root;
   const serverNotice = document.createElement('p');
   serverNotice.setAttribute('role', 'status');
@@ -72,6 +150,8 @@ export function hydrateMakerHome(ctx: Ctx) {
     const cnt = byText(root, 'span', /things? today$/); if (cnt) cnt.textContent = open ? `${open} thing${open === 1 ? '' : 's'} today` : 'All done today';
   };
   paint();
+  const hasSupabaseSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  if (hasSupabaseSession) { serverNotice.remove(); ctx.cleanups.push(subscribe(paint)); return; }
   Promise.all([
     sampleApi<{ sample: true; orders: ServerOrder[] }>('/sample/maker/orders'),
     sampleApi<{ sample: true; nextPayoutPaise: number; nextPayoutDate: string }>('/sample/maker/earnings'),
@@ -93,7 +173,7 @@ export function hydrateMakerHome(ctx: Ctx) {
       serverNotice.style.background = '#F1F7F4'; serverNotice.style.color = '#2C4640';
     })
     .catch(error => {
-      if (!alive) return;
+      if (!alive || error instanceof SampleApiSkippedError) return;
       serverNotice.setAttribute('role', 'alert');
       serverNotice.textContent = error instanceof Error ? error.message : 'The server dashboard data could not be loaded.';
       serverNotice.style.background = '#F7D9CF'; serverNotice.style.color = '#8E2A22';
@@ -104,6 +184,8 @@ export function hydrateMakerHome(ctx: Ctx) {
 /* ------------------------------------------------------------------ Orders */
 export function hydrateMakerOrders(ctx: Ctx) {
   const { root } = ctx;
+  clearDemoMakerData();
+  clearSidebarBadges(root);
   const filters = $$<HTMLButtonElement>(root, 'div[aria-label="Filter orders"] button');
   const fActive = styleOf(filters[0]), fIdle = styleOf(filters[1]);
   const arts = $$<HTMLElement>(root, 'main article');
@@ -227,7 +309,7 @@ export function hydrateMakerOrders(ctx: Ctx) {
       update(state => replaceOrders(state, result.orders));
     })
     .catch(error => {
-      if (!alive) return;
+      if (!alive || error instanceof SampleApiSkippedError) return;
       const message = error instanceof Error ? error.message : 'Could not load server orders. Changes are disabled.';
       const p = document.createElement('p'); p.setAttribute('role', 'alert'); p.textContent = message;
       p.style.cssText = 'padding: 12px; color: #8E2A22; background: #F7D9CF; border-radius: 12px;';
@@ -239,6 +321,8 @@ export function hydrateMakerOrders(ctx: Ctx) {
 /* ------------------------------------------------------------------ Products */
 export function hydrateMakerProducts(ctx: Ctx) {
   const { root } = ctx;
+  clearDemoMakerData();
+  clearSidebarBadges(root);
   const rows = $$<HTMLElement>(root, 'main img').map(i => i.parentElement!).filter(r => $(r, 'p'));
   const list = rows[0]?.parentElement; if (!list) return;
   const tplRow = cloneEl(rows[0]);
@@ -285,7 +369,7 @@ export function hydrateMakerProducts(ctx: Ctx) {
       });
     })
     .catch(error => {
-      if (!alive) return;
+      if (!alive || error instanceof SampleApiSkippedError) return;
       const failed = document.createElement('p');
       failed.setAttribute('role', 'alert');
       failed.textContent = error instanceof Error ? error.message : 'Saved drafts could not be loaded.';
@@ -360,7 +444,7 @@ export function hydrateMakerProducts(ctx: Ctx) {
       serverReady = true;
     })
     .catch(error => {
-      if (!alive) return;
+      if (!alive || error instanceof SampleApiSkippedError) return;
       report(error instanceof Error ? error.message : 'Could not load server stock. Changes are disabled.', true);
     });
   const paintChips = () => {
@@ -608,6 +692,8 @@ export function hydrateMakerAddProduct(ctx: Ctx) {
 /* ------------------------------------------------------------------ Earnings */
 export function hydrateMakerEarnings(ctx: Ctx) {
   const { root } = ctx;
+  clearDemoMakerData();
+  clearSidebarBadges(root);
   const cards = $$(root, 'main > section:first-of-type > div');
   type Earnings = {
     sample: true; makerId: string; makerBrand: string; deliveredCount: number;
@@ -664,7 +750,7 @@ export function hydrateMakerEarnings(ctx: Ctx) {
       paint();
     })
     .catch(error => {
-      if (!alive) return;
+      if (!alive || error instanceof SampleApiSkippedError) return;
       message.setAttribute('role', 'alert');
       message.textContent = error instanceof Error ? error.message : 'Earnings could not be loaded. No browser-only totals are shown.';
       message.style.background = '#F7D9CF'; message.style.color = '#8E2A22';
@@ -676,6 +762,8 @@ export function hydrateMakerEarnings(ctx: Ctx) {
 /* ------------------------------------------------------------------ Growth */
 export function hydrateMakerGrowth(ctx: Ctx) {
   const { root } = ctx;
+  clearDemoMakerData();
+  clearSidebarBadges(root);
   const health = $(root, 'section#health')!;
   const inputs = $$<HTMLInputElement>(health, 'input');
   const keys = ['price', 'materials', 'packaging', 'shipping', 'fixed', 'demand'];
@@ -789,6 +877,7 @@ export function hydrateMakerGrowth(ctx: Ctx) {
         paintRows.forEach(paint => paint());
       })
       .catch(error => {
+        if (error instanceof SampleApiSkippedError) return;
         profitNotice.setAttribute('role', 'alert');
         profitNotice.textContent = error instanceof Error ? error.message : 'Server profit totals could not be loaded. Editing is disabled.';
         profitNotice.style.background = '#F7D9CF'; profitNotice.style.color = '#8E2A22';
@@ -852,6 +941,8 @@ export function hydrateMakerSettings(ctx: Ctx) {
 /* ------------------------------------------------------------------ Opportunities and courses */
 export function hydrateMakerOpportunities(ctx: Ctx) {
   const { root } = ctx;
+  clearDemoMakerData();
+  clearSidebarBadges(root);
   const arts = $$<HTMLElement>(root, 'main section article');
   const ids = ['op1', 'op2'];
   const serverOpportunityStatus = new Map<string, 'open' | 'yes' | 'no'>();

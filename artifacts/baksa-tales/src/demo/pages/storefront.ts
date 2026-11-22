@@ -96,9 +96,44 @@ export function hydrateShop(ctx: Ctx) {
   emptyBox.setAttribute('data-testid', 'empty-shop');
   emptyBox.setAttribute('style', 'grid-column: 1 / -1; background: #FFFDF9; border-radius: 28px; padding: 36px; text-align: center; font-size: 20px; color: #71645E');
 
-  const requestedFeel = ctx.search.get('feel') ?? 'all';
+  // Mood strip: shown when a feel is active, hidden on 'all'
+  const MOOD_META: Record<string, { name: string; tagline: string; route: string }> = {
+    heart:       { name: 'The Heart-Giver',       tagline: 'for the gift that lives on long after the moment has passed.', route: '/the-heart-giver' },
+    showstopper: { name: 'The Showstopper',       tagline: 'for the one who deserves to be seen.', route: '/the-showstopper' },
+    soother:     { name: 'The Soul Soother',      tagline: 'for the moment that asks for quiet and care.', route: '/the-soul-soother' },
+    thoughtful:  { name: 'The Thoughtful Planner',tagline: 'for the gift that makes everyday life a little more beautiful.', route: '/the-thoughtful-planner' },
+    explorer:    { name: 'The Explorer',           tagline: 'for the curious soul always seeking something new.', route: '/the-explorer' },
+  };
+  let moodStrip: HTMLDivElement | null = null;
+  if (filters) {
+    moodStrip = document.createElement('div');
+    moodStrip.setAttribute('data-testid', 'mood-strip');
+    moodStrip.style.cssText = 'display:none; margin: 20px 0 0; padding: 22px 28px; background: #F8ECE7; border-radius: 4px; display_: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;';
+    filters.before(moodStrip);
+  }
+  const renderMoodStrip = () => {
+    if (!moodStrip) return;
+    const meta = MOOD_META[f.feel];
+    if (!meta) { moodStrip.style.display = 'none'; return; }
+    moodStrip.style.cssText = 'margin: 20px 0 0; padding: 22px 28px; background: #F8ECE7; border-radius: 4px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;';
+    moodStrip.innerHTML = `<p style="margin:0;font-family:'Bodoni Moda',Didot,Georgia,serif;font-size:22px;color:#352C2B">${meta.name}: <em style="color:#752F43">${meta.tagline}</em></p><span style="display:flex;gap:24px;font-size:13px"><a href="${meta.route}" data-route="${meta.route}" style="color:#752F43;text-decoration:underline;text-underline-offset:2px">Why this mood? →</a><a href="/shop" data-route="/shop" style="color:#71645E;text-decoration:underline;text-underline-offset:2px">Clear ✕</a></span>`;
+    moodStrip.querySelectorAll<HTMLAnchorElement>('a[data-route]').forEach(a => {
+      a.addEventListener('click', e => { e.preventDefault(); const r = a.getAttribute('data-route')!; window.history.pushState({}, '', import.meta.env.BASE_URL.replace(/\/$/, '') + r); window.dispatchEvent(new PopStateEvent('popstate')); });
+    });
+  };
+
+  // ?mood= (new nav) maps to feel slugs; ?feel= (legacy) also accepted
+  const MOOD_TO_FEEL: Record<string, string> = {
+    'explorer': 'explorer', 'heart-giver': 'heart', 'showstopper': 'showstopper',
+    'soul-soother': 'soother', 'thoughtful-planner': 'thoughtful',
+  };
+  const rawMood = ctx.search.get('mood') ?? ctx.search.get('feel') ?? 'all';
+  const requestedFeel = MOOD_TO_FEEL[rawMood] ?? rawMood;
   const initialFeel = SHOP_FEELS.find(option => option.feel === requestedFeel)?.feel ?? 'all';
-  const f: ShopFilters = { feel: initialFeel, price: 'any', maker: 'all', fast: false, sort: 'editor', q: ctx.search.get('q') ?? '', wishlistOnly: ctx.search.get('wishlist') === '1' };
+  // ?sort=new → newest, ?sort=best → editor (best-seller logic via editor sort)
+  const rawSort = ctx.search.get('sort');
+  const initialSort = rawSort === 'new' ? 'newest' : rawSort === 'best' ? 'editor' : 'editor';
+  const f: ShopFilters = { feel: initialFeel, price: 'any', maker: 'all', fast: false, sort: initialSort, q: ctx.search.get('q') ?? '', wishlistOnly: ctx.search.get('wishlist') === '1' };
   let showAll = false;
 
   const buildCard = (p: DemoProduct) => {
@@ -151,6 +186,7 @@ export function hydrateShop(ctx: Ctx) {
     const makers = new Set(list.map(p => p.makerId)).size;
     if (countP) countP.textContent = `${list.length} handmade piece${list.length === 1 ? '' : 's'} from ${makers} maker${makers === 1 ? '' : 's'}`;
     if (intro) intro.setAttribute('data-filter', f.wishlistOnly ? 'wishlist' : f.q ? 'search' : 'all');
+    renderMoodStrip();
   };
   pills.forEach((b, i) => { tid(b, `button-feel-${SHOP_FEELS[i]?.feel}`); on(ctx, b, 'click', () => { f.feel = SHOP_FEELS[i].feel; render(); }); });
   on(ctx, priceSel, 'change', () => { f.price = priceSel!.value as PriceBand; render(); });
@@ -581,5 +617,58 @@ export function hydrateMakerStory(ctx: Ctx) {
     const p = productByName(s, name ?? '') ?? s.products.find(x => norm(a.textContent).includes(x.name));
     if (p) { a.setAttribute('data-route', `/product/${p.slug}`); tid(a, `card-product-${p.slug}`); }
   });
+  hydrateMain(ctx);
+}
+
+/* ------------------------------------------------------------------ Search page */
+export function hydrateSearch(ctx: Ctx) {
+  const { root } = ctx;
+  const initialQ = ctx.search.get('q') ?? '';
+  // Find the search display area — the div with the search text + results
+  const searchText = root.querySelector<HTMLElement>('[style*="Bodoni Moda"][style*="32px"]');
+  const resultsArea = searchText?.closest('div')?.parentElement;
+  if (!searchText || !resultsArea) { hydrateMain(ctx); return; }
+
+  const render = (q: string) => {
+    if (!q) { searchText.textContent = ''; return; }
+    const s = getState();
+    const lq = q.trim().toLowerCase();
+    const matches = liveProducts(s).filter(p =>
+      p.name.toLowerCase().includes(lq) ||
+      (makerById(s, p.makerId)?.brand ?? '').toLowerCase().includes(lq)
+    ).slice(0, 8);
+    searchText.textContent = q;
+    // Clear existing results (keep the search bar row)
+    const bar = resultsArea.firstElementChild!;
+    resultsArea.replaceChildren(bar);
+    if (!matches.length) {
+      const none = document.createElement('p');
+      none.style.cssText = 'margin:32px 0;color:#71645E;font-size:16px';
+      none.textContent = `No gifts found for "${q}". Try a different word.`;
+      resultsArea.appendChild(none);
+      return;
+    }
+    const countP = document.createElement('p');
+    countP.style.cssText = 'margin:32px 0 12px;font-size:10.5px;font-weight:500;letter-spacing:.24em;text-transform:uppercase;color:#B08A55';
+    countP.textContent = `Gifts · ${matches.length}`;
+    const list = document.createElement('div');
+    list.style.cssText = 'display:flex;flex-direction:column';
+    matches.forEach(p => {
+      const a = document.createElement('a');
+      const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+      a.href = `${BASE}/product/${p.slug}`;
+      a.setAttribute('data-route', `/product/${p.slug}`);
+      tid(a, `search-result-${p.slug}`);
+      a.style.cssText = 'display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;padding:10px 0;text-decoration:none;color:#352C2B;border-bottom:1px solid #E8DDD1';
+      const maker = makerById(s, p.makerId);
+      const name = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const highlighted = p.name.replace(new RegExp(name, 'gi'), m => `<mark style="background:#FAF1D6;color:inherit">${m}</mark>`);
+      a.innerHTML = `<span style="aspect-ratio:4/5;overflow:hidden;display:block"><img src="${imgUrl(p.img)}" alt="" style="width:100%;height:100%;object-fit:cover"></span><span><span style="display:block;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#71645E">${maker?.brand ?? ''}</span><span style="font-family:'Bodoni Moda',Didot,Georgia,serif;font-size:18px">${highlighted}</span></span><span style="font-size:14px">${formatINR(p.pricePaise)}</span>`;
+      list.appendChild(a);
+    });
+    resultsArea.append(countP, list);
+  };
+
+  if (initialQ) render(initialQ);
   hydrateMain(ctx);
 }

@@ -1,102 +1,132 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maker earnings</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Baksa Tales maker portal · Earnings</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"><link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&amp;family=Jost:wght@300;400;500&amp;display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}
+body{margin:0;background:#FAF6EF;color:#352C2B;font-family:Jost,system-ui,sans-serif;font-weight:300;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.app{display:flex;min-height:100%}
+.sb{width:252px;flex:none;background:#2E1520;color:rgba(250,246,239,.74);display:flex;flex-direction:column;position:relative}
+.sb .brand{display:flex;align-items:center;gap:12px;padding:24px 22px 20px;border-bottom:1px solid rgba(250,246,239,.1)}
+.sb .brand b{display:block;font-family:'Bodoni Moda',serif;font-weight:500;-webkit-text-stroke:.012em currentColor;font-size:21px;color:#FAF6EF;letter-spacing:.005em;line-height:1.1}
+.sb .brand small{display:block;font-size:10px;font-weight:500;letter-spacing:.24em;text-transform:uppercase;color:#C9A56B;margin-top:4px}
+.sb nav{padding:10px 12px 18px;flex:1}
+.sb .grp{font-size:9.5px;font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:rgba(201,165,107,.85);padding:18px 12px 7px}
+.sb .it{display:flex;align-items:center;gap:11px;padding:8px 12px;border-radius:9px;font-size:13.5px;font-weight:400;position:relative;transition:background .2s,color .2s}
+.sb .it:hover{background:rgba(250,246,239,.06);color:#FAF6EF}
+.sb .it svg{width:17px;height:17px;flex:none;opacity:.8}
+.sb .it.on{background:rgba(250,246,239,.1);color:#FAF6EF}
+.sb .it.on:before{content:'';position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#C9A56B}
+.sb .it .ct{margin-left:auto;font-size:10.5px;font-weight:500;background:#B2365B;color:#fff;border-radius:99px;padding:1px 7px}
+.sb .it .ct.q{background:rgba(250,246,239,.14);color:rgba(250,246,239,.85)}
+.sb .sub{padding:2px 0 4px 40px;display:flex;flex-direction:column}
+.sb .sub a{font-size:12.5px;padding:5px 0;color:rgba(250,246,239,.62)}
+.sb .sub a.on{color:#FAF6EF}
+.sb .me{display:flex;align-items:center;gap:10px;padding:16px 22px;border-top:1px solid rgba(250,246,239,.1);font-size:12.5px}
+.av{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;flex:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:64px;display:flex;align-items:center;gap:16px;padding:0 36px;border-bottom:1px solid #E8DDD1;background:#FFFDF9}
+.search{flex:1;max-width:520px;display:flex;align-items:center;gap:10px;height:40px;border:1px solid #E8DDD1;border-radius:999px;padding:0 16px;color:#8A7C75;font-size:13.5px;background:#FAF6EF}
+.search kbd{margin-left:auto;font-family:Jost;font-size:11px;border:1px solid #E8DDD1;border-radius:5px;padding:1px 6px;color:#8A7C75}
+.top .sp{flex:1}
+.tlink{font-size:13px;font-weight:400;color:#71645E;display:flex;align-items:center;gap:6px}
+.ib{width:38px;height:38px;border-radius:50%;border:1px solid #E8DDD1;display:inline-flex;align-items:center;justify-content:center;position:relative;color:#5E4F49;background:#FFFDF9}
+.ib .dot{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:#B2365B;border:1.5px solid #FFFDF9}
+.content{padding:34px 36px 60px}
+.ph{display:flex;align-items:flex-end;gap:24px;margin-bottom:26px}
+.ph .t{flex:1}
+.eb{font-size:10.5px;font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:#752F43}
+h1,h2,h3,.serif{font-family:'Bodoni Moda',serif;font-weight:500;-webkit-text-stroke:.012em currentColor;color:#3A1824;margin:0;letter-spacing:-.005em}
+h1{font-size:40px;line-height:1.08;margin-top:8px}
+h1 em,h2 em,h3 em{color:#B2365B}
+h2{font-size:23px;line-height:1.2}
+h3{font-size:18px;line-height:1.25}
+.sub{font-size:15px;color:#71645E;margin:8px 0 0;line-height:1.55}
+p{margin:0}
+.muted{color:#71645E}
+.sm{font-size:12.5px}
+.xs{font-size:11.5px}
+.cap{font-size:10px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:#8A7C75}
+.card{background:#FFFDF9;border:1px solid #E8DDD1;border-radius:16px;padding:22px 24px}
+.card.tight{padding:0;overflow:hidden}
+.ch{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.ch h3{flex:1}
+.grid{display:grid;gap:18px}.grid>*{min-width:0}.wrap{flex-wrap:wrap}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}
+.row{display:flex;align-items:center;gap:12px}
+.col{display:flex;flex-direction:column}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;font-family:Jost;font-size:11px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;border:1px solid #752F43;color:#752F43;background:transparent;white-space:nowrap;cursor:pointer;transition:background .2s,color .2s}
+.btn:hover{background:#F8ECE7}
+.btn.p{background:#752F43;color:#FAF6EF}.btn.p:hover{background:#6B1F2E}
+.btn.g{border-color:#E8DDD1;color:#5E4F49}
+.btn.s{height:32px;padding:0 13px;font-size:10px}
+.btn.ok{background:#3F5B3A;border-color:#3F5B3A;color:#fff}
+.lnk{font-size:13px;font-weight:500;color:#752F43;display:inline-flex;align-items:center;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.pill i{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.t-new{background:#EEEAF3;color:#5A4A7A}.t-wait{background:#FAF1D6;color:#7A5B12}.t-ok{background:#E9EDE2;color:#3F5B3A}.t-hot{background:#F8ECE7;color:#9A2C4C}.t-off{background:#F0EBE5;color:#71645E}.t-bur{background:#752F43;color:#FAF6EF}
+.stat .n{font-family:'Bodoni Moda',serif;font-weight:500;-webkit-text-stroke:.012em currentColor;font-size:34px;color:#3A1824;margin:10px 0 4px;line-height:1}
+.stat .d{font-size:12.5px;color:#71645E}
+.up{color:#3F5B3A;font-weight:500}.dn{color:#9A2C4C;font-weight:500}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:#8A7C75;text-align:left;padding:12px 16px;border-bottom:1px solid #E8DDD1;background:#FBF7F1;white-space:nowrap}
+td{font-size:13.5px;font-weight:400;padding:13px 16px;border-bottom:1px solid #F0E8DE;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#FDF8F2}
+td .s2{display:block;font-size:12px;font-weight:300;color:#8A7C75;margin-top:2px}
+.ck{width:16px;height:16px;border:1.3px solid #C9BBAE;border-radius:4px;display:inline-block;vertical-align:middle;background:#fff}
+.ck.on{background:#752F43;border-color:#752F43;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E")}
+.thumb{width:42px;height:42px;border-radius:10px;flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #E8DDD1;margin-bottom:20px}
+.tabs a{padding:10px 14px;font-size:13.5px;font-weight:400;color:#71645E;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:#3A1824;border-bottom-color:#752F43;font-weight:500}
+.tabs a span{font-size:11px;color:#8A7C75;margin-left:4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:32px;padding:0 14px;border-radius:999px;border:1px solid #E8DDD1;background:#FFFDF9;font-size:12.5px;font-weight:400;display:inline-flex;align-items:center;gap:6px;color:#5E4F49}
+.chip.on{background:#3A1824;color:#FAF6EF;border-color:#3A1824}
+.fl{display:flex;flex-direction:column;gap:7px;margin-bottom:18px}
+.fl>label{font-size:12.5px;font-weight:500;color:#3A1824}
+.fl .help{font-size:11.5px;color:#8A7C75;line-height:1.5}
+.in{min-height:42px;border:1px solid #E3D6C9;border-radius:10px;background:#fff;padding:10px 14px;font-size:14px;font-weight:400;color:#352C2B;display:flex;align-items:center;gap:8px;line-height:1.45}
+.in.ta{align-items:flex-start;min-height:84px}
+.in .ph2{color:#A89A92;font-weight:300}
+.in .sel{margin-left:auto;color:#8A7C75}
+.tg{width:38px;height:22px;border-radius:99px;background:#D9CDC1;position:relative;flex:none;display:inline-block}
+.tg:after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.tg.on{background:#752F43}.tg.on:after{left:19px}
+.sw{width:30px;height:30px;border-radius:8px;border:1px solid rgba(0,0,0,.08);flex:none}
+.bar{height:8px;border-radius:99px;background:#F0E8DE;overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:#752F43}
+.note{display:flex;gap:12px;align-items:flex-start;background:#FAF1D6;border-radius:12px;padding:14px 16px;font-size:13px;line-height:1.5;color:#5E4A20}
+.note.b{background:#F8ECE7;color:#6B2A3C}.note.s{background:#E9EDE2;color:#34502F}.note.l{background:#EEEAF3;color:#4A3E66}
+.sample{font-size:10px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:#8A7C75;border:1px dashed #D9CDC1;border-radius:99px;padding:4px 10px}
+.li{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid #F0E8DE}
+.li:last-child{border-bottom:0}
+.kb{background:#F5EFE7;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.kc{background:#FFFDF9;border:1px solid #E8DDD1;border-radius:12px;padding:13px 14px}
+.dh{width:12px;color:#B8A99E;flex:none}
+hr{border:0;border-top:1px solid #E8DDD1;margin:18px 0}
 
-<link href="https://fonts.googleapis.com/css2?family=Arvo:wght@400;700&amp;family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;family=Noto+Serif+Devanagari:wght@500;600&amp;display=swap" rel="stylesheet">
-<style>
-body{margin:0;background:#F6F3DF}
-a{color:#752F43}a:hover{color:#3E0F0B}
-</style>
-
-
-<link href="https://fonts.googleapis.com/css2?family=Arvo:wght@400;700&amp;family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;family=Noto+Serif+Devanagari:wght@500;600&amp;display=swap" rel="stylesheet">
-<style>
-body{margin:0}
-</style>
-
-</head>
-<body>
-
-
-<div style="font-family: 'Bodoni Moda', Georgia, serif; color: #352C2B; background: #F6F3DF; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; box-sizing: border-box">
-<div style="flex: 0 0 260px">
-
-<aside style="font-family: 'Bodoni Moda', Georgia, serif; color: #352C2B; background: #FFFDF9; border-radius: 32px; padding: 24px 16px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
-<a href="MakerHome.html" style="display: flex; align-items: center; gap: 12px; padding: 0 8px; text-decoration: none; color: #352C2B">
-<img src="images/t-lotuspond.webp" alt="" style="width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 3px solid #E14B49">
-<span><span style="display: block; font-size: 24px; font-weight: 600; line-height: 1.1">Tathaastu</span><span style="font-family: Jost, Georgia, serif; font-size: 11px; color: #71645E">Maker dashboard</span></span>
-</a>
-<nav aria-label="Maker dashboard" style="display: flex; flex-direction: column; gap: 4px; font-family: Jost, Georgia, serif; font-size: 14px">
-<a href="MakerHome.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #352C2B"><span>Home</span></a>
-<a href="MakerOrders.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #352C2B"><span>Orders</span><span style="background: #B08A55; color: #352C2B; border-radius: 999px; padding: 2px 9px; font-size: 11px">2</span></a>
-<a href="MakerProducts.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #352C2B"><span>Products</span><span style="background: #B08A55; color: #352C2B; border-radius: 999px; padding: 2px 9px; font-size: 11px">1</span></a>
-<a href="MakerEarnings.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: #752F43; color: #FAF6EF"><span>Earnings</span></a>
-<a href="MakerOpportunities.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #352C2B"><span>Opportunities</span><span style="background: #B08A55; color: #352C2B; border-radius: 999px; padding: 2px 9px; font-size: 11px">2</span></a>
-<a href="MakerGrowth.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #352C2B"><span>Growth Studio</span></a>
-<a href="MakerOpportunities.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #352C2B"><span>My courses</span></a>
-<a href="Maker.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #352C2B"><span>My brand</span></a>
-</nav>
-<div style="background: #34514B; color: #F1F7F4; border-radius: 22px; padding: 18px">
-<p style="margin: 0; font-family: Jost, Georgia, serif; font-size: 12px; color: #B08A55">Ask Sahayak</p>
-<p style="margin: 6px 0 0; font-size: 18px; line-height: 1.3">Stuck on pricing, orders or payouts? Ask in plain words.</p>
-<a href="#ask" style="margin-top: 12px; display: inline-flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 999px; background: #FFFDF9; color: #2C4640; text-decoration: none; font-family: Jost, Georgia, serif; font-size: 12px">Ask a question</a>
-</div>
-<a href="Main.html" style="padding: 0 8px; font-family: Jost, Georgia, serif; font-size: 12px; color: #752F43">See my public page →</a>
-</aside>
-</div>
-<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
-
-<div>
-<h1 style="margin: 0; font-size: 52px; font-weight: 500; line-height: 1">Earnings</h1>
-<p style="margin: 8px 0 0; font-size: 20px; color: #71645E">What customers paid, what Baksa takes, and what reaches your bank.</p>
-</div>
-
-<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px">
-<div style="background: #FFFDF9; border-radius: 26px; padding: 20px"><p style="margin: 0; font-family: Jost, Georgia, serif; font-size: 12px; color: #71645E">Customers paid</p><p style="margin: 8px 0 0; font-family: Jost, Georgia, serif; font-size: 30px; font-weight: 700">₹9,000</p><p style="margin: 2px 0 0; font-size: 16px; color: #71645E">2 delivered orders</p></div>
-<div style="background: #FFFDF9; border-radius: 26px; padding: 20px"><p style="margin: 0; font-family: Jost, Georgia, serif; font-size: 12px; color: #71645E">Your sales before GST</p><p style="margin: 8px 0 0; font-family: Jost, Georgia, serif; font-size: 30px; font-weight: 700">₹7,627</p><p style="margin: 2px 0 0; font-size: 16px; color: #71645E">Your real revenue</p></div>
-<div style="background: #FFFDF9; border-radius: 26px; padding: 20px"><p style="margin: 0; font-family: Jost, Georgia, serif; font-size: 12px; color: #71645E">Baksa deductions</p><p style="margin: 8px 0 0; font-family: Jost, Georgia, serif; font-size: 30px; font-weight: 700">− ₹1,298</p><p style="margin: 2px 0 0; font-size: 16px; color: #71645E">Breakdown below</p></div>
-<div style="background: #34514B; color: #F1F7F4; border-radius: 26px; padding: 20px"><p style="margin: 0; font-family: Jost, Georgia, serif; font-size: 12px; color: #B08A55">Next payout</p><p style="margin: 8px 0 0; font-family: Jost, Georgia, serif; font-size: 30px; font-weight: 700; color: #FAF6EF">₹7,702</p><p style="margin: 2px 0 0; font-size: 16px">Wednesday 11 Nov</p></div>
-</section>
-
-<section style="background: #FBE3B2; border-radius: 30px; padding: 26px 28px">
-<h2 style="margin: 0; font-size: 32px; font-weight: 500">When you’ll be <em style="color: #752F43">paid</em></h2>
-<p style="margin: 6px 0 0; font-size: 19px; color: #3A2A24">Baksa pays every Wednesday. An order is paid once it’s delivered and its 7-day return window has closed.</p>
-<div style="margin-top: 18px; display: flex; flex-direction: column; gap: 10px">
-<div style="background: #FFFDF9; border-radius: 22px; padding: 16px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
-<span style="display: flex; align-items: center; gap: 14px"><span style="width: 56px; height: 56px; border-radius: 16px; background: #752F43; color: #FAF6EF; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: Jost, Georgia, serif; line-height: 1"><span style="font-size: 20px; font-weight: 700">11</span><span style="font-size: 10px">NOV</span></span><span><span style="display: block; font-size: 21px">Wednesday 11 Nov</span><span style="font-size: 16px; color: #71645E">2 orders: BT-1031, BT-1028</span></span></span>
-<span style="font-family: Jost, Georgia, serif; font-size: 22px; font-weight: 700">₹7,702</span>
-</div>
-<div style="border: 1.5px dashed #A9781F; border-radius: 22px; padding: 14px 20px; font-size: 18px; color: #3A2A24">Not delivered yet: 3 orders worth ₹7,800. They’re scheduled once delivered.</div>
-</div>
-</section>
-
-<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start">
-<div style="background: #FFFDF9; border-radius: 30px; padding: 24px">
-<h2 style="margin: 0; font-size: 28px; font-weight: 500">How it’s worked out</h2>
-<div style="margin-top: 14px; display: flex; flex-direction: column; font-size: 18px">
-<div style="display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1.5px solid #ECE6CC"><span>Customers paid<span style="display: block; font-size: 14px; color: #71645E">Prices include GST</span></span><span style="font-family: Jost, Georgia, serif">₹9,000</span></div>
-<div style="display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1.5px solid #ECE6CC"><span>Baksa commission (12%)<span style="display: block; font-size: 14px; color: #71645E">On the price before GST</span></span><span style="font-family: Jost, Georgia, serif">− ₹915</span></div>
-<div style="display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1.5px solid #ECE6CC"><span>GST on the commission (18%)<span style="display: block; font-size: 14px; color: #71645E">You can usually claim this back</span></span><span style="font-family: Jost, Georgia, serif">− ₹165</span></div>
-<div style="display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1.5px solid #ECE6CC"><span>TCS (0.5%)<span style="display: block; font-size: 14px; color: #71645E">Claim it back in your GST return</span></span><span style="font-family: Jost, Georgia, serif">− ₹38</span></div>
-<div style="display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1.5px solid #ECE6CC"><span>Payment fee (2%)</span><span style="font-family: Jost, Georgia, serif">− ₹180</span></div>
-<div style="display: flex; justify-content: space-between; gap: 10px; padding: 12px 0 0; font-family: Jost, Georgia, serif; font-weight: 700"><span>Your payout</span><span>₹7,702</span></div>
-</div>
-<p style="margin: 14px 0 0; background: #D5E6DE; border-radius: 16px; padding: 12px 14px; font-size: 16px; color: #22332F">₹1,373 of this payout is GST you collected. It isn’t your income: you pay it in your GST return.</p>
-</div>
-<div style="background: #FFFDF9; border-radius: 30px; padding: 24px">
-<h2 style="margin: 0; font-size: 28px; font-weight: 500">Payout history</h2>
-<div style="margin-top: 14px; display: flex; flex-direction: column; font-size: 18px">
-<div style="display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1.5px solid #ECE6CC"><span>1 to 15 October 2026<span style="display: block; font-size: 14px; color: #71645E">Paid 20 Oct</span></span><span style="font-family: Jost, Georgia, serif">₹1,290</span></div>
-<div style="display: flex; justify-content: space-between; gap: 10px; padding: 12px 0"><span>September 2026<span style="display: block; font-size: 14px; color: #71645E">Paid 5 Oct</span></span><span style="font-family: Jost, Georgia, serif">₹5,332</span></div>
-</div>
-<div style="margin-top: 14px; background: #F7D9CF; border-radius: 18px; padding: 14px 16px"><p style="margin: 0; font-size: 17px"><span style="font-family: Jost, Georgia, serif; font-size: 12px; color: #752F43">Sales aren’t profit.</span> Profit is what’s left after your payout, GST and your own costs. <a href="MakerGrowth.html" style="font-family: Jost, Georgia, serif; font-size: 12px">See product profits →</a></p></div>
-</div>
-</section>
-</main>
-</div>
-
-</body>
-</html>
+.vsb{width:250px;flex:none;background:#FFFDF9;border-right:1px solid #E8DDD1;display:flex;flex-direction:column}
+.vsb .brand{display:flex;align-items:center;gap:12px;padding:22px 22px 18px}
+.vsb .brand b{display:block;font-family:'Bodoni Moda',serif;font-weight:500;-webkit-text-stroke:.012em currentColor;font-size:20px;color:#752F43;line-height:1.1}
+.vsb .brand small{display:block;font-size:9.5px;font-weight:500;letter-spacing:.24em;text-transform:uppercase;color:#B08A55;margin-top:4px}
+.shopchip{margin:0 16px 8px;border-radius:14px;background:#F8ECE7;padding:12px 14px;display:flex;align-items:center;gap:11px}
+.vsb nav{padding:4px 12px 16px;flex:1}
+.vsb .grp{font-size:9.5px;font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:#A8875A;padding:16px 12px 6px}
+.vsb .it{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:10px;font-size:14px;font-weight:400;color:#5E4F49}
+.vsb .it svg{width:18px;height:18px;flex:none;opacity:.8}
+.vsb .it.on{background:#752F43;color:#FAF6EF}
+.vsb .it .ct{margin-left:auto;font-size:10.5px;font-weight:500;background:#B2365B;color:#fff;border-radius:99px;padding:1px 7px}
+.vsb .it.on .ct{background:#FAF6EF;color:#752F43}
+.vsb .help{margin:0 16px 18px;border-radius:14px;border:1px dashed #D9CDC1;padding:14px;display:flex;gap:10px;align-items:center;font-size:12.5px;line-height:1.45}
+.lang{display:flex;border:1px solid #E8DDD1;border-radius:99px;padding:3px;font-size:12px}
+.lang span{padding:4px 10px;border-radius:99px;color:#71645E}.lang span.on{background:#3A1824;color:#FAF6EF}
+.step{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:400;color:#8A7C75}
+.step i{width:26px;height:26px;border-radius:50%;border:1.3px solid #D9CDC1;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:500}
+.step.done i{background:#3F5B3A;border-color:#3F5B3A;color:#fff}.step.on{color:#3A1824;font-weight:500}.step.on i{background:#752F43;border-color:#752F43;color:#fff}
+.stepline{flex:1;height:1px;background:#E3D6C9;min-width:16px}
+.big{font-family:'Bodoni Moda',serif;font-weight:500;-webkit-text-stroke:.012em currentColor;color:#3A1824}
+.ph-i{position:relative;width:390px;height:844px;border-radius:44px;background:#FAF6EF;overflow:hidden;box-shadow:0 0 0 10px #2E1520,0 30px 60px -20px rgba(46,21,32,.5);flex:none}
+.ph-i .sb2{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;font-weight:500;color:#2E1520}
+.ph-i .tabbar{position:absolute;left:0;right:0;bottom:0;height:82px;background:#FFFDF9;border-top:1px solid #E8DDD1;display:flex;padding:10px 8px 0}
+.ph-i .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:500;color:#8A7C75}
+.ph-i .tabbar a.on{color:#752F43}
+.ph-i .scr{padding:6px 18px 100px}
+</style></head><body><div class="app"><aside class="vsb"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="36" height="36"><rect width="64" height="64" rx="14" fill="#FAF6EF"/><svg x="4" y="6" width="56" height="52" viewBox="0 0 84 76" overflow="visible"><g class="wa"><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(36 20) rotate(-28) scale(1.55)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.58" stroke-linejoin="round"></path><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(51 18) rotate(22) scale(1.35)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.67" stroke-linejoin="round"></path></g><g class="wb" style="display:none"><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(34 27) rotate(-62) scale(1.45)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.62" stroke-linejoin="round"></path><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(53 25) rotate(58) scale(1.25)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.72" stroke-linejoin="round"></path></g><defs><clipPath id="bzfv"><ellipse cx="44" cy="46" rx="25" ry="21"></ellipse></clipPath></defs><ellipse cx="44" cy="46" rx="25" ry="21" fill="#F7D97A"></ellipse><g clip-path="url(#bzfv)"><path d="M22 22 C 17 36, 17 56, 22 70 L29 70 C 24 56, 24 36, 29 22 Z M34 22 C 29 36, 29 56, 34 70 L41 70 C 36 56, 36 36, 41 22 Z" fill="#752F43"></path><ellipse cx="56" cy="36" rx="9" ry="5" fill="#FFF1C2" opacity=".7"></ellipse></g><ellipse cx="44" cy="46" rx="25" ry="21" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"></ellipse><path d="M19.5 46 l-6 2 l6 2" fill="#752F43" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"></path><path d="M54 27 C 52 19, 49 14, 46 11 M62 28 C 64 20, 68 15, 72 13" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="45.5" cy="10.5" r="2.6" fill="#752F43"></circle><circle cx="72.5" cy="12.5" r="2.6" fill="#752F43"></circle><ellipse cx="55" cy="43" rx="2.9" ry="3.8" fill="#2A211D"></ellipse><circle cx="56" cy="41.6" r="1.1" fill="#FFFFFF"></circle><ellipse cx="64" cy="43" rx="2.9" ry="3.8" fill="#2A211D"></ellipse><circle cx="65" cy="41.6" r="1.1" fill="#FFFFFF"></circle><ellipse cx="51.5" cy="50" rx="3.2" ry="2.1" fill="#F2A7A7" opacity=".8"></ellipse><ellipse cx="68" cy="50" rx="3" ry="2" fill="#F2A7A7" opacity=".8"></ellipse><path d="M57.5 50 q2.2 2.4 4.4 0" fill="none" stroke="#2A211D" stroke-width="1.1" stroke-linecap="round"></path><path d="M36 65 l-2 5 M45 67 v5 M54 65 l2 5" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"></path></svg></svg><div><b>Baksa Tales</b><small>Maker portal</small></div></div><div class="shopchip"><span class="av" style="background:#752F43;color:#FAF6EF;width:36px;height:36px">T</span><div style="flex:1"><div style="font-size:14px;font-weight:500;color:#3A1824">Tathaastu</div><div class="xs" style="color:#3F5B3A;font-weight:500">Trusted maker</div></div></div><nav><a class="it" href="vendor.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 10 4l7 6.5V17a1 1 0 0 1-1 1h-3.5v-4.5h-5V18H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="grp">My shop</div><a class="it" href="vendor-orders.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h12l-1 10.5H5zM7.5 7V5.5a2.5 2.5 0 0 1 5 0V7"/></svg><span>Orders</span><span class="ct">3</span></a><a class="it" href="vendor-products.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5zM3 6.5 10 10l7-3.5M10 10v7"/></svg><span>Products</span></a><a class="it" href="vendor-add-product.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M4 10h12"/></svg><span>Add a product</span></a><a class="it" href="vendor-maker-page.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v3M4.5 6.5l2 2M15.5 6.5l-2 2"/><circle cx="10" cy="12" r="3"/><path d="M4 18c.8-2.5 3.2-4 6-4s5.2 1.5 6 4"/></svg><span>My maker page</span></a><div class="grp">Money</div><a class="it on" href="vendor-earnings.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="15" height="10.5" rx="2"/><path d="M2.5 8.5h15M6 12.5h3"/></svg><span>Earnings</span></a><a class="it" href="vendor-insights.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h14M5.5 14V9M9.5 14V5M13.5 14v-3"/></svg><span>Insights</span></a><div class="grp">Grow</div><a class="it" href="vendor-opportunities.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5 11.6 8.4 17.5 10l-5.9 1.6L10 17.5l-1.6-5.9L2.5 10l5.9-1.6z"/></svg><span>Opportunities</span><span class="ct">2</span></a><a class="it" href="vendor-buzz-lab.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h4M8.5 3v5L4 16a1 1 0 0 0 .9 1.5h10.2A1 1 0 0 0 16 16l-4.5-8V3M6 12.5h8"/></svg><span>The Buzz Lab</span></a><div style="height:14px"></div><a class="it" href="vendor-messages.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h13v9h-7l-4 3v-3h-2z"/></svg><span>Messages</span><span class="ct">1</span></a><a class="it" href="vendor-settings.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg><span>Settings</span></a></nav><div class="help"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="34" height="34" role="img" aria-label="Bea"><defs><clipPath id="ac"><circle cx="100" cy="100" r="92"/></clipPath></defs><circle cx="100" cy="100" r="96" fill="#752F43"/><circle cx="100" cy="100" r="90" fill="#FAF6EF" stroke="#C9A56B" stroke-width="2"/><g clip-path="url(#ac)"><g transform="translate(100 118) scale(1.12) translate(-100 -112)"><g class="wing wl"><path d="M70 92 C 30 60, 18 104, 46 116 C 58 121, 70 110, 74 100 Z" fill="#FAF6EF" stroke="#C9A56B" stroke-width="2.6"/><path d="M60 98 C 48 92, 40 100, 48 108" fill="none" stroke="#C9A56B" stroke-width="1.6" opacity=".7"/></g><g class="wing wr"><path d="M130 92 C 170 60, 182 104, 154 116 C 142 121, 130 110, 126 100 Z" fill="#FAF6EF" stroke="#C9A56B" stroke-width="2.6"/><path d="M140 98 C 152 92, 160 100, 152 108" fill="none" stroke="#C9A56B" stroke-width="1.6" opacity=".7"/></g><defs><clipPath id="bb"><ellipse cx="100" cy="150" rx="42" ry="34"/></clipPath></defs><ellipse cx="100" cy="150" rx="42" ry="34" fill="#F6D776" stroke="#3B2A2A" stroke-width="3.4"/><g clip-path="url(#bb)"><rect x="50" y="162" width="100" height="9" fill="#752F43"/><rect x="50" y="176" width="100" height="9" fill="#752F43"/><path d="M56 136 C 66 124, 82 120, 100 132 C 118 120, 134 124, 144 136 L 150 190 L 50 190 Z" fill="#752F43"/><path d="M100 132 L 88 160 L 100 176 L 112 160 Z" fill="#FAF6EF"/><path d="M100 132 L 84 136 L 92 152 Z M100 132 L 116 136 L 108 152 Z" fill="#5E2235"/><path d="M100 150 l-5 6 5 7 5-7z" fill="#B2365B"/></g><ellipse cx="100" cy="150" rx="42" ry="34" fill="none" stroke="#3B2A2A" stroke-width="3.4"/><g transform="translate(124 146)"><circle r="4.6" fill="#C9A56B" stroke="#3B2A2A" stroke-width="1.2"/><path d="M-2.6 -1 h5.2 M-2.6 1.4 h5.2" stroke="#3B2A2A" stroke-width="1"/></g><path d="M100 184 l0 8" stroke="#3B2A2A" stroke-width="3.2" stroke-linecap="round"/><path d="M84 182 l-4 9 M116 182 l4 9" stroke="#3B2A2A" stroke-width="3.2" stroke-linecap="round"/><path d="M80 54 C 72 38, 64 32, 56 28" fill="none" stroke="#3B2A2A" stroke-width="3" stroke-linecap="round"/><circle cx="54" cy="26" r="6" fill="#752F43"/><path d="M120 54 C 128 38, 136 32, 144 30" fill="none" stroke="#3B2A2A" stroke-width="3" stroke-linecap="round"/><circle cx="146" cy="29" r="6" fill="#752F43"/><circle cx="100" cy="90" r="46" fill="#F6D776" stroke="#3B2A2A" stroke-width="3.4"/><ellipse cx="84" cy="62" rx="16" ry="8" fill="#fff" opacity=".45" transform="rotate(-18 84 62)"/><ellipse cx="74" cy="104" rx="7" ry="4.4" fill="#F2A7A7" opacity=".8"/><ellipse cx="126" cy="104" rx="7" ry="4.4" fill="#F2A7A7" opacity=".8"/><circle cx="84" cy="88" r="5.6" fill="#3B2A2A"/><circle cx="116" cy="88" r="5.6" fill="#3B2A2A"/><circle cx="86" cy="86" r="1.9" fill="#fff"/><circle cx="118" cy="86" r="1.9" fill="#fff"/><g fill="none" stroke="#752F43" stroke-width="3.2" stroke-linejoin="round"><path d="M70 82 C 72 78, 92 76, 96 82 C 98 92, 92 98, 84 98 C 76 98, 70 92, 70 82 Z"/><path d="M130 82 C 128 78, 108 76, 104 82 C 102 92, 108 98, 116 98 C 124 98, 130 92, 130 82 Z"/><path d="M96 84 q4 -3 8 0"/></g><path d="M70 83 L 60 72 L 74 78 Z M130 83 L 140 72 L 126 78 Z" fill="#752F43" stroke="#752F43" stroke-width="2.4" stroke-linejoin="round"/><circle cx="61" cy="73" r="1.8" fill="#C9A56B"/><circle cx="139" cy="73" r="1.8" fill="#C9A56B"/><path d="M76 70 q8 -5 16 -2 M108 68 q8 -3 16 2" fill="none" stroke="#3B2A2A" stroke-width="2.6" stroke-linecap="round"/><path d="M92 104 q8 7 17 -1" fill="none" stroke="#3B2A2A" stroke-width="3" stroke-linecap="round"/><g transform="rotate(10 100 40) translate(-18 -4)"><path d="M100 50 L 102 32 L 111 42 L 118 28 L 125 42 L 134 32 L 136 50 Z" fill="#C9A56B" stroke="#3B2A2A" stroke-width="2.6" stroke-linejoin="round"/><circle cx="118" cy="28" r="2.6" fill="#B2365B" stroke="#3B2A2A" stroke-width="1.2"/><path d="M102 45 h33" stroke="#3B2A2A" stroke-width="1.4" opacity=".5"/></g><path d="M56 94 C 52 60, 70 42, 100 42" fill="none" stroke="#3B2A2A" stroke-width="3" stroke-linecap="round" opacity=".0"/><rect x="49" y="84" width="10" height="18" rx="5" fill="#752F43" stroke="#3B2A2A" stroke-width="2.2"/><path d="M55 101 C 56 114, 66 120, 80 118" fill="none" stroke="#3B2A2A" stroke-width="2.4" stroke-linecap="round"/><circle cx="82" cy="118" r="3.6" fill="#3B2A2A"/></g></g></svg><div><b style="font-weight:500">Stuck?</b> Ask Bea, or <a class="lnk" style="font-size:12.5px" href="vendor-messages.html">message the Baksa team</a></div></div></aside><div class="main"><header class="top"><div class="search"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13 13 4 4"/></svg><span>Search orders and products…</span></div><div class="sp"></div><div class="lang"><span class="on">English</span><span>हिंदी</span></div><a class="tlink" href="maker.html">See my page <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5h5.5V9M16.5 3.5 9 11M14 12v4.5H3.5V6H8"/></svg></a><span class="ib"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3"/></svg><span class="dot"></span></span><a class="btn p s" href="vendor-add-product.html"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M4 10h12"/></svg>Add product</a></header><div class="content"><div class="ph"><div class="t"><div class="row" style="gap:14px"><span class="eb">Money</span><span class="sample">Sample data</span></div><h1>Earnings</h1><p class="sub">Paid every Wednesday, for orders delivered more than 7 days ago.</p></div><div class="row"><a class="btn g s" href="#"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10M6 9l4 4 4-4M3.5 16.5h13"/></svg>Download statement</a></div></div><div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:18px;align-items:start"><div class="card" style="background:#752F43;border-color:#752F43;color:#FAF6EF"><div class="cap" style="color:#E9C88E">Coming on Wednesday, 25 November</div><div class="big" style="font-size:56px;color:#FAF6EF;margin:12px 0 6px">₹53,867</div><div style="font-size:14px;opacity:.85">To UPI ending @okhdfc · 14 orders</div><div style="height:1px;background:rgba(250,246,239,.2);margin:20px 0"></div><div class="row" style="justify-content:space-between;font-size:13.5px;margin-bottom:9px"><span style="opacity:.8">Sales (14 orders)</span><span>₹62,300</span></div><div class="row" style="justify-content:space-between;font-size:13.5px;margin-bottom:9px"><span style="opacity:.8">Baksa fee, 12% of the price before GST</span><span>− ₹6,675</span></div><div class="row" style="justify-content:space-between;font-size:13.5px;margin-bottom:9px"><span style="opacity:.8">GST on Baksa fee, 18%</span><span>− ₹1,202</span></div><div class="row" style="justify-content:space-between;font-size:13.5px;margin-bottom:9px"><span style="opacity:.8">TCS, 1% (claim it back in GST)</span><span>− ₹556</span></div><div class="row" style="justify-content:space-between;font-size:13.5px;margin-bottom:9px"><span style="opacity:.8">Includes GST for you to pay in your return</span><span>₹6,675</span></div></div><div class="col" style="gap:18px"><div class="grid g2"><div class="card stat"><div class="cap">Waiting for the return window</div><div class="n">₹18,400</div><div class="d">6 orders · paid on 2 Dec</div></div><div class="card stat"><div class="cap">Paid this year</div><div class="n">₹3.1L</div><div class="d">since March</div></div></div><div class="card"><h3>Money calendar</h3><div style="height:12px"></div><div class="li"><span class="thumb" style="width:44px;height:44px;flex-direction:column;background:#F8ECE7"><b style="font-size:15px;font-weight:500;color:#3A1824;line-height:1">25</b><span style="font-size:9px;color:#8A7C75">Nov</span></span><div style="flex:1"><div style="font-size:14px;font-weight:500">Payout</div><div class="xs muted">14 orders</div></div><span style="font-weight:500">₹53,867</span></div><div class="li"><span class="thumb" style="width:44px;height:44px;flex-direction:column;background:#FAF1D6"><b style="font-size:15px;font-weight:500;color:#3A1824;line-height:1">2</b><span style="font-size:9px;color:#8A7C75">Dec</span></span><div style="flex:1"><div style="font-size:14px;font-weight:500">Payout</div><div class="xs muted">6 orders so far</div></div><span style="font-weight:500">₹18,400+</span></div><div class="li"><span class="thumb" style="width:44px;height:44px;flex-direction:column;background:#E9EDE2"><b style="font-size:15px;font-weight:500;color:#3A1824;line-height:1">20</b><span style="font-size:9px;color:#8A7C75">Dec</span></span><div style="flex:1"><div style="font-size:14px;font-weight:500">GST filing reminder</div><div class="xs muted">GSTR-1 and 3B for November</div></div><span style="font-weight:500"></span></div></div><div class="note"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17.5V3.5M4.5 4h10l-2 3.5 2 3.5h-10"/></svg><div><b style="font-weight:500">GST tip.</b> Your monthly statement lists TCS deducted by Baksa. Give it to your accountant so you get it back.</div></div></div></div><div class="tabs"><a class="on" href="#">Payouts<span>24</span></a><a class="" href="#">Every order<span>214</span></a><a class="" href="#">Statements</a></div><div class="card tight"><table class=""><thead><tr><th>Paid on</th><th>Orders</th><th>Amount</th><th>Status</th></tr></thead><tbody><tr><td>Wed 18 Nov</td><td>11 orders</td><td>₹41,280</td><td><span class="pill t-ok"><i></i>Paid</span></td></tr><tr><td>Wed 11 Nov</td><td>16 orders</td><td>₹58,940</td><td><span class="pill t-ok"><i></i>Paid</span></td></tr><tr><td>Wed 4 Nov</td><td>9 orders</td><td>₹30,115</td><td><span class="pill t-ok"><i></i>Paid</span></td></tr><tr><td>Wed 28 Oct</td><td>12 orders</td><td>₹44,600</td><td><span class="pill t-ok"><i></i>Paid</span></td></tr></tbody></table></div></div></div></div></body></html>

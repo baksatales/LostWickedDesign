@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { createPortal } from 'react-dom';
-import { useGetSite, type SiteDocument } from '@workspace/api-client-react';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { useGetRuntime, useGetSite, type SiteDocument } from '@workspace/api-client-react';
 import { $$, type Ctx } from './dom';
 import { type TemplateName, prepareTemplate, rawTemplate } from './templates';
-import { hydrateChrome } from './chrome';
+import { hydrateChrome, setPortalUser } from './chrome';
 import { bagCount, bagLines, bagTotals, formatINR, getState, imgUrl, isBagOpen, normalisePhone, setBagOpen, setBagQty, subscribe, subscribeBag, update } from './store';
-import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMakerStory, hydrateProduct, hydrateResults, hydrateShop } from './pages/storefront';
+import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMakerStory, hydrateProduct, hydrateResults, hydrateSearch, hydrateShop } from './pages/storefront';
 import { hydrateCheckout } from './pages/checkout';
 import { hydrateMakerAddProduct, hydrateMakerEarnings, hydrateMakerGrowth, hydrateMakerHome, hydrateMakerOpportunities, hydrateMakerOrders, hydrateMakerProducts, hydrateMakerSettings } from './pages/maker';
 import { hydrateAdminAcademy, hydrateAdminEnquiries, hydrateAdminOrders, hydrateAdminOverview, hydrateAdminReviews } from './pages/admin';
@@ -16,7 +17,8 @@ import SampleNote from './SampleNote';
 import { SampleBlog } from './SampleBlog';
 import BaksaApp from '../pages/BaksaApp';
 import { BeaWidget } from './BeaPopover';
-import { CorporatePackagingGallery, ShopperAccountEntry, StorefrontFooter } from './components';
+import { CorporatePackagingGallery, ShopperAccountEntry } from './components';
+// stub-pages no longer needed — all routes handled via templates
 import { starterDocument } from '../pages/starter-document';
 
 type Kind = 'store' | 'maker' | 'admin' | 'none';
@@ -69,7 +71,12 @@ function resolve(path: string): RouteDef | null {
     '/buzz-lab': { tpl: 'BuzzLab', kind: 'none' },
     '/journal': { tpl: 'Journal', kind: 'none' },
     '/makers/tathaastu': { tpl: 'Maker', kind: 'store', hydrate: hydrateMakerStory },
-    '/checkout': { tpl: 'Checkout', kind: 'none', hydrate: hydrateCheckout },
+    '/checkout': { tpl: 'Checkout1', kind: 'none' },
+    '/checkout/gift-touches': { tpl: 'Checkout2', kind: 'none' },
+    '/checkout/payment': { tpl: 'Checkout3', kind: 'none' },
+    '/checkout/thank-you': { tpl: 'Checkout4', kind: 'none' },
+    '/sign-in': { tpl: 'SignIn', kind: 'none' },
+    '/search': { tpl: 'Search', kind: 'store', hydrate: hydrateSearch },
     '/bea': { tpl: 'Finder', kind: 'store', hydrate: hydrateFinder },
     '/finder': { tpl: 'Finder', kind: 'store', hydrate: hydrateFinder },
     '/results': { tpl: 'Results', kind: 'store', hydrate: hydrateResults },
@@ -80,14 +87,93 @@ function resolve(path: string): RouteDef | null {
     '/maker/products/new': { tpl: 'MakerAddProduct', kind: 'maker', hydrate: hydrateMakerAddProduct },
     '/maker/earnings': { tpl: 'MakerEarnings', kind: 'maker', hydrate: hydrateMakerEarnings },
     '/maker/growth': { tpl: 'MakerGrowth', kind: 'maker', hydrate: hydrateMakerGrowth },
+    '/maker/insights': { tpl: 'MakerInsights', kind: 'maker' },
     '/maker/opportunities': { tpl: 'MakerOpportunities', kind: 'maker', hydrate: hydrateMakerOpportunities },
     '/maker/courses': { tpl: 'MakerOpportunities', kind: 'maker', hydrate: hydrateMakerOpportunities },
+    '/maker/buzz-lab': { tpl: 'MakerBuzzLab', kind: 'maker' },
+    '/maker/messages': { tpl: 'MakerMessages', kind: 'maker' },
+    '/maker/page': { tpl: 'MakerPageEditor', kind: 'maker' },
     '/maker/settings': { tpl: 'MakerSettings', kind: 'maker', hydrate: hydrateMakerSettings },
+    '/maker/sign-in': { tpl: 'MakerSignIn', kind: 'maker' },
+    '/maker/welcome': { tpl: 'MakerWelcome', kind: 'maker' },
+    '/maker/mobile': { tpl: 'MakerMobile', kind: 'maker' },
     '/admin': { tpl: 'AdminOverview', kind: 'admin', hydrate: hydrateAdminOverview },
     '/admin/reviews': { tpl: 'AdminReviews', kind: 'admin', hydrate: hydrateAdminReviews },
     '/admin/orders': { tpl: 'AdminOrders', kind: 'admin', hydrate: hydrateAdminOrders },
     '/admin/enquiries': { tpl: 'AdminEnquiries', kind: 'admin', hydrate: hydrateAdminEnquiries },
     '/admin/academy': { tpl: 'AdminAcademy', kind: 'admin', hydrate: hydrateAdminAcademy },
+    '/admin/products': { tpl: 'AdminProducts', kind: 'admin' },
+    '/admin/makers': { tpl: 'AdminMakers', kind: 'admin' },
+    '/admin/makers/applications': { tpl: 'AdminVendorApplications', kind: 'admin' },
+    '/admin/payouts': { tpl: 'AdminPayouts', kind: 'admin' },
+    '/admin/coupons': { tpl: 'AdminCoupons', kind: 'admin' },
+    '/admin/customers': { tpl: 'AdminCustomers', kind: 'admin' },
+    '/admin/journal': { tpl: 'AdminJournal', kind: 'admin' },
+    '/admin/journal/edit': { tpl: 'AdminJournalEditor', kind: 'admin' },
+    '/admin/journal/categories': { tpl: 'AdminJournalCategories', kind: 'admin' },
+    '/admin/media': { tpl: 'AdminMedia', kind: 'admin' },
+    '/admin/buzz-lab': { tpl: 'AdminBuzzLab', kind: 'admin' },
+    '/admin/kala-samagam': { tpl: 'AdminKalaSamagam', kind: 'admin' },
+    '/admin/analytics': { tpl: 'AdminAnalytics', kind: 'admin' },
+    '/admin/bea': { tpl: 'AdminBea', kind: 'admin' },
+    '/admin/launch': { tpl: 'AdminLaunchChecks', kind: 'admin' },
+    '/admin/team': { tpl: 'AdminTeam', kind: 'admin' },
+    '/admin/dev': { tpl: 'AdminDevRequests', kind: 'admin' },
+    '/admin/settings': { tpl: 'AdminSettings', kind: 'admin' },
+    '/admin/sign-in': { tpl: 'AdminSignIn', kind: 'admin' },
+    '/studio': { tpl: 'Studio', kind: 'none' },
+    '/studio/brand': { tpl: 'StudioBrand', kind: 'none' },
+    '/studio/look-and-feel': { tpl: 'StudioLookAndFeel', kind: 'none' },
+    '/studio/navigation': { tpl: 'StudioNavigation', kind: 'none' },
+    '/studio/announcements': { tpl: 'StudioAnnouncements', kind: 'none' },
+    '/studio/page/landing': { tpl: 'StudioPageLanding', kind: 'none' },
+    '/studio/page/home': { tpl: 'StudioPageHome', kind: 'none' },
+    '/studio/page/shop': { tpl: 'StudioPageShop', kind: 'none' },
+    '/studio/page/product': { tpl: 'StudioPageProduct', kind: 'none' },
+    '/studio/page/gifting-studio': { tpl: 'StudioPageGiftingStudio', kind: 'none' },
+    '/studio/page/gifting-edit': { tpl: 'StudioPageGiftingEdit', kind: 'none' },
+    '/studio/page/gifting-moods': { tpl: 'StudioPageGiftingMoods', kind: 'none' },
+    '/studio/gifting-moods': { tpl: 'StudioGiftingMoods', kind: 'none' },
+    '/studio/page/maker': { tpl: 'StudioPageMaker', kind: 'none' },
+    '/studio/page/makers': { tpl: 'StudioPageMakers', kind: 'none' },
+    '/studio/page/journal': { tpl: 'StudioPageJournal', kind: 'none' },
+    '/studio/stories': { tpl: 'StudioStories', kind: 'none' },
+    '/studio/edits': { tpl: 'StudioEdits', kind: 'none' },
+    '/studio/page/buzz-lab': { tpl: 'StudioPageBuzzLab', kind: 'none' },
+    '/studio/page/dsdt': { tpl: 'StudioPageDsdt', kind: 'none' },
+    '/studio/page/kala': { tpl: 'StudioPageKala', kind: 'none' },
+    '/studio/page/about': { tpl: 'StudioPageAbout', kind: 'none' },
+    '/studio/page/sell': { tpl: 'StudioPageSell', kind: 'none' },
+    '/studio/page/account': { tpl: 'StudioPageAccount', kind: 'none' },
+    '/studio/page/faqs': { tpl: 'StudioPageFaqs', kind: 'none' },
+    '/studio/page/contact': { tpl: 'StudioPageContact', kind: 'none' },
+    '/studio/page/checkout': { tpl: 'StudioPageCheckout', kind: 'none' },
+    '/studio/page/policies': { tpl: 'StudioPagePolicies', kind: 'none' },
+    '/studio/bea': { tpl: 'StudioBea', kind: 'none' },
+    '/studio/seo': { tpl: 'StudioSeo', kind: 'none' },
+    '/studio/messages': { tpl: 'StudioMessages', kind: 'none' },
+    '/studio/ai-writing': { tpl: 'StudioAiWriting', kind: 'none' },
+    '/studio/versions': { tpl: 'StudioVersions', kind: 'none' },
+    '/studio/pages': { tpl: 'StudioPages', kind: 'none' },
+    '/faqs': { tpl: 'Faqs', kind: 'none' },
+    '/contact': { tpl: 'Contact', kind: 'none' },
+    '/track': { tpl: 'TrackOrder', kind: 'none' },
+    '/shipping': { tpl: 'Shipping', kind: 'none' },
+    '/returns': { tpl: 'Returns', kind: 'none' },
+    '/terms': { tpl: 'Terms', kind: 'none' },
+    '/privacy': { tpl: 'Privacy', kind: 'none' },
+    '/cookies': { tpl: 'Cookies', kind: 'none' },
+    '/disclaimer': { tpl: 'Disclaimer', kind: 'none' },
+    '/the-explorer': { tpl: 'MoodExplorer', kind: 'none' },
+    '/the-heart-giver': { tpl: 'MoodHeartGiver', kind: 'none' },
+    '/the-showstopper': { tpl: 'MoodShowstopper', kind: 'none' },
+    '/the-soul-soother': { tpl: 'MoodSoulSoother', kind: 'none' },
+    '/the-thoughtful-planner': { tpl: 'MoodThoughtfulPlanner', kind: 'none' },
+    '/gifting-studio': { tpl: 'GiftingStudio', kind: 'none' },
+    '/the-gifting-edit': { tpl: 'TheGiftingEdit', kind: 'none' },
+    '/dil-se-duniya-tak': { tpl: 'DilSeDuniyaTak', kind: 'none' },
+    '/kala-samagam': { tpl: 'KalaSamagam', kind: 'none' },
+    '/makers': { tpl: 'Makers', kind: 'store' },
     '/design': { tpl: 'index', kind: 'none' },
     '/design/header': { tpl: 'Header', kind: 'store' },
     '/design/footer': { tpl: 'Footer', kind: 'store' },
@@ -101,6 +187,8 @@ function resolve(path: string): RouteDef | null {
   if (mk) return { tpl: 'Maker', kind: 'store', hydrate: hydrateMakerStory, params: { slug: decodeURIComponent(mk[1]) } };
   const jl = p.match(/^\/journal\/([^/]+)$/);
   if (jl) return { tpl: 'JournalStory', kind: 'none', params: { slug: decodeURIComponent(jl[1]) } };
+  const bl = p.match(/^\/buzz-lab\/([^/]+)$/);
+  if (bl) return { tpl: 'BuzzLabClass', kind: 'none', params: { slug: decodeURIComponent(bl[1]) } };
   return null;
 }
 
@@ -110,7 +198,7 @@ const HASH_MAP: Record<string, string> = {
   wishlist: '/shop?wishlist=1', studio: '/maker', sell: '/sell', corporate: '/corporate',
   boxes: '/corporate', weddings: '/corporate', academy: '/academy', 'buzz-lab': '/buzz-lab',
   journal: '/journal', class: '/academy', brief: '/corporate#brief',
-  finder: '/bea', results: '/results', checkout: '/checkout',
+  finder: '/bea', results: '/results', checkout: '/checkout', 'sign-in': '/sign-in', search: '/search',
 };
 
 const STARTER_SITE_DOCUMENT = starterDocument();
@@ -271,19 +359,218 @@ function footerGroupsFromDocument(document: SiteDocument) {
   return result;
 }
 
+type SignInRole = 'buyer' | 'maker' | 'admin';
+
+function SupabaseSignInPanel({ role, navigate }: { role: SignInRole; navigate: (to: string) => void }) {
+  const runtimeQuery = useGetRuntime();
+  const runtime = runtimeQuery.data;
+  const supabase = useMemo<SupabaseClient | null>(() => {
+    if (runtime?.auth && runtime.supabaseUrl && runtime.supabaseAnonKey)
+      return createClient(runtime.supabaseUrl, runtime.supabaseAnonKey);
+    return null;
+  }, [runtime?.auth, runtime?.supabaseUrl, runtime?.supabaseAnonKey]);
+
+  const [user, setUser] = useState<{ id: string } | null>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) setUser(data.session.user);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+      if (s?.user) setUser(s.user);
+    });
+    return () => subscription.unsubscribe();
+  }, [supabase]);
+
+  useEffect(() => {
+    if (!user) return;
+    const dest = role === 'admin' ? '/admin' : role === 'maker' ? '/maker' : '/account';
+    navigate(dest);
+  }, [user, role, navigate]);
+
+  const [signup, setSignup] = useState(role === 'buyer');
+  const [forgot, setForgot] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setError(''); setMessage('');
+    if (!supabase) return;
+    setBusy(true);
+    try {
+      if (forgot) {
+        const r = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+        if (r.error) throw r.error;
+        setMessage('Check your email for a reset link. It expires in 1 hour.');
+        setForgot(false);
+      } else {
+        const r = signup
+          ? await supabase.auth.signUp({ email, password })
+          : await supabase.auth.signInWithPassword({ email, password });
+        if (r.error) throw r.error;
+        if (signup && !r.data.session) setMessage('Check your email to confirm your account, then sign in.');
+      }
+    } catch (err) {
+      setError((err as Error).message || 'Authentication could not be completed.');
+    } finally { setBusy(false); }
+  };
+
+  // Card + input styles taken from the approved vendor-sign-in design
+  const card: React.CSSProperties = { width: 350, background: '#FFFDF9', border: '1px solid #E8DDD1', borderRadius: 18, padding: '34px 32px', boxShadow: '0 24px 50px -36px rgba(53,44,43,.5)', fontFamily: 'Jost, Futura, system-ui, sans-serif', boxSizing: 'border-box' };
+  const eyebrow: React.CSSProperties = { fontSize: 10.5, fontWeight: 500, letterSpacing: '0.24em', textTransform: 'uppercase', color: '#B08A55', display: 'block', marginBottom: 12 };
+  const heading: React.CSSProperties = { margin: '0 0 6px', fontFamily: "'Bodoni Moda', Didot, Georgia, serif", fontWeight: 500, WebkitTextStroke: '.012em currentColor', fontSize: 30, color: '#352C2B', letterSpacing: '-0.01em' };
+  const desc: React.CSSProperties = { margin: '0 0 24px', fontSize: 13.5, fontWeight: 300, color: '#71645E', lineHeight: 1.55 };
+  const fieldWrap: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 18 };
+  const fieldLabel: React.CSSProperties = { fontSize: 12.5, fontWeight: 500, color: '#3A1824' };
+  const inputBox: React.CSSProperties = { minHeight: 42, border: '1px solid #E3D6C9', borderRadius: 10, background: '#fff', padding: '10px 14px', fontSize: 14, fontWeight: 400, color: '#352C2B', fontFamily: 'Jost, Futura, system-ui, sans-serif', outline: 'none', width: '100%', boxSizing: 'border-box' };
+  const btnPrimary: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 46, borderRadius: 99, background: busy ? '#9E6070' : '#752F43', color: '#fff', border: 0, fontSize: 12, fontWeight: 500, letterSpacing: '0.2em', textTransform: 'uppercase', cursor: busy ? 'default' : 'pointer', marginTop: 6 };
+  const btnText: React.CSSProperties = { background: 'none', border: 'none', fontSize: 13, fontWeight: 300, color: '#752F43', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3, padding: 0 };
+
+  const eyebrowText = role === 'admin' ? 'Internal only' : role === 'maker' ? 'Sign in' : forgot ? 'Reset password' : signup ? 'Create account' : 'Sign in';
+  const headingText = role === 'admin'
+    ? <>Your email</>
+    : role === 'maker'
+      ? <>Your email</>
+      : forgot ? <>Reset your password</>
+      : signup ? <>Join Baksa Tales</>
+      : <>Sign in or <em style={{ color: '#752F43' }}>join.</em></>;
+  const descText = role === 'admin'
+    ? 'Admin portal access. Use your team email and password.'
+    : role === 'maker'
+      ? 'The email you signed up with. We\'ll send you in.'
+      : forgot
+        ? 'Enter your email and we\'ll send a reset link.'
+        : signup
+          ? 'Create a free account to track orders and save gifts.'
+          : 'Welcome back. Sign in to your account.';
+
+  if (!runtime?.auth || !supabase) {
+    return (
+      <div style={card}>
+        <span style={eyebrow}>Sign in</span>
+        <h2 style={heading}>Not connected</h2>
+        <p style={desc}>{runtime?.message || 'The marketplace owner needs to connect Supabase authentication.'}</p>
+      </div>
+    );
+  }
+
+  const beaSvg = `<svg viewBox="0 0 84 76" width="80" height="72" aria-hidden="true" style="overflow:visible;display:block"><g class="wa"><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(36 20) rotate(-28) scale(1.55)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.58" stroke-linejoin="round"/><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(51 18) rotate(22) scale(1.35)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.67" stroke-linejoin="round"/></g><g class="wb"><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(34 27) rotate(-62) scale(1.45)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.62" stroke-linejoin="round"/><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(53 25) rotate(58) scale(1.25)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.72" stroke-linejoin="round"/></g><defs><clipPath id="bzsi"><ellipse cx="44" cy="46" rx="25" ry="21"/></clipPath></defs><ellipse cx="44" cy="46" rx="25" ry="21" fill="#F7D97A"/><g clip-path="url(#bzsi)"><path d="M22 22 C 17 36, 17 56, 22 70 L29 70 C 24 56, 24 36, 29 22 Z M34 22 C 29 36, 29 56, 34 70 L41 70 C 36 56, 36 36, 41 22 Z" fill="#752F43"/><ellipse cx="56" cy="36" rx="9" ry="5" fill="#FFF1C2" opacity=".7"/></g><ellipse cx="44" cy="46" rx="25" ry="21" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/><path d="M19.5 46 l-6 2 l6 2" fill="#752F43" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/><path d="M54 27 C 52 19, 49 14, 46 11 M62 28 C 64 20, 68 15, 72 13" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/><circle cx="45.5" cy="10.5" r="2.6" fill="#752F43"/><circle cx="72.5" cy="12.5" r="2.6" fill="#752F43"/><ellipse cx="55" cy="43" rx="2.9" ry="3.8" fill="#2A211D"/><circle cx="56" cy="41.6" r="1.1" fill="#FFFFFF"/><ellipse cx="64" cy="43" rx="2.9" ry="3.8" fill="#2A211D"/><circle cx="65" cy="41.6" r="1.1" fill="#FFFFFF"/><ellipse cx="51.5" cy="50" rx="3.2" ry="2.1" fill="#F2A7A7" opacity=".8"/><ellipse cx="68" cy="50" rx="3" ry="2" fill="#F2A7A7" opacity=".8"/><path d="M57.5 50 q2.2 2.4 4.4 0" fill="none" stroke="#2A211D" stroke-width="1.1" stroke-linecap="round"/><path d="M36 65 l-2 5 M45 67 v5 M54 65 l2 5" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+
+  return (
+    <>
+      <div style={card}>
+        {role === 'buyer' && !forgot && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+            {(['buyer', 'maker'] as const).map(r => (
+              <a key={r} href={r === 'maker' ? '/maker/sign-in' : '/sign-in'}
+                onClick={e => { e.preventDefault(); navigate(r === 'maker' ? '/maker/sign-in' : '/sign-in'); }}
+                style={{ flex: 1, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 500, letterSpacing: '0.2em', textTransform: 'uppercase', textDecoration: 'none', borderRadius: 99, border: `1px solid ${r === role ? '#752F43' : '#E8DDD1'}`, background: r === role ? '#752F43' : 'transparent', color: r === role ? '#FAF6EF' : '#71645E', cursor: 'pointer' }}>
+                {r === 'buyer' ? 'Shop' : 'Sell'}
+              </a>
+            ))}
+          </div>
+        )}
+        <span style={eyebrow}>{eyebrowText}</span>
+        <h2 style={heading}>{headingText}</h2>
+        <p style={desc}>{descText}</p>
+        {runtimeQuery.isLoading ? (
+          <div style={{ height: 100, background: '#F0EAE4', borderRadius: 10 }} />
+        ) : (
+          <form onSubmit={submit}>
+            <div style={fieldWrap}>
+              <label style={fieldLabel}>Email address</label>
+              <input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} style={inputBox} />
+            </div>
+            {!forgot && (
+              <div style={fieldWrap}>
+                <label style={fieldLabel}>Password</label>
+                <input required type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={6} value={password} onChange={e => setPassword(e.target.value)} style={inputBox} />
+              </div>
+            )}
+            {error && <p style={{ margin: '0 0 12px', fontSize: 13, color: '#B2365B', fontWeight: 300 }} role="alert">{error}</p>}
+            {message && <p style={{ margin: '0 0 12px', fontSize: 13, color: '#34514b', fontWeight: 300 }} role="status">{message}</p>}
+            <button type="submit" disabled={busy} style={btnPrimary}>
+              {busy ? 'Please wait…' : forgot ? 'Send reset link' : signup ? 'Create account' : 'Sign in'}
+            </button>
+            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+              {!forgot && role !== 'admin' && (
+                <button type="button" style={btnText} onClick={() => { setSignup(v => !v); setError(''); setMessage(''); }}>
+                  {signup ? 'Already have an account? Sign in' : 'New here? Create a free account'}
+                </button>
+              )}
+              {!signup && !forgot && (
+                <button type="button" style={{ ...btnText, fontSize: 12, color: '#8A7C75' }} onClick={() => { setForgot(true); setError(''); setMessage(''); }}>
+                  Forgot password?
+                </button>
+              )}
+              {forgot && (
+                <button type="button" style={btnText} onClick={() => { setForgot(false); setError(''); setMessage(''); }}>
+                  Back to sign in
+                </button>
+              )}
+            </div>
+            {role === 'maker' && !signup && (
+              <div style={{ borderTop: '1px solid #E8DDD1', marginTop: 20, paddingTop: 16, fontSize: 13, fontWeight: 300, color: '#71645E' }}>
+                Not a Baksa maker yet? <a href="/sell" onClick={e => { e.preventDefault(); navigate('/sell'); }} style={{ color: '#752F43', textDecoration: 'underline', textUnderlineOffset: 3 }}>Sell with Baksa →</a>
+              </div>
+            )}
+          </form>
+        )}
+      </div>
+      {role === 'buyer' && (
+        <div style={{ width: 220, flexShrink: 0, paddingTop: 8 }}>
+          <span className="hover-bob" aria-hidden="true" style={{ display: 'inline-block', width: 80, height: 72, transform: 'rotate(-8deg)' }} dangerouslySetInnerHTML={{ __html: beaSvg }} />
+          <h3 style={{ margin: '16px 0 0', fontFamily: "'Bodoni Moda', Didot, Georgia, serif", fontSize: 26, fontWeight: 500, lineHeight: 1.2, color: '#352C2B' }}>Why sign in?</h3>
+          <ul style={{ margin: '14px 0 0', padding: 0, listStyle: 'none' }}>
+            {['Follow every order', 'Save gifts for later', 'Gift reminders on WhatsApp', 'Faster checkout'].map(item => (
+              <li key={item} style={{ display: 'flex', gap: 12, padding: '9px 0', fontSize: 15, fontWeight: 300, color: '#352C2B', borderBottom: '1px solid #E8DDD1' }}>
+                <span style={{ color: '#B08A55', flexShrink: 0 }}>✦</span>{item}
+              </li>
+            ))}
+          </ul>
+          <p style={{ marginTop: 24, fontSize: 14, fontWeight: 300, color: '#71645E' }}>
+            Selling with us?{' '}
+            <a href="/maker/sign-in" onClick={e => { e.preventDefault(); navigate('/maker/sign-in'); }} style={{ color: '#752F43', textDecoration: 'underline', textUnderlineOffset: 3 }}>Maker sign in →</a>
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
 function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path: string; search: string; siteDocument: SiteDocument; siteSettingsActive: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [portalTargets, setPortalTargets] = useState<{ account: HTMLElement | null; packaging: HTMLElement | null }>({ account: null, packaging: null });
+  const [portalTargets, setPortalTargets] = useState<{ account: HTMLElement | null; packaging: HTMLElement | null; signIn: HTMLElement | null; signInRole: SignInRole | null }>({ account: null, packaging: null, signIn: null, signInRole: null });
   const [, navigate] = useLocation();
   const navRef = useRef(navigate); navRef.current = navigate;
   const route = resolve(path);
   const siteDocumentKey = JSON.stringify(siteDocument);
+  const runtimeQuery = useGetRuntime();
+  const runtime = runtimeQuery.data;
+
+  // Keep portal user in sync so admin/maker sidebars show the real signed-in email
+  useEffect(() => {
+    if (!runtime?.supabaseUrl || !runtime?.supabaseAnonKey) return;
+    const key = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+    if (!key) { setPortalUser(null); return; }
+    try {
+      const session = JSON.parse(localStorage.getItem(key) ?? '{}');
+      setPortalUser(session?.user?.email ?? null);
+    } catch { setPortalUser(null); }
+  }, [runtime?.supabaseUrl, runtime?.supabaseAnonKey, path]);
 
   useEffect(() => {
     const root = ref.current; if (!root || !route) return;
     root.innerHTML = prepareTemplate(route.tpl);
-    if (!path.startsWith('/design') && (route.kind === 'store' || path === '/checkout')) {
+    const normPath = path.replace(/\/+$/, '') || '/';
+    const isPortal = path.startsWith('/admin') || path.startsWith('/maker') || path.startsWith('/studio');
+    if (!path.startsWith('/design') && normPath !== '/' && !isPortal) {
       root.querySelectorAll('footer').forEach(footer => footer.remove());
+      root.querySelectorAll('header').forEach(header => header.remove());
     }
     const nav = (to: string) => { navRef.current(to); };
     const ctx: Ctx = { root, navigate: nav, params: route.params ?? {}, path: path.replace(/\/+$/, '') || '/', search: new URLSearchParams(search), cleanups: [] };
@@ -299,7 +586,9 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       accountMount = mount;
     }
     const packagingMount = root.querySelector<HTMLElement>('[data-bt-packaging-gallery]');
-    setPortalTargets({ account: accountMount, packaging: packagingMount });
+    const signInEl = root.querySelector<HTMLElement>('[data-sign-in-mount]');
+    const signInRole = (signInEl?.getAttribute('data-sign-in-mount') ?? null) as SignInRole | null;
+    setPortalTargets({ account: accountMount, packaging: packagingMount, signIn: signInEl, signInRole });
     try { route.hydrate?.(ctx); } catch (e) { console.error('hydrate failed', route.tpl, e); }
     const sourceTitle = rawTemplate(route.tpl).match(/<title>([\s\S]*?)<\/title>/i)?.[1];
     const parsedTitle = sourceTitle ? new DOMParser().parseFromString(sourceTitle, 'text/html').body.textContent || 'Baksa Tales' : 'Baksa Tales';
@@ -327,8 +616,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       const to = HASH_MAP[id];
       if (to === '/bea') { window.dispatchEvent(new CustomEvent('bt:open-bea')); }
       else if (to) { nav(to); window.scrollTo({ top: 0 }); }
-      else if (['orders', 'returns', 'faq', 'contact', 'email', 'whatsapp', 'instagram'].includes(id)) {
-        openDemoInformation(id, a.textContent?.trim() || a.getAttribute('aria-label') || 'Information');
+      else if (['orders', 'returns', 'faq', 'contact', 'email', 'whatsapp', 'instagram', 'enquire', 'hamper', 'cookie-settings', 'otp', 'close'].includes(id)) {
+        if (id !== 'close') openDemoInformation(id, a.textContent?.trim() || a.getAttribute('aria-label') || 'Information');
       }
     };
     root.addEventListener('click', onClick);
@@ -377,16 +666,22 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     const parsedTitle = sourceTitle ? new DOMParser().parseFromString(sourceTitle, 'text/html').body.textContent || 'Baksa Tales' : 'Baksa Tales';
     document.title = pageCopy.title || (route.tpl === 'Finder' ? 'Bea · Gifting Concierge' : route.tpl === 'Results' ? "Bea's Gift Picks" : parsedTitle);
     const description = pageCopy.description || `${root.querySelector('h1')?.textContent?.trim() || document.title} — Baksa Tales. Sample frontend demonstration.`;
+    const canonicalHref = `https://baksatales.com${path}`;
     for (const [attribute, key, content] of [
       ['name', 'description', description],
       ['property', 'og:title', document.title],
       ['property', 'og:description', description],
       ['property', 'og:type', 'website'],
+      ['property', 'og:url', canonicalHref],
+      ['property', 'og:site_name', 'Baksa Tales'],
     ]) {
       let meta = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
       if (!meta) { meta = document.createElement('meta'); meta.setAttribute(attribute, key); document.head.appendChild(meta); }
       meta.content = content;
     }
+    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
+    canonical.href = canonicalHref;
   }, [path, siteDocumentKey, siteSettingsActive]);
 
   if (!route) return <NotFound />;
@@ -401,6 +696,10 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
           description="Every box carries the same Mithila love-story illustration, in five materials. Design mock-ups; final artwork can be customised for each couple or brand."
         />,
         portalTargets.packaging,
+      )}
+      {portalTargets.signIn && portalTargets.signInRole && createPortal(
+        <SupabaseSignInPanel role={portalTargets.signInRole} navigate={to => navRef.current(to)} />,
+        portalTargets.signIn,
       )}
     </div>
   );
@@ -417,6 +716,88 @@ function NotFound() {
 }
 
 function useDemo() { return useSyncExternalStore(subscribe, getState); }
+
+const WELCOME_POPUP_SVG = `<svg viewBox="0 0 84 76" width="74" height="67" aria-hidden="true" style="overflow:visible;display:block"><g class="wa"><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(36 20) rotate(-28) scale(1.55)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.58" stroke-linejoin="round"/><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(51 18) rotate(22) scale(1.35)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.67" stroke-linejoin="round"/></g><g class="wb"><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(34 27) rotate(-62) scale(1.45)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.62" stroke-linejoin="round"/><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(53 25) rotate(58) scale(1.25)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.72" stroke-linejoin="round"/></g><defs><clipPath id="bzwp"><ellipse cx="44" cy="46" rx="25" ry="21"/></clipPath></defs><ellipse cx="44" cy="46" rx="25" ry="21" fill="#F7D97A"/><g clip-path="url(#bzwp)"><path d="M22 22 C 17 36, 17 56, 22 70 L29 70 C 24 56, 24 36, 29 22 Z M34 22 C 29 36, 29 56, 34 70 L41 70 C 36 56, 36 36, 41 22 Z" fill="#752F43"/><ellipse cx="56" cy="36" rx="9" ry="5" fill="#FFF1C2" opacity=".7"/></g><ellipse cx="44" cy="46" rx="25" ry="21" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/><path d="M19.5 46 l-6 2 l6 2" fill="#752F43" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/><path d="M54 27 C 52 19, 49 14, 46 11 M62 28 C 64 20, 68 15, 72 13" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/><circle cx="45.5" cy="10.5" r="2.6" fill="#752F43"/><circle cx="72.5" cy="12.5" r="2.6" fill="#752F43"/><ellipse cx="55" cy="43" rx="2.9" ry="3.8" fill="#2A211D"/><circle cx="56" cy="41.6" r="1.1" fill="#FFFFFF"/><ellipse cx="64" cy="43" rx="2.9" ry="3.8" fill="#2A211D"/><circle cx="65" cy="41.6" r="1.1" fill="#FFFFFF"/><ellipse cx="51.5" cy="50" rx="3.2" ry="2.1" fill="#F2A7A7" opacity=".8"/><ellipse cx="68" cy="50" rx="3" ry="2" fill="#F2A7A7" opacity=".8"/><path d="M57.5 50 q2.2 2.4 4.4 0" fill="none" stroke="#2A211D" stroke-width="1.1" stroke-linecap="round"/><path d="M36 65 l-2 5 M45 67 v5 M54 65 l2 5" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+
+function WelcomePopup({ location }: { location: string }) {
+  const [visible, setVisible] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [phone, setPhone] = useState('');
+
+  const skip = location === '/' || location.startsWith('/checkout');
+
+  useEffect(() => {
+    if (skip) return;
+    if (localStorage.getItem('baksa-welcome-seen')) return;
+    const id = setTimeout(() => setVisible(true), 40_000);
+    return () => clearTimeout(id);
+  }, [skip]);
+
+  const dismiss = () => {
+    setVisible(false);
+    localStorage.setItem('baksa-welcome-seen', '1');
+  };
+
+  if (!visible) return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Welcome to Baksa Tales"
+      style={{ position: 'fixed', inset: 0, zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(53,44,43,.55)', backdropFilter: 'blur(2px)' }}
+      onClick={dismiss}
+    >
+      <div
+        style={{ position: 'relative', width: 380, maxWidth: 'calc(100vw - 32px)', background: '#FAF6EF', boxShadow: '0 30px 60px -20px rgba(0,0,0,.5)', borderRadius: 2 }}
+        onClick={e => e.stopPropagation()}
+      >
+        <button type="button" aria-label="Close" onClick={dismiss} style={{ position: 'absolute', right: 16, top: 12, fontSize: 22, color: '#71645E', background: 'none', border: 'none', cursor: 'pointer', lineHeight: 1, padding: 0 }}>×</button>
+        <div style={{ background: '#F4E7E5', padding: '30px 30px 10px', textAlign: 'center' }}>
+          <span aria-hidden="true" style={{ display: 'inline-block', width: 74, height: 67, transform: 'rotate(-8deg)' }} dangerouslySetInnerHTML={{ __html: WELCOME_POPUP_SVG }} />
+        </div>
+        {sent ? (
+          <div style={{ padding: '32px 34px 36px', textAlign: 'center' }}>
+            <h3 style={{ margin: 0, fontFamily: "'Bodoni Moda', Didot, Georgia, serif", fontSize: 28 }}>You're on the <em style={{ color: '#752F43' }}>list.</em></h3>
+            <p style={{ margin: '10px 0 0', fontSize: 14.5, fontWeight: 300, lineHeight: 1.7, color: '#71645E' }}>We'll be in touch on WhatsApp. Up to one message a week — never spam.</p>
+            <button type="button" onClick={dismiss} style={{ marginTop: 22, height: 50, padding: '0 30px', background: '#752F43', color: '#FAF6EF', border: 0, fontSize: 11.5, fontWeight: 500, letterSpacing: '.24em', textTransform: 'uppercase', cursor: 'pointer', width: '100%' }}>Continue shopping →</button>
+          </div>
+        ) : (
+          <div style={{ padding: '26px 34px 32px', textAlign: 'center' }}>
+            <h3 style={{ margin: 0, fontFamily: "'Bodoni Moda', Didot, Georgia, serif", fontSize: 32 }}>Come say <em style={{ color: '#752F43' }}>namaste.</em></h3>
+            <p style={{ margin: '8px 0 0', fontSize: 14.5, fontWeight: 300, lineHeight: 1.7, color: '#71645E' }}>New finds, maker stories and Kala Samāgam news, straight to WhatsApp. Up to one message a week.</p>
+            <div style={{ marginTop: 20, textAlign: 'left' }}>
+              <label>
+                <span style={{ display: 'block', fontSize: 10.5, fontWeight: 500, letterSpacing: '.24em', textTransform: 'uppercase', color: '#71645E' }}>Your WhatsApp number</span>
+                <span style={{ marginTop: 8, display: 'flex', alignItems: 'center', borderBottom: '1px solid #352C2B' }}>
+                  <span style={{ paddingRight: 10, fontSize: 16, fontWeight: 300, color: '#71645E' }}>+91</span>
+                  <input
+                    type="tel"
+                    placeholder="98765 43210"
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    style={{ flex: 1, minWidth: 0, height: 46, border: 0, background: 'transparent', fontFamily: 'Jost, Futura, system-ui, sans-serif', fontSize: 16, fontWeight: 300, color: '#352C2B', outline: 'none' }}
+                  />
+                </span>
+              </label>
+            </div>
+            <div style={{ marginTop: 18 }}>
+              <button
+                type="button"
+                onClick={() => { if (phone.trim()) { localStorage.setItem('baksa-welcome-seen', '1'); setSent(true); } }}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 50, padding: '0 30px', background: '#752F43', color: '#FAF6EF', border: 0, textDecoration: 'none', fontSize: 11.5, fontWeight: 500, letterSpacing: '.24em', textTransform: 'uppercase', boxSizing: 'border-box', cursor: 'pointer', width: '100%' }}
+              >
+                Be the first to know →
+              </button>
+            </div>
+            <p style={{ margin: '14px 0 0' }}><button type="button" onClick={dismiss} style={{ fontSize: 13, color: '#71645E', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}>Maybe later</button></p>
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 function BagDrawer() {
   const open = useSyncExternalStore(subscribeBag, isBagOpen);
@@ -489,43 +870,69 @@ export default function ApprovedApp() {
   return <ApprovedRoutes />;
 }
 
+function nav(e: React.MouseEvent<HTMLAnchorElement>, to: string, navigate: (p: string) => void) { e.preventDefault(); navigate(to); }
+
 function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navigate: (path: string) => void; siteDocument: SiteDocument; siteSettingsActive: boolean }) {
+  const [menu, setMenu] = useState(false);
+  const year = new Date().getFullYear();
+  void year; void siteDocument; void siteSettingsActive;
   return (
-    <header className="bt-public-header" data-testid="shopper-site-header">
-      <a className="bt-public-header__brand" href="/" onClick={event => { event.preventDefault(); navigate('/'); }}>
-        {siteSettingsActive ? siteDocument.brand.name : 'Baksa Tales'}
-      </a>
-      <nav className="bt-public-header__nav" aria-label="Shopper navigation">
-        <a href="/shop" onClick={event => { event.preventDefault(); navigate('/shop'); }}>Shop gifts</a>
-        <a href="/corporate" onClick={event => { event.preventDefault(); navigate('/corporate'); }}>For teams</a>
-      </nav>
-      <ShopperAccountEntry navigate={navigate} />
-    </header>
+    <>
+      <div className="bk-notice">Handmade gifts from independent Indian makers</div>
+      <header className="bk-header" data-testid="shopper-site-header"><div className="bk-header-main">
+        <a className="bk-logo" href="/" onClick={e => nav(e, '/', navigate)}><span className="bk-wordmark">BAKSA TALES<small>Dil Se Duniya Tak</small></span></a>
+        <nav className="bk-nav" aria-label="Main navigation">
+          <a href="/home" onClick={e => nav(e, '/home', navigate)}>Home</a>
+          <span className="dd"><a href="/shop" onClick={e => nav(e, '/shop', navigate)}>The Baksa Edit<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp ddp2"><div><p className="ddh">Shop</p><a href="/shop" className="ddl" onClick={e=>nav(e,'/shop',navigate)}>Shop all</a><a href="/shop?sort=new" className="ddl" onClick={e=>nav(e,'/shop?sort=new',navigate)}>New arrivals</a><a href="/shop?sort=best" className="ddl" onClick={e=>nav(e,'/shop?sort=best',navigate)}>Best sellers</a></div><div><p className="ddh">Shop by mood</p><a href="/shop?mood=explorer" className="ddl" onClick={e=>nav(e,'/shop?mood=explorer',navigate)}>The Explorer</a><a href="/shop?mood=heart-giver" className="ddl" onClick={e=>nav(e,'/shop?mood=heart-giver',navigate)}>The Heart-Giver</a><a href="/shop?mood=showstopper" className="ddl" onClick={e=>nav(e,'/shop?mood=showstopper',navigate)}>The Showstopper</a><a href="/shop?mood=soul-soother" className="ddl" onClick={e=>nav(e,'/shop?mood=soul-soother',navigate)}>The Soul Soother</a><a href="/shop?mood=thoughtful-planner" className="ddl" onClick={e=>nav(e,'/shop?mood=thoughtful-planner',navigate)}>The Thoughtful Planner</a></div></div></span>
+          <span className="dd"><a href="/gifting-studio" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp"><p className="ddh">Gifting Studio</p><a href="/gifting-studio" className="ddl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio</a><a href="/the-gifting-edit" className="ddl" onClick={e=>nav(e,'/the-gifting-edit',navigate)}>The Gifting Edit: for teams and bulk</a><a href="/gifting-studio#keepsake" className="ddl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Keepsake boxes</a></div></span>
+          <a href="/makers" onClick={e=>nav(e,'/makers',navigate)}>Meet the Makers</a>
+          <span className="dd"><a href="#">Our World<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp"><p className="ddh">Our World</p><a href="/journal" className="ddl" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a><a href="/dil-se-duniya-tak" className="ddl" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/kala-samagam" className="ddl" onClick={e=>nav(e,'/kala-samagam',navigate)}>Kala Sam&#257;gam</a><a href="/buzz-lab" className="ddl" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/about" className="ddl" onClick={e=>nav(e,'/about',navigate)}>About us</a></div></span>
+        </nav>
+        <div className="bk-actions">
+          <a className="bk-iconbtn" href="/wishlist" onClick={e=>nav(e,'/wishlist',navigate)} aria-label="Wishlist"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></a>
+          <ShopperAccountEntry navigate={navigate} />
+          <button className="bk-iconbtn bk-mobile-menu" onClick={()=>setMenu(!menu)} aria-label={menu?'Close menu':'Open menu'}>{menu?<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>:<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>}</button>
+        </div>
+      </div>{menu&&<nav className="bk-mobile-panel">
+        <a href="/home" className="bk-mplink" onClick={e=>nav(e,'/home',navigate)}>Home</a>
+        <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">The Baksa Edit<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><a href="/shop" className="bk-mpitem" onClick={e=>nav(e,'/shop',navigate)}>Shop all</a><a href="/shop?sort=new" className="bk-mpitem" onClick={e=>nav(e,'/shop?sort=new',navigate)}>New arrivals</a><a href="/shop?sort=best" className="bk-mpitem" onClick={e=>nav(e,'/shop?sort=best',navigate)}>Best sellers</a><a href="/shop?mood=explorer" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=explorer',navigate)}>The Explorer</a><a href="/shop?mood=heart-giver" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=heart-giver',navigate)}>The Heart-Giver</a><a href="/shop?mood=showstopper" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=showstopper',navigate)}>The Showstopper</a><a href="/shop?mood=soul-soother" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=soul-soother',navigate)}>The Soul Soother</a><a href="/shop?mood=thoughtful-planner" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=thoughtful-planner',navigate)}>The Thoughtful Planner</a></div></details>
+        <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">Gifting Studio<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><a href="/gifting-studio" className="bk-mpitem" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio</a><a href="/the-gifting-edit" className="bk-mpitem" onClick={e=>nav(e,'/the-gifting-edit',navigate)}>The Gifting Edit</a><a href="/gifting-studio" className="bk-mpitem" onClick={e=>nav(e,'/gifting-studio',navigate)}>Keepsake boxes</a></div></details>
+        <a href="/makers" className="bk-mplink" onClick={e=>nav(e,'/makers',navigate)}>Meet the Makers</a>
+        <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">Our World<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><a href="/journal" className="bk-mpitem" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a><a href="/dil-se-duniya-tak" className="bk-mpitem" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/kala-samagam" className="bk-mpitem" onClick={e=>nav(e,'/kala-samagam',navigate)}>Kala Sam&#257;gam</a><a href="/buzz-lab" className="bk-mpitem" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/about" className="bk-mpitem" onClick={e=>nav(e,'/about',navigate)}>About us</a></div></details>
+        <div className="bk-mpfoot"><a href="/account" onClick={e=>nav(e,'/account',navigate)}>Account</a><a href="/track" onClick={e=>nav(e,'/track',navigate)}>Track an order</a><a href="https://wa.me/917869845102" target="_blank" rel="noopener noreferrer">WhatsApp us</a></div>
+      </nav>}</header>
+    </>
   );
 }
 
-function PublicFooter({ navigate, siteDocument, siteSettingsActive }: { navigate: (path: string) => void; siteDocument: SiteDocument; siteSettingsActive: boolean }) {
-  const submitSampleContact = (contact: string) => {
-    const number = normalisePhone(contact);
-    if (!/^[6-9]\d{9}$/.test(number)) throw new Error('Enter a valid 10-digit Indian mobile number.');
-    update(state => ({ ...state, newsletter: [...new Set([...state.newsletter, number])] }));
-    return 'Sample preview: saved in this browser only. No WhatsApp message was sent.';
-  };
-  const brand = siteSettingsActive ? siteDocument.brand : undefined;
+function PublicFooter({ navigate }: { navigate: (path: string) => void; siteDocument: SiteDocument; siteSettingsActive: boolean }) {
+  const year = new Date().getFullYear();
   return (
-    <StorefrontFooter
-      brandName={brand?.name}
-      brandMark={brand?.mark && brand.mark !== STARTER_SITE_DOCUMENT.brand.mark ? siteImageUrl(brand.mark) : undefined}
-      tagline={brand?.tagline}
-      title={brand?.footerTitle}
-      copy={brand?.footerText}
-      copyright={brand?.copyright}
-      groups={siteSettingsActive ? footerGroupsFromDocument(siteDocument) : undefined}
-      sampleMode
-      onSubmit={submitSampleContact}
-      onNavigate={navigate}
-      onShowInfo={openDemoInformation}
-    />
+    <footer className="bk-footer">
+      <div className="bk-footbrand">
+        <p className="bk-footname">BAKSA TALES</p>
+        <p lang="hi" className="bk-footdevanagari">दिल से दुनिया तक</p>
+        <p className="bk-foottagline"><em>Dil Se Duniya Tak.</em></p>
+        <p className="bk-footline">Beautiful things. Remarkable makers. Stories worth sharing.</p>
+        <p className="bk-footsub">A curated world of handmade discoveries, thoughtful gifting and independent Indian makers.</p>
+      </div>
+      <div className="bk-footgrid">
+        <div><p className="bk-foothead">Shop</p><div className="bk-footlinks"><a href="/shop" className="bk-fl" onClick={e=>nav(e,'/shop',navigate)}>The Baksa Edit</a><a href="/shop?sort=new" className="bk-fl" onClick={e=>nav(e,'/shop?sort=new',navigate)}>New arrivals</a><a href="/shop?sort=best" className="bk-fl" onClick={e=>nav(e,'/shop?sort=best',navigate)}>Best sellers</a><a href="/shop#moods" className="bk-fl" onClick={e=>nav(e,'/shop',navigate)}>Shop by mood</a><a href="/wishlist" className="bk-fl" onClick={e=>nav(e,'/wishlist',navigate)}>Wishlist</a></div></div>
+        <div><p className="bk-foothead">Gifting</p><div className="bk-footlinks"><a href="/gifting-studio" className="bk-fl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio</a><a href="/the-gifting-edit" className="bk-fl" onClick={e=>nav(e,'/the-gifting-edit',navigate)}>The Gifting Edit</a><a href="/gifting-studio" className="bk-fl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Keepsake boxes</a><a href="/account" className="bk-fl" onClick={e=>nav(e,'/account',navigate)}>Gift reminders</a></div></div>
+        <div><p className="bk-foothead">Makers</p><div className="bk-footlinks"><a href="/makers" className="bk-fl" onClick={e=>nav(e,'/makers',navigate)}>Meet the makers</a><a href="/sell" className="bk-fl" onClick={e=>nav(e,'/sell',navigate)}>Sell with Baksa</a><a href="/maker/sign-in" className="bk-fl" onClick={e=>nav(e,'/maker/sign-in',navigate)}>Maker sign in</a></div></div>
+        <div><p className="bk-foothead">Our world</p><div className="bk-footlinks"><a href="/about" className="bk-fl" onClick={e=>nav(e,'/about',navigate)}>About us</a><a href="/dil-se-duniya-tak" className="bk-fl" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/kala-samagam" className="bk-fl" onClick={e=>nav(e,'/kala-samagam',navigate)}>Kala Sam&#257;gam</a><a href="/buzz-lab" className="bk-fl" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/journal" className="bk-fl" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a></div></div>
+        <div><p className="bk-foothead">Help</p><div className="bk-footlinks"><a href="/faqs" className="bk-fl" onClick={e=>nav(e,'/faqs',navigate)}>FAQs</a><a href="/track" className="bk-fl" onClick={e=>nav(e,'/track',navigate)}>Track an order</a><a href="/shipping" className="bk-fl" onClick={e=>nav(e,'/shipping',navigate)}>Shipping</a><a href="/returns" className="bk-fl" onClick={e=>nav(e,'/returns',navigate)}>Returns and refunds</a><a href="/contact" className="bk-fl" onClick={e=>nav(e,'/contact',navigate)}>Contact us</a></div></div>
+        <div><p className="bk-foothead">Policies</p><div className="bk-footlinks"><a href="/terms" className="bk-fl" onClick={e=>nav(e,'/terms',navigate)}>Terms and conditions</a><a href="/privacy" className="bk-fl" onClick={e=>nav(e,'/privacy',navigate)}>Privacy</a><a href="/cookies" className="bk-fl" onClick={e=>nav(e,'/cookies',navigate)}>Cookies</a><a href="/disclaimer" className="bk-fl" onClick={e=>nav(e,'/disclaimer',navigate)}>Disclaimer</a></div></div>
+      </div>
+      <div className="bk-footwa">
+        <p className="bk-footwacopy">New tales, maker stories and Kala Sam&#257;gam news, <em>on WhatsApp.</em></p>
+        <a href="/home" className="bk-footwabtn" onClick={e=>nav(e,'/home',navigate)}>Be the first to know &#8594;</a>
+      </div>
+      <div className="bk-footbase">
+        <span>&#169; {year} Baksa Tales &middot; <a className="bk-fl" href="mailto:hello@baksatales.com">hello@baksatales.com</a></span>
+        <span className="bk-footsocial"><a className="bk-fl" href="https://www.instagram.com/baksatales/" target="_blank" rel="noopener noreferrer">Instagram</a><a className="bk-fl" href="https://wa.me/917869845102" target="_blank" rel="noopener noreferrer">WhatsApp</a></span>
+      </div>
+    </footer>
   );
 }
 
@@ -561,25 +968,58 @@ function ApprovedRoutes() {
     if (directBea) navigate('/');
   }, [directBea, navigate]);
 
+  // 301 redirects: old URLs → new canonical paths
+  const REDIRECTS: Record<string, string> = {
+    '/sellwithus': '/sell', '/refund-option': '/returns', '/sayhello': '/contact',
+    '/curated-brands': '/makers', '/aboutus': '/about', '/blog': '/journal',
+    '/order-tracking': '/track', '/my-account': '/account',
+    '/best-seller': '/shop?sort=best', '/new-arrivals': '/shop?sort=new',
+    '/gifting-studio/corporate': '/the-gifting-edit', '/corporate': '/the-gifting-edit',
+    '/academy': '/buzz-lab', '/gift-finder': '/home',
+    '/shop-cart': '/shop',
+  };
+  const redirectTo = REDIRECTS[location]
+    ?? (location.startsWith('/vendors/') ? `/makers/${location.slice('/vendors/'.length)}` : null)
+    ?? (location.startsWith('/blog/') ? `/journal/${location.slice('/blog/'.length)}` : null);
+  useEffect(() => {
+    if (redirectTo) navigate(redirectTo, { replace: true });
+  }, [redirectTo, navigate]);
+  if (redirectTo) return null;
+
   if (
-    location === '/sign-in' || location === '/reset-password' ||
-    location === '/account' || location.startsWith('/account/') ||
-    location === '/admin/sign-in' ||
-    location.startsWith('/maker') || location.startsWith('/admin')
+    location === '/reset-password' ||
+    location === '/account' || location.startsWith('/account/')
   ) {
     return <BaksaApp />;
   }
   if (location === '/blog' || location.startsWith('/blog/')) {
     return <div className="bt-site-theme" style={publicTheme} {...siteThemeAttributes(siteDocument, siteSettingsActive)}><PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} /><SampleBlog path={location} /><PublicFooter navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} /><BeaWidget /><InformationDialog /></div>;
   }
+  const STUB_ROUTES: Record<string, React.ReactNode> = {};
+  const stubContent = STUB_ROUTES[location];
+  if (stubContent) {
+    return (
+      <div className="bt-site-theme" style={publicTheme} {...siteThemeAttributes(siteDocument, siteSettingsActive)}>
+        <PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
+        {stubContent}
+        <BagDrawer />
+        <BeaWidget />
+        <InformationDialog />
+        <SampleNote inline />
+        <PublicFooter navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
+      </div>
+    );
+  }
   return (
     <div className="bt-site-theme" style={publicTheme} {...siteThemeAttributes(siteDocument, siteSettingsActive)}>
+      {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
       <TemplatePage key={pageLocation} path={pageLocation} search={directBea ? '' : search} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
-      <BagDrawer />
-      <BeaWidget autoOpenKey={autoOpenKey} autoOpenDetail={autoOpenDetail} />
+      {!pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <BagDrawer />}
+      {!pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <BeaWidget autoOpenKey={autoOpenKey} autoOpenDetail={autoOpenDetail} />}
       <InformationDialog />
-      {pageLocation !== '/' && <SampleNote inline />}
-      {pageLocation !== '/' && !pageLocation.startsWith('/design') && <PublicFooter navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
+      <WelcomePopup location={location} />
+      {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <SampleNote inline />}
+      {pageLocation !== '/' && !pageLocation.startsWith('/design') && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <PublicFooter navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
     </div>
   );
 }

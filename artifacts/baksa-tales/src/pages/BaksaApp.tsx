@@ -1,5 +1,6 @@
 import { lazy, useCallback, useContext, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type CSSProperties, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react';
 import { corporateCopy } from './corporate-copy';
+import { HomePage, GiftingStudioPage, TheGiftingEditPage, JournalPage, JournalStoryPage, DilSeDuniyaTakPage, KalaSamagamPage, BuzzLabPage, BuzzLabClassPage, AboutPage, FaqsPage, ContactPage, TrackOrderPage, ShippingPage, ReturnsPage, TermsPage, PrivacyPage, CookiesPage, DisclaimerPage, MoodPage } from './stub-pages';
 import { Link, useLocation, useSearch } from 'wouter';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import { ArrowRight, Check, Heart, Home, ListOrdered, LogOut, Menu, Package, Plus, Search, ShoppingBag, User as UserIcon, X } from 'lucide-react';
@@ -46,20 +47,53 @@ function Frame({ children, bagCount, savedCount, onBag, document:siteDoc, user, 
     {!bare && <div className="bk-notice">{siteDoc.brand.announcement}</div>}
     {!bare && <header className="bk-header"><div className="bk-header-main">
       <Link href="/" className="bk-logo"><img src={imageUrl(siteDoc.brand.mark)} alt="" /><span className="bk-wordmark">{siteDoc.brand.name}<small>{siteDoc.brand.tagline}</small></span></Link>
-      <nav className="bk-nav" aria-label="Main navigation">{siteDoc.navigation.map((item,i)=><DocLink key={`${item.href}-${i}`} href={item.href}>{item.label}</DocLink>)}</nav>
+      <nav className="bk-nav" aria-label="Main navigation">
+        <DocLink href="/home">Home</DocLink>
+        <span className="dd"><DocLink href="/shop">The Baksa Edit<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></DocLink><div className="ddp ddp2"><div><p className="ddh">Shop</p><DocLink href="/shop" className="ddl">Shop all</DocLink><DocLink href="/shop?sort=new" className="ddl">New arrivals</DocLink><DocLink href="/shop?sort=best" className="ddl">Best sellers</DocLink></div><div><p className="ddh">Shop by mood</p><DocLink href="/shop?mood=explorer" className="ddl">The Explorer</DocLink><DocLink href="/shop?mood=heart-giver" className="ddl">The Heart-Giver</DocLink><DocLink href="/shop?mood=showstopper" className="ddl">The Showstopper</DocLink><DocLink href="/shop?mood=soul-soother" className="ddl">The Soul Soother</DocLink><DocLink href="/shop?mood=thoughtful-planner" className="ddl">The Thoughtful Planner</DocLink></div></div></span>
+        <span className="dd"><DocLink href="/gifting-studio">Gifting Studio<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></DocLink><div className="ddp"><p className="ddh">Gifting Studio</p><DocLink href="/gifting-studio" className="ddl">Gifting Studio</DocLink><DocLink href="/the-gifting-edit" className="ddl">The Gifting Edit: for teams and bulk</DocLink><DocLink href="/gifting-studio#keepsake" className="ddl">Keepsake boxes</DocLink></div></span>
+        <DocLink href="/makers">Meet the Makers</DocLink>
+        <span className="dd"><a href="#">Our World<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp"><p className="ddh">Our World</p><DocLink href="/journal" className="ddl">The Journal</DocLink><DocLink href="/dil-se-duniya-tak" className="ddl">Dil Se Duniya Tak</DocLink><DocLink href="/kala-samagam" className="ddl">Kala Sam&#257;gam</DocLink><DocLink href="/buzz-lab" className="ddl">The Buzz Lab</DocLink><DocLink href="/about" className="ddl">About us</DocLink></div></span>
+      </nav>
       <div className="bk-actions">
         <Link className="bk-iconbtn" href="/wishlist" aria-label={`Wishlist, ${savedCount} saved`}><Heart size={19}/>{savedCount > 0 && <span className="bk-count">{savedCount}</span>}</Link>
         <button className="bk-iconbtn" onClick={onBag} aria-label={`Open bag, ${bagCount} items`}><ShoppingBag size={19}/>{bagCount > 0 && <span className="bk-count">{bagCount}</span>}</button>
         {user ? <Link href="/account" className="bk-iconbtn" aria-label="Your account" style={{display:'flex',alignItems:'center',gap:6,padding:'4px 10px',borderRadius:999,fontSize:13,fontWeight:600}}><span style={{fontSize:16,lineHeight:1,fontFamily:'monospace',color:'var(--bk-gold)'}}>{workspace?.buyerProfile?.avatarUrl&&workspace.buyerProfile.avatarUrl.length<=2?workspace.buyerProfile.avatarUrl:'◈'}</span><span className="bk-hide-mobile">{workspace?.buyerProfile?.fullName?workspace.buyerProfile.fullName.split(' ')[0]:'Account'}</span></Link> : <Link href={signInHref} className="bk-textlink" style={{fontSize:13,fontWeight:600,whiteSpace:'nowrap'}}>Sign in</Link>}
         <button className="bk-iconbtn bk-mobile-menu" onClick={() => setMenu(!menu)} aria-label={menu ? 'Close menu' : 'Open menu'}>{menu ? <X size={20}/> : <Menu size={20}/>}</button>
       </div>
-    </div>{menu && <nav className="bk-mobile-panel">{siteDoc.navigation.map((item,i)=><DocLink key={`${item.href}-${i}`} href={item.href}>{item.label}</DocLink>)}<Link href="/sell">For makers</Link></nav>}</header>}
+    </div>{menu && <nav className="bk-mobile-panel">
+      <DocLink href="/home" className="bk-mplink">Home</DocLink>
+      <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">The Baksa Edit<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><DocLink href="/shop" className="bk-mpitem">Shop all</DocLink><DocLink href="/shop?sort=new" className="bk-mpitem">New arrivals</DocLink><DocLink href="/shop?sort=best" className="bk-mpitem">Best sellers</DocLink><DocLink href="/shop?mood=explorer" className="bk-mpitem">The Explorer</DocLink><DocLink href="/shop?mood=heart-giver" className="bk-mpitem">The Heart-Giver</DocLink><DocLink href="/shop?mood=showstopper" className="bk-mpitem">The Showstopper</DocLink><DocLink href="/shop?mood=soul-soother" className="bk-mpitem">The Soul Soother</DocLink><DocLink href="/shop?mood=thoughtful-planner" className="bk-mpitem">The Thoughtful Planner</DocLink></div></details>
+      <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">Gifting Studio<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><DocLink href="/gifting-studio" className="bk-mpitem">Gifting Studio</DocLink><DocLink href="/the-gifting-edit" className="bk-mpitem">The Gifting Edit</DocLink><DocLink href="/gifting-studio#keepsake" className="bk-mpitem">Keepsake boxes</DocLink></div></details>
+      <DocLink href="/makers" className="bk-mplink">Meet the Makers</DocLink>
+      <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">Our World<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><DocLink href="/journal" className="bk-mpitem">The Journal</DocLink><DocLink href="/dil-se-duniya-tak" className="bk-mpitem">Dil Se Duniya Tak</DocLink><DocLink href="/kala-samagam" className="bk-mpitem">Kala Sam&#257;gam</DocLink><DocLink href="/buzz-lab" className="bk-mpitem">The Buzz Lab</DocLink><DocLink href="/about" className="bk-mpitem">About us</DocLink></div></details>
+      <div className="bk-mpfoot"><DocLink href="/account">Account</DocLink><DocLink href="/track">Track an order</DocLink><a href="https://wa.me/917869845102" target="_blank" rel="noopener noreferrer">WhatsApp us</a></div>
+    </nav>}</header>}
     {children}
-    {!bare && <footer className="bk-footer"><div className="bk-footgrid">
-      <div><img className="bk-footmark" src={imageUrl(siteDoc.brand.mark)} alt={`${siteDoc.brand.name} mark`}/><h3>{siteDoc.brand.footerTitle}</h3><p>{siteDoc.brand.footerText}</p><small>{siteDoc.brand.copyright}</small></div>
-      <div><h3>Find your way</h3>{siteDoc.footerLinks.slice(0,Math.ceil(siteDoc.footerLinks.length/2)).map((item,i)=><DocLink key={`${item.href}-${i}`} href={item.href}>{item.label}</DocLink>)}</div>
-      <div><h3>Make something together</h3>{siteDoc.footerLinks.slice(Math.ceil(siteDoc.footerLinks.length/2)).map((item,i)=><DocLink key={`${item.href}-${i}`} href={item.href}>{item.label}</DocLink>)}</div>
-    </div></footer>}
+    {!bare && <footer className="bk-footer">
+      <div className="bk-footbrand">
+        <p className="bk-footname">BAKSA TALES</p>
+        <p lang="hi" className="bk-footdevanagari">दिल से दुनिया तक</p>
+        <p className="bk-foottagline"><em>Dil Se Duniya Tak.</em></p>
+        <p className="bk-footline">Beautiful things. Remarkable makers. Stories worth sharing.</p>
+        <p className="bk-footsub">A curated world of handmade discoveries, thoughtful gifting and independent Indian makers.</p>
+      </div>
+      <div className="bk-footgrid">
+        <div><p className="bk-foothead">Shop</p><div className="bk-footlinks"><DocLink href="/shop" className="bk-fl">The Baksa Edit</DocLink><DocLink href="/shop?sort=new" className="bk-fl">New arrivals</DocLink><DocLink href="/shop?sort=best" className="bk-fl">Best sellers</DocLink><DocLink href="/shop#moods" className="bk-fl">Shop by mood</DocLink><DocLink href="/account#acc-wishlist" className="bk-fl">Wishlist</DocLink></div></div>
+        <div><p className="bk-foothead">Gifting</p><div className="bk-footlinks"><DocLink href="/gifting-studio" className="bk-fl">Gifting Studio</DocLink><DocLink href="/the-gifting-edit" className="bk-fl">The Gifting Edit</DocLink><DocLink href="/gifting-studio#keepsake" className="bk-fl">Keepsake boxes</DocLink><DocLink href="/account#acc-gift" className="bk-fl">Gift reminders</DocLink></div></div>
+        <div><p className="bk-foothead">Makers</p><div className="bk-footlinks"><DocLink href="/makers" className="bk-fl">Meet the makers</DocLink><DocLink href="/sell" className="bk-fl">Sell with Baksa</DocLink><DocLink href="/maker/sign-in" className="bk-fl">Maker sign in</DocLink></div></div>
+        <div><p className="bk-foothead">Our world</p><div className="bk-footlinks"><DocLink href="/about" className="bk-fl">About us</DocLink><DocLink href="/dil-se-duniya-tak" className="bk-fl">Dil Se Duniya Tak</DocLink><DocLink href="/kala-samagam" className="bk-fl">Kala Sam&#257;gam</DocLink><DocLink href="/buzz-lab" className="bk-fl">The Buzz Lab</DocLink><DocLink href="/journal" className="bk-fl">The Journal</DocLink></div></div>
+        <div><p className="bk-foothead">Help</p><div className="bk-footlinks"><DocLink href="/faqs" className="bk-fl">FAQs</DocLink><DocLink href="/track" className="bk-fl">Track an order</DocLink><DocLink href="/shipping" className="bk-fl">Shipping</DocLink><DocLink href="/returns" className="bk-fl">Returns and refunds</DocLink><DocLink href="/contact" className="bk-fl">Contact us</DocLink></div></div>
+        <div><p className="bk-foothead">Policies</p><div className="bk-footlinks"><DocLink href="/terms" className="bk-fl">Terms and conditions</DocLink><DocLink href="/privacy" className="bk-fl">Privacy</DocLink><DocLink href="/cookies" className="bk-fl">Cookies</DocLink><DocLink href="/disclaimer" className="bk-fl">Disclaimer</DocLink></div></div>
+      </div>
+      <div className="bk-footwa">
+        <p className="bk-footwacopy">New tales, maker stories and Kala Sam&#257;gam news, <em>on WhatsApp.</em></p>
+        <DocLink href="/home#namaste" className="bk-footwabtn">Be the first to know &#8594;</DocLink>
+      </div>
+      <div className="bk-footbase">
+        <span>&#169; {new Date().getFullYear()} Baksa Tales &middot; <a className="bk-fl" href="mailto:hello@baksatales.com">hello@baksatales.com</a></span>
+        <span className="bk-footsocial"><a className="bk-fl" href="https://www.instagram.com/baksatales/" target="_blank" rel="noopener noreferrer">Instagram</a><a className="bk-fl" href="https://wa.me/917869845102" target="_blank" rel="noopener noreferrer">WhatsApp</a></span>
+      </div>
+    </footer>}
   </div></SiteDocumentContext.Provider>;
 }
 function ProductCard({ product, maker, saved, onToggle }: { product: Product; maker?: Maker; saved: boolean; onToggle: () => void }) {
@@ -610,24 +644,49 @@ export default function BaksaApp(){
   const toggleSave=(id:string)=>setSaved(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);
   const addToBag=(id:string,quantity:number)=>{setCart(old=>old.some(x=>x.productId===id)?old.map(x=>x.productId===id?{...x,quantity:x.quantity+quantity}:x):[...old,{productId:id,quantity}]);setToast('Added to your bag');window.setTimeout(()=>setToast(''),2200)};
   const route=path.replace(/\/+$/,'')||'/';
+  // Redirect old URLs to their new canonical equivalents
+  const REDIRECTS: Record<string,string> = {'/sellwithus':'/sell','/refund-option':'/returns','/sayhello':'/contact','/curated-brands':'/makers','/aboutus':'/about','/blog':'/journal','/order-tracking':'/track','/my-account':'/account','/best-seller':'/shop?sort=best','/new-arrivals':'/shop?sort=new','/gifting-studio/corporate':'/the-gifting-edit','/corporate':'/the-gifting-edit','/academy':'/buzz-lab','/gift-finder':'/home#moods'};
+  useEffect(()=>{
+    if(REDIRECTS[route]){setLocation(REDIRECTS[route]);return;}
+    if(route.startsWith('/blog/')){setLocation('/journal/'+route.slice('/blog/'.length));return;}
+    if(route.startsWith('/vendors/')){setLocation('/makers/'+route.slice('/vendors/'.length));return;}
+  },[route]);
   let content:ReactNode;
   const catContent=()=>catalogQuery.isError?<LoadingError retry={()=>catalogQuery.refetch()}/>:<main className="bk-formpage"><div className="bk-skeleton"/></main>;
-  if(siteQuery.isError&&!route.startsWith('/admin')&&route!=='/studio-preview') content=<main className="bk-formpage"><h1>The stories are taking a moment.</h1><p className="bk-errorbox">We could not load the published site content. Your stored content has not been changed or replaced.</p><button className="bk-btn" onClick={()=>void siteQuery.refetch()}>Try again</button></main>;
+  if(REDIRECTS[route]||route.startsWith('/blog/')||route.startsWith('/vendors/')) content=null;
+  else if(siteQuery.isError&&!route.startsWith('/admin')&&route!=='/studio-preview') content=<main className="bk-formpage"><h1>The stories are taking a moment.</h1><p className="bk-errorbox">We could not load the published site content. Your stored content has not been changed or replaced.</p><button className="bk-btn" onClick={()=>void siteQuery.refetch()}>Try again</button></main>;
   else if((route==='/'||route.startsWith('/stories/'))&&!siteQuery.data) content=<main className="bk-formpage" aria-busy="true"><div className="bk-skeleton"/><p>Loading the published stories…</p></main>;
   else if(route==='/') content=null;
+  else if(route==='/home') content=<HomePage/>;
   else if(route==='/studio-preview') content=null;
   else if(route.startsWith('/stories/')) content=<StoryPage id={decodeURIComponent(route.slice('/stories/'.length))} document={siteDocument}/>;
   else if(route==='/shop'||route==='/edit') content=catalog? <ShopPage catalog={catalog} saved={saved} toggle={toggleSave}/>:catContent();
+  else if(route.startsWith('/shop/mood/')) content=<MoodPage mood={decodeURIComponent(route.slice('/shop/mood/'.length))}/>;
+  else if(route==='/gifting-studio') content=<GiftingStudioPage/>;
+  else if(route==='/the-gifting-edit') content=<TheGiftingEditPage/>;
   else if(route==='/makers') content=catalog?<MakersPage catalog={catalog}/>:catContent();
   else if(route.startsWith('/makers/')) content=catalog?<MakerPage maker={catalog.makers.find(m=>m.slug===decodeURIComponent(route.slice('/makers/'.length)))} catalog={catalog} saved={saved} toggle={toggleSave}/>:catContent();
   else if(route.startsWith('/products/')) content=catalog?<ProductPage catalog={catalog} product={catalog.products.find(p=>p.slug===decodeURIComponent(route.slice('/products/'.length)))} makers={catalog.makers} saved={saved} toggle={toggleSave} add={addToBag}/>:catContent();
-  else if(route==='/gift-finder') content=catalog?<FinderPage/>:catContent();
+  else if(route==='/journal') content=<JournalPage/>;
+  else if(route.startsWith('/journal/')) content=<JournalStoryPage slug={decodeURIComponent(route.slice('/journal/'.length))}/>;
+  else if(route==='/dil-se-duniya-tak') content=<DilSeDuniyaTakPage/>;
+  else if(route==='/kala-samagam') content=<KalaSamagamPage/>;
+  else if(route==='/buzz-lab') content=<BuzzLabPage/>;
+  else if(route.startsWith('/buzz-lab/')) content=<BuzzLabClassPage slug={decodeURIComponent(route.slice('/buzz-lab/'.length))}/>;
+  else if(route==='/about') content=<AboutPage/>;
+  else if(route==='/faqs') content=<FaqsPage/>;
+  else if(route==='/contact') content=<ContactPage/>;
+  else if(route==='/track') content=<TrackOrderPage/>;
+  else if(route==='/shipping') content=<ShippingPage/>;
+  else if(route==='/returns') content=<ReturnsPage/>;
+  else if(route==='/terms') content=<TermsPage/>;
+  else if(route==='/privacy') content=<PrivacyPage/>;
+  else if(route==='/cookies') content=<CookiesPage/>;
+  else if(route==='/disclaimer') content=<DisclaimerPage/>;
   else if(route==='/wishlist') content=<main className="bk-formpage"><PageHeading id="wishlist" eyebrow="Saved for another day" title="Your wishlist." intro="The pieces you have kept in mind." description="Your saved pieces in this browser."/>{catalog ? <ProductGrid products={catalog.products.filter(p=>saved.includes(p.id))} makers={catalog.makers} saved={saved} toggle={toggleSave}/>:catContent()}</main>;
   else if(route==='/bag') content=catalog?<BagView catalog={catalog} cart={cart} setCart={setCart}/>:catContent();
   else if(route==='/checkout') content=<BagView catalog={catalog||{sample:true,products:[],makers:[]}} cart={cart} setCart={setCart} checkout runtime={runtime}/>;
-  else if(route==='/corporate') content=<CorporatePage/>;
   else if(route==='/sell') content=<SellPage user={user} v={sellDraft} setV={setSellDraft}/>;
-  else if(route==='/academy') content=<AcademyPage/>;
   else if(route==='/reset-password') content=<ResetPasswordPage client={supabase} clientLoading={runtimeQuery.isLoading}/>;
   else if(route==='/sign-in') content=<SignInPage runtime={runtime} runtimeLoading={runtimeQuery.isLoading} client={supabase} user={user} workspace={workspace} returnTo={authReturn}/>;
   else if(route==='/account') content=<SecureGate runtime={runtime} runtimeLoading={runtimeQuery.isLoading} ready={authReady} user={user} workspace={workspace} workspaceLoading={workspaceQuery.isLoading} workspaceError={workspaceQuery.error} retryWorkspace={()=>void workspaceQuery.refetch()} roles={['buyer','maker']}><BuyerShell path={route} workspace={workspace} user={user} onSignOut={async()=>{await supabase?.auth.signOut();setLocation('/')}}><Seo title="Your account" description="Your Baksa Tales account and profile."/><BuyerProfileCard workspace={workspace} user={user} supabase={supabase} setLocation={setLocation}/><BuyerOrderList/></BuyerShell></SecureGate>;

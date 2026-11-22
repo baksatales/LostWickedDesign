@@ -1,121 +1,105 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Listing reviews</title>
-
-<link href="https://fonts.googleapis.com/css2?family=Arvo:wght@400;700&amp;family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;family=Noto+Serif+Devanagari:wght@500;600&amp;display=swap" rel="stylesheet">
-<style>
-body{margin:0;background:#F6F3DF}
-a{color:#752F43}a:hover{color:#3E0F0B}
-</style>
-
-
-<link href="https://fonts.googleapis.com/css2?family=Arvo:wght@400;700&amp;family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;family=Noto+Serif+Devanagari:wght@500;600&amp;display=swap" rel="stylesheet">
-<style>
-body{margin:0}
-</style>
-
-</head>
-<body>
-
-
-<div style="font-family: 'Bodoni Moda', Georgia, serif; color: #352C2B; background: #F6F3DF; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; box-sizing: border-box">
-<div style="flex: 0 0 260px">
-
-<aside style="font-family: 'Bodoni Moda', Georgia, serif; color: #FAF6EF; background: #352C2B; border-radius: 32px; padding: 24px 16px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
-<a href="AdminOverview.html" style="display: flex; align-items: center; gap: 12px; padding: 0 8px; text-decoration: none; color: #FAF6EF">
-<span style="width: 52px; height: 52px; border-radius: 14px; background: #F6F3DF; display: flex; align-items: center; justify-content: center"><img src="images/logo-mark.webp" alt="" style="width: 40px; height: auto"></span>
-<span><span style="display: block; font-size: 24px; font-weight: 600; line-height: 1.1; color: #FAF6EF">Baksa Tales</span><span style="font-family: Jost, Georgia, serif; font-size: 11px; color: #B08A55">Team admin</span></span>
-</a>
-<nav aria-label="Admin" style="display: flex; flex-direction: column; gap: 4px; font-family: Jost, Georgia, serif; font-size: 14px">
-<a href="AdminOverview.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #FAF6EF"><span>Overview</span></a>
-<a href="AdminReviews.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: #F6F3DF; color: #352C2B"><span>Listing reviews</span><span style="background: #B08A55; color: #352C2B; border-radius: 999px; padding: 2px 9px; font-size: 11px">3</span></a>
-<a href="AdminReviews.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #FAF6EF"><span>Vendor applications</span><span style="background: #B08A55; color: #352C2B; border-radius: 999px; padding: 2px 9px; font-size: 11px">2</span></a>
-<a href="AdminOrders.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #FAF6EF"><span>Orders and payouts</span><span style="background: #752F43; color: #FAF6EF; border-radius: 999px; padding: 2px 9px; font-size: 11px">1</span></a>
-<a href="AdminEnquiries.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #FAF6EF"><span>Corporate enquiries</span><span style="background: #B08A55; color: #352C2B; border-radius: 999px; padding: 2px 9px; font-size: 11px">1</span></a>
-<a href="AdminAcademy.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #FAF6EF"><span>Academy</span></a>
-<a href="AdminAcademy.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 14px; border-radius: 16px; text-decoration: none; background: transparent; color: #FAF6EF"><span>Makers and settings</span></a>
-</nav>
-<p style="margin: 0; padding: 0 8px; font-family: Jost, Georgia, serif; font-size: 11px; color: rgba(246,235,211,.6)">Signed in as Preeti</p>
-</aside>
-</div>
-<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
-
-<div>
-<h1 style="margin: 0; font-size: 50px; font-weight: 500; line-height: 1">Listing reviews</h1>
-<p style="margin: 8px 0 0; font-size: 19px; color: #71645E">A new maker’s first 3 listings come here. After that they publish directly and you spot-check.</p>
-</div>
-
-<div role="group" aria-label="Review type" style="display: flex; flex-wrap: wrap; gap: 8px">
-<button type="button" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #352C2B; color: #FAF6EF; font-family: Jost, Georgia, serif; font-size: 13px">Waiting for review (2)</button>
-<button type="button" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid #E8DDD1; background: #FFFDF9; color: #352C2B; font-family: Jost, Georgia, serif; font-size: 13px">Spot checks (1)</button>
-<button type="button" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid #E8DDD1; background: #FFFDF9; color: #352C2B; font-family: Jost, Georgia, serif; font-size: 13px">Vendor applications (2)</button>
-</div>
-
-<section style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
-<div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 10px">
-<button type="button" style="text-align: left; display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 20px; border: 2px solid #752F43; background: #FFFDF9; cursor: pointer">
-<span style="width: 52px; height: 52px; border-radius: 14px; background: #D5E6DE; flex: 0 0 auto"></span>
-<span><span style="display: block; font-family: 'Bodoni Moda', Georgia, serif; font-size: 19px; color: #352C2B">Radiant Awakening Room Mist</span><span style="font-family: Jost, Georgia, serif; font-size: 11px; color: #71645E">Mushhk, sent 2 Nov</span></span>
-</button>
-<button type="button" style="text-align: left; display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 20px; border: 1.5px solid #E8DDD1; background: #FFFDF9; cursor: pointer">
-<span style="width: 52px; height: 52px; border-radius: 14px; background: #F7D9CF; flex: 0 0 auto"></span>
-<span><span style="display: block; font-family: 'Bodoni Moda', Georgia, serif; font-size: 19px; color: #352C2B">Svara Nimisha</span><span style="font-family: Jost, Georgia, serif; font-size: 11px; color: #71645E">Svara, sent 3 Nov</span></span>
-</button>
-</div>
-
-<div style="flex: 999 1 420px; min-width: 0; background: #FFFDF9; border-radius: 30px; padding: 26px">
-<div style="display: flex; flex-wrap: wrap; gap: 18px">
-<div style="width: 140px; height: 170px; border-radius: 22px; background: #D5E6DE; display: flex; align-items: center; justify-content: center; font-family: Jost, Georgia, serif; font-size: 11px; color: #2C4640">Product photo</div>
-<div style="flex: 1 1 260px">
-<h2 style="margin: 0; font-size: 32px; font-weight: 500; line-height: 1.05">Radiant Awakening Room Mist</h2>
-<p style="margin: 4px 0 0; font-size: 17px; color: #71645E">Mushhk. ₹950, 12 in stock, 50 ml</p>
-<p style="margin: 10px 0 0; font-size: 18px">Rose, peppermint and lemon essential oils. A calming scent that feels like home, bottled in glass.</p>
-<div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px">
-<span style="background: #FBE3B2; color: #7A5517; border-radius: 999px; padding: 5px 12px; font-family: Jost, Georgia, serif; font-size: 11px">Why it’s here: new maker, listing 2 of 3</span>
-<span style="background: #D5E6DE; color: #2C4640; border-radius: 999px; padding: 5px 12px; font-family: Jost, Georgia, serif; font-size: 11px">Maker confirmed the facts</span>
-</div>
-</div>
-</div>
-<div style="margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px">
-<fieldset style="margin: 0; border: 1.5px solid #ECE6CC; border-radius: 20px; padding: 14px 18px">
-<legend style="font-family: Jost, Georgia, serif; font-size: 12px; color: #752F43; padding: 0 6px">Gate 1: craft and maker</legend>
-<label style="display: flex; gap: 10px; align-items: center; min-height: 40px; font-size: 18px"><input type="checkbox" checked="checked" style="width: 20px; height: 20px; accent-color: #34514B"> Made by this maker</label>
-<label style="display: flex; gap: 10px; align-items: center; min-height: 40px; font-size: 18px"><input type="checkbox" checked="checked" style="width: 20px; height: 20px; accent-color: #34514B"> Material matches their craft</label>
-</fieldset>
-<fieldset style="margin: 0; border: 1.5px solid #ECE6CC; border-radius: 20px; padding: 14px 18px">
-<legend style="font-family: Jost, Georgia, serif; font-size: 12px; color: #752F43; padding: 0 6px">Gate 2: listing quality</legend>
-<label style="display: flex; gap: 10px; align-items: center; min-height: 40px; font-size: 18px"><input type="checkbox" checked="checked" style="width: 20px; height: 20px; accent-color: #34514B"> Photos are clear</label>
-<label style="display: flex; gap: 10px; align-items: center; min-height: 40px; font-size: 18px"><input type="checkbox" style="width: 20px; height: 20px; accent-color: #34514B"> Price is fair</label>
-<label style="display: flex; gap: 10px; align-items: center; min-height: 40px; font-size: 18px"><input type="checkbox" style="width: 20px; height: 20px; accent-color: #34514B"> Story is accurate, in their voice</label>
-</fieldset>
-</div>
-<label style="margin-top: 14px; display: flex; flex-direction: column; gap: 6px; font-family: Jost, Georgia, serif; font-size: 12px; color: #71645E">Note to the maker (needed to ask for changes)<textarea rows="2" placeholder="Be specific: what to change and why." style="border-radius: 14px; border: 1.5px solid #E8DDD1; background: #FFFFFF; padding: 12px 14px; font-family: 'Bodoni Moda', Georgia, serif; font-size: 18px; color: #352C2B; resize: vertical"></textarea></label>
-<div style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
-<button type="button" disabled="disabled" style="height: 50px; padding: 0 22px; border-radius: 999px; border: 0; background: #34514B; color: #F1F7F4; font-family: Jost, Georgia, serif; font-size: 13px; opacity: .45">Approve and publish</button>
-<button type="button" style="height: 50px; padding: 0 22px; border-radius: 999px; border: 1.5px solid #752F43; background: transparent; color: #752F43; font-family: Jost, Georgia, serif; font-size: 13px">Ask for changes</button>
-<span style="font-size: 16px; color: #71645E">Tick all five to approve.</span>
-</div>
-</div>
-</section>
-
-<h2 style="margin: 12px 0 0; font-size: 32px; font-weight: 500">Vendor applications</h2>
-<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px">
-<article style="background: #FFFDF9; border-radius: 26px; padding: 20px 22px">
-<div style="display: flex; justify-content: space-between; gap: 10px"><h3 style="margin: 0; font-size: 24px; font-weight: 500">Pattachitra Ghar</h3><span style="background: #F7D9CF; color: #752F43; border-radius: 999px; padding: 4px 10px; font-family: Jost, Georgia, serif; font-size: 11px; align-self: start">New</span></div>
-<p style="margin: 4px 0 0; font-size: 16px; color: #71645E">Bhagaban Mohapatra, Raghurajpur, Odisha. Pattachitra scroll painting. GST: not given</p>
-<div style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px"><button type="button" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: #34514B; color: #F1F7F4; font-family: Jost, Georgia, serif; font-size: 12px">Approve and invite</button><button type="button" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #E8DDD1; background: transparent; color: #352C2B; font-family: Jost, Georgia, serif; font-size: 12px">Book a call</button><button type="button" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #E8DDD1; background: transparent; color: #352C2B; font-family: Jost, Georgia, serif; font-size: 12px">Decline</button></div>
-</article>
-<article style="background: #FFFDF9; border-radius: 26px; padding: 20px 22px">
-<div style="display: flex; justify-content: space-between; gap: 10px"><h3 style="margin: 0; font-size: 24px; font-weight: 500">Moradabad Brass Collective</h3><span style="background: #FBE3B2; color: #7A5517; border-radius: 999px; padding: 4px 10px; font-family: Jost, Georgia, serif; font-size: 11px; align-self: start">Call booked</span></div>
-<p style="margin: 4px 0 0; font-size: 16px; color: #71645E">Imran Qureshi, Moradabad, Uttar Pradesh. Hand-engraved brassware. GST: registered</p>
-<div style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px"><button type="button" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: #34514B; color: #F1F7F4; font-family: Jost, Georgia, serif; font-size: 12px">Approve and invite</button><button type="button" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #E8DDD1; background: transparent; color: #352C2B; font-family: Jost, Georgia, serif; font-size: 12px">Decline</button></div>
-</article>
-</section>
-</main>
-</div>
-
-</body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Baksa Tales admin · Listing reviews</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"><link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&amp;family=Jost:wght@300;400;500&amp;display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}
+body{margin:0;background:#FAF6EF;color:#352C2B;font-family:Jost,system-ui,sans-serif;font-weight:300;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.app{display:flex;min-height:100%}
+.sb{width:252px;flex:none;background:#2E1520;color:rgba(250,246,239,.74);display:flex;flex-direction:column;position:relative}
+.sb .brand{display:flex;align-items:center;gap:12px;padding:24px 22px 20px;border-bottom:1px solid rgba(250,246,239,.1)}
+.sb .brand b{display:block;font-family:'Bodoni Moda',serif;font-weight:500;-webkit-text-stroke:.012em currentColor;font-size:21px;color:#FAF6EF;letter-spacing:.005em;line-height:1.1}
+.sb .brand small{display:block;font-size:10px;font-weight:500;letter-spacing:.24em;text-transform:uppercase;color:#C9A56B;margin-top:4px}
+.sb nav{padding:10px 12px 18px;flex:1}
+.sb .grp{font-size:9.5px;font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:rgba(201,165,107,.85);padding:18px 12px 7px}
+.sb .it{display:flex;align-items:center;gap:11px;padding:8px 12px;border-radius:9px;font-size:13.5px;font-weight:400;position:relative;transition:background .2s,color .2s}
+.sb .it:hover{background:rgba(250,246,239,.06);color:#FAF6EF}
+.sb .it svg{width:17px;height:17px;flex:none;opacity:.8}
+.sb .it.on{background:rgba(250,246,239,.1);color:#FAF6EF}
+.sb .it.on:before{content:'';position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#C9A56B}
+.sb .it .ct{margin-left:auto;font-size:10.5px;font-weight:500;background:#B2365B;color:#fff;border-radius:99px;padding:1px 7px}
+.sb .it .ct.q{background:rgba(250,246,239,.14);color:rgba(250,246,239,.85)}
+.sb .sub{padding:2px 0 4px 40px;display:flex;flex-direction:column}
+.sb .sub a{font-size:12.5px;padding:5px 0;color:rgba(250,246,239,.62)}
+.sb .sub a.on{color:#FAF6EF}
+.sb .me{display:flex;align-items:center;gap:10px;padding:16px 22px;border-top:1px solid rgba(250,246,239,.1);font-size:12.5px}
+.av{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;flex:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:64px;display:flex;align-items:center;gap:16px;padding:0 36px;border-bottom:1px solid #E8DDD1;background:#FFFDF9}
+.search{flex:1;max-width:520px;display:flex;align-items:center;gap:10px;height:40px;border:1px solid #E8DDD1;border-radius:999px;padding:0 16px;color:#8A7C75;font-size:13.5px;background:#FAF6EF}
+.search kbd{margin-left:auto;font-family:Jost;font-size:11px;border:1px solid #E8DDD1;border-radius:5px;padding:1px 6px;color:#8A7C75}
+.top .sp{flex:1}
+.tlink{font-size:13px;font-weight:400;color:#71645E;display:flex;align-items:center;gap:6px}
+.ib{width:38px;height:38px;border-radius:50%;border:1px solid #E8DDD1;display:inline-flex;align-items:center;justify-content:center;position:relative;color:#5E4F49;background:#FFFDF9}
+.ib .dot{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:#B2365B;border:1.5px solid #FFFDF9}
+.content{padding:34px 36px 60px}
+.ph{display:flex;align-items:flex-end;gap:24px;margin-bottom:26px}
+.ph .t{flex:1}
+.eb{font-size:10.5px;font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:#752F43}
+h1,h2,h3,.serif{font-family:'Bodoni Moda',serif;font-weight:500;-webkit-text-stroke:.012em currentColor;color:#3A1824;margin:0;letter-spacing:-.005em}
+h1{font-size:40px;line-height:1.08;margin-top:8px}
+h1 em,h2 em,h3 em{color:#B2365B}
+h2{font-size:23px;line-height:1.2}
+h3{font-size:18px;line-height:1.25}
+.sub{font-size:15px;color:#71645E;margin:8px 0 0;line-height:1.55}
+p{margin:0}
+.muted{color:#71645E}
+.sm{font-size:12.5px}
+.xs{font-size:11.5px}
+.cap{font-size:10px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:#8A7C75}
+.card{background:#FFFDF9;border:1px solid #E8DDD1;border-radius:16px;padding:22px 24px}
+.card.tight{padding:0;overflow:hidden}
+.ch{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.ch h3{flex:1}
+.grid{display:grid;gap:18px}.grid>*{min-width:0}.wrap{flex-wrap:wrap}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}
+.row{display:flex;align-items:center;gap:12px}
+.col{display:flex;flex-direction:column}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;font-family:Jost;font-size:11px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;border:1px solid #752F43;color:#752F43;background:transparent;white-space:nowrap;cursor:pointer;transition:background .2s,color .2s}
+.btn:hover{background:#F8ECE7}
+.btn.p{background:#752F43;color:#FAF6EF}.btn.p:hover{background:#6B1F2E}
+.btn.g{border-color:#E8DDD1;color:#5E4F49}
+.btn.s{height:32px;padding:0 13px;font-size:10px}
+.btn.ok{background:#3F5B3A;border-color:#3F5B3A;color:#fff}
+.lnk{font-size:13px;font-weight:500;color:#752F43;display:inline-flex;align-items:center;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.pill i{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.t-new{background:#EEEAF3;color:#5A4A7A}.t-wait{background:#FAF1D6;color:#7A5B12}.t-ok{background:#E9EDE2;color:#3F5B3A}.t-hot{background:#F8ECE7;color:#9A2C4C}.t-off{background:#F0EBE5;color:#71645E}.t-bur{background:#752F43;color:#FAF6EF}
+.stat .n{font-family:'Bodoni Moda',serif;font-weight:500;-webkit-text-stroke:.012em currentColor;font-size:34px;color:#3A1824;margin:10px 0 4px;line-height:1}
+.stat .d{font-size:12.5px;color:#71645E}
+.up{color:#3F5B3A;font-weight:500}.dn{color:#9A2C4C;font-weight:500}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:#8A7C75;text-align:left;padding:12px 16px;border-bottom:1px solid #E8DDD1;background:#FBF7F1;white-space:nowrap}
+td{font-size:13.5px;font-weight:400;padding:13px 16px;border-bottom:1px solid #F0E8DE;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#FDF8F2}
+td .s2{display:block;font-size:12px;font-weight:300;color:#8A7C75;margin-top:2px}
+.ck{width:16px;height:16px;border:1.3px solid #C9BBAE;border-radius:4px;display:inline-block;vertical-align:middle;background:#fff}
+.ck.on{background:#752F43;border-color:#752F43;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E")}
+.thumb{width:42px;height:42px;border-radius:10px;flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #E8DDD1;margin-bottom:20px}
+.tabs a{padding:10px 14px;font-size:13.5px;font-weight:400;color:#71645E;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:#3A1824;border-bottom-color:#752F43;font-weight:500}
+.tabs a span{font-size:11px;color:#8A7C75;margin-left:4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:32px;padding:0 14px;border-radius:999px;border:1px solid #E8DDD1;background:#FFFDF9;font-size:12.5px;font-weight:400;display:inline-flex;align-items:center;gap:6px;color:#5E4F49}
+.chip.on{background:#3A1824;color:#FAF6EF;border-color:#3A1824}
+.fl{display:flex;flex-direction:column;gap:7px;margin-bottom:18px}
+.fl>label{font-size:12.5px;font-weight:500;color:#3A1824}
+.fl .help{font-size:11.5px;color:#8A7C75;line-height:1.5}
+.in{min-height:42px;border:1px solid #E3D6C9;border-radius:10px;background:#fff;padding:10px 14px;font-size:14px;font-weight:400;color:#352C2B;display:flex;align-items:center;gap:8px;line-height:1.45}
+.in.ta{align-items:flex-start;min-height:84px}
+.in .ph2{color:#A89A92;font-weight:300}
+.in .sel{margin-left:auto;color:#8A7C75}
+.tg{width:38px;height:22px;border-radius:99px;background:#D9CDC1;position:relative;flex:none;display:inline-block}
+.tg:after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.tg.on{background:#752F43}.tg.on:after{left:19px}
+.sw{width:30px;height:30px;border-radius:8px;border:1px solid rgba(0,0,0,.08);flex:none}
+.bar{height:8px;border-radius:99px;background:#F0E8DE;overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:#752F43}
+.note{display:flex;gap:12px;align-items:flex-start;background:#FAF1D6;border-radius:12px;padding:14px 16px;font-size:13px;line-height:1.5;color:#5E4A20}
+.note.b{background:#F8ECE7;color:#6B2A3C}.note.s{background:#E9EDE2;color:#34502F}.note.l{background:#EEEAF3;color:#4A3E66}
+.sample{font-size:10px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:#8A7C75;border:1px dashed #D9CDC1;border-radius:99px;padding:4px 10px}
+.li{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid #F0E8DE}
+.li:last-child{border-bottom:0}
+.kb{background:#F5EFE7;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.kc{background:#FFFDF9;border:1px solid #E8DDD1;border-radius:12px;padding:13px 14px}
+.dh{width:12px;color:#B8A99E;flex:none}
+hr{border:0;border-top:1px solid #E8DDD1;margin:18px 0}
+</style></head><body><div class="app"><aside class="sb"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="38" height="38"><rect width="64" height="64" rx="14" fill="#FAF6EF"/><svg x="4" y="6" width="56" height="52" viewBox="0 0 84 76" overflow="visible"><g class="wa"><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(36 20) rotate(-28) scale(1.55)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.58" stroke-linejoin="round"></path><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(51 18) rotate(22) scale(1.35)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.67" stroke-linejoin="round"></path></g><g class="wb" style="display:none"><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(34 27) rotate(-62) scale(1.45)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.62" stroke-linejoin="round"></path><path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(53 25) rotate(58) scale(1.25)" fill="rgba(255,253,249,.88)" stroke="#B08A55" stroke-width="0.72" stroke-linejoin="round"></path></g><defs><clipPath id="bzfv"><ellipse cx="44" cy="46" rx="25" ry="21"></ellipse></clipPath></defs><ellipse cx="44" cy="46" rx="25" ry="21" fill="#F7D97A"></ellipse><g clip-path="url(#bzfv)"><path d="M22 22 C 17 36, 17 56, 22 70 L29 70 C 24 56, 24 36, 29 22 Z M34 22 C 29 36, 29 56, 34 70 L41 70 C 36 56, 36 36, 41 22 Z" fill="#752F43"></path><ellipse cx="56" cy="36" rx="9" ry="5" fill="#FFF1C2" opacity=".7"></ellipse></g><ellipse cx="44" cy="46" rx="25" ry="21" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"></ellipse><path d="M19.5 46 l-6 2 l6 2" fill="#752F43" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"></path><path d="M54 27 C 52 19, 49 14, 46 11 M62 28 C 64 20, 68 15, 72 13" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="45.5" cy="10.5" r="2.6" fill="#752F43"></circle><circle cx="72.5" cy="12.5" r="2.6" fill="#752F43"></circle><ellipse cx="55" cy="43" rx="2.9" ry="3.8" fill="#2A211D"></ellipse><circle cx="56" cy="41.6" r="1.1" fill="#FFFFFF"></circle><ellipse cx="64" cy="43" rx="2.9" ry="3.8" fill="#2A211D"></ellipse><circle cx="65" cy="41.6" r="1.1" fill="#FFFFFF"></circle><ellipse cx="51.5" cy="50" rx="3.2" ry="2.1" fill="#F2A7A7" opacity=".8"></ellipse><ellipse cx="68" cy="50" rx="3" ry="2" fill="#F2A7A7" opacity=".8"></ellipse><path d="M57.5 50 q2.2 2.4 4.4 0" fill="none" stroke="#2A211D" stroke-width="1.1" stroke-linecap="round"></path><path d="M36 65 l-2 5 M45 67 v5 M54 65 l2 5" fill="none" stroke="#4A3B33" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"></path></svg></svg><div><b>Baksa Tales</b><small>Admin</small></div></div><nav><a class="it" href="admin.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 10 4l7 6.5V17a1 1 0 0 1-1 1h-3.5v-4.5h-5V18H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span></a><div class="grp">Sell</div><a class="it" href="admin-orders.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h12l-1 10.5H5zM7.5 7V5.5a2.5 2.5 0 0 1 5 0V7"/></svg><span>Orders</span><span class="ct ">4</span></a><a class="it" href="admin-payouts.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="15" height="10.5" rx="2"/><path d="M2.5 8.5h15M6 12.5h3"/></svg><span>Payouts</span></a><a class="it" href="admin-products.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5zM3 6.5 10 10l7-3.5M10 10v7"/></svg><span>Products</span></a><a class="it on" href="admin-listing-reviews.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="14" height="14" rx="3"/><path d="m6.5 10 2.5 2.5L14 7.5"/></svg><span>Listing reviews</span><span class="ct ">6</span></a><a class="it" href="admin-coupons.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7l7 7-7 7-7-7zM7 7h.01"/></svg><span>Coupons</span></a><div class="grp">People</div><a class="it" href="admin-makers.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v3M4.5 6.5l2 2M15.5 6.5l-2 2"/><circle cx="10" cy="12" r="3"/><path d="M4 18c.8-2.5 3.2-4 6-4s5.2 1.5 6 4"/></svg><span>Makers</span></a><a class="it" href="admin-vendor-applications.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3M8 10h4M8 13h4"/></svg><span>Vendor applications</span><span class="ct ">3</span></a><a class="it" href="admin-customers.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="3.2"/><path d="M3.5 17.5c1-3 3.6-4.6 6.5-4.6s5.5 1.6 6.5 4.6"/></svg><span>Customers</span></a><a class="it" href="admin-corporate-enquiries.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="15" height="10.5" rx="2"/><path d="M7 6V4.5h6V6M2.5 10.5h15"/></svg><span>Corporate enquiries</span><span class="ct ">2</span></a><div class="grp">Content</div><a class="it" href="admin-journal.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l1-4L13.5 3.5l3 3L8 15zM12 5l3 3"/></svg><span>Journal</span></a><a class="it" href="admin-media.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><circle cx="7" cy="8" r="1.5"/><path d="m3 15 4.5-4.5 3 3 2-2 4.5 4"/></svg><span>Media library</span></a><a class="it" href="studio.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h14M5 14l8.5-8.5a1.8 1.8 0 0 1 2.5 2.5L7.5 16.5H5z"/></svg><span>Site Studio</span></a><div class="grp">Programmes</div><a class="it" href="admin-buzz-lab.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h4M8.5 3v5L4 16a1 1 0 0 0 .9 1.5h10.2A1 1 0 0 0 16 16l-4.5-8V3M6 12.5h8"/></svg><span>The Buzz Lab</span></a><a class="it" href="admin-kala-samagam.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 2.5 17h15zM10 3v14M7 17l3-6 3 6"/></svg><span>Kala Samāgam</span></a><div class="grp">Insight</div><a class="it" href="admin-analytics.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h14M5.5 14V9M9.5 14V5M13.5 14v-3"/></svg><span>Analytics</span></a><a class="it" href="admin-bea.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h13v9h-7l-4 3v-3h-2z"/></svg><span>Bea conversations</span><span class="ct q">5</span></a><div class="grp">System</div><a class="it" href="admin-launch-checks.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5c3 0 5.5 2.5 5.5 5.5l-6 6-5-5zM6.5 12.5 4 16l3.5-2.5M12.5 7.5h.01"/></svg><span>Launch checks</span><span class="ct q">7</span></a><a class="it" href="admin-team.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7.5" r="2.6"/><circle cx="14" cy="8.5" r="2.1"/><path d="M2.5 16.5c.7-2.6 2.4-3.8 4.5-3.8s3.8 1.2 4.5 3.8M12.5 13c2 0 3.6.9 4.5 3"/></svg><span>Team and roles</span></a><a class="it" href="admin-settings.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg><span>Settings</span></a><a class="it" href="admin-dev-requests.html"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="m7 6-4 4 4 4M13 6l4 4-4 4"/></svg><span>Dev requests</span></a></nav><div class="me"><span class="av" style="background:#C9A56B;color:#2E1520">P</span><div style="flex:1"><div style="color:#FAF6EF;font-weight:400">Preeti</div><div class="xs" style="opacity:.7">Owner</div></div><a href="#signout" title="Sign out" style="opacity:.7"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5 3.5 8.5 7 12M3.5 8.5H12a4.5 4.5 0 0 1 0 9H9"/></svg></a></div></aside><div class="main"><header class="top"><div class="search"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13 13 4 4"/></svg><span>Search orders, makers, products, posts…</span><kbd>Ctrl K</kbd></div><div class="sp"></div><a class="tlink" href="landing.html">View site <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5h5.5V9M16.5 3.5 9 11M14 12v4.5H3.5V6H8"/></svg></a><span class="ib"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3"/></svg><span class="dot"></span></span><a class="btn p s" href="#new"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M4 10h12"/></svg>New</a></header><div class="content"><div class="ph"><div class="t"><div class="row" style="gap:14px"><span class="eb">Sell</span><span class="sample">Sample data</span></div><h1>Listing reviews</h1><p class="sub">Check each new listing against the five BT Verified checks before it goes live.</p></div><div class="row"><a class="btn g s" href="#"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg>Review rules</a></div></div><div class="tabs"><a class="on" href="#">Waiting<span>6</span></a><a class="" href="#">Changes asked<span>4</span></a><a class="" href="#">Spot checks<span>2</span></a><a class="" href="#">Approved<span>121</span></a><a class="" href="#">Rejected<span>5</span></a></div><div class="grid" style="grid-template-columns:330px 1fr;align-items:start"><div class="card"><div class="li" style="padding:12px 14px;margin:0 -14px;border-radius:12px;background:#F8ECE7;"><span class="thumb" style="background:#F8ECE7;width:42px;height:42px"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#9A7B6E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5zM3 6.5 10 10l7-3.5M10 10v7"/></svg></span><div style="flex:1"><div style="font-size:13.5px;font-weight:500">Bouquet with a Message</div><div class="xs muted">Tathaastu · New listing</div></div><span class="xs muted">2 days</span></div><div class="li" style="padding:12px 14px;margin:0 -14px;border-radius:12px;"><span class="thumb" style="background:#FAF1D6;width:42px;height:42px"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#9A7B6E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><circle cx="7" cy="8" r="1.5"/><path d="m3 15 4.5-4.5 3 3 2-2 4.5 4"/></svg></span><div style="flex:1"><div style="font-size:13.5px;font-weight:400">The Essential Box</div><div class="xs muted">Mushhk · Resubmitted</div></div><span class="xs muted">1 day</span></div><div class="li" style="padding:12px 14px;margin:0 -14px;border-radius:12px;"><span class="thumb" style="background:#E9EDE2;width:42px;height:42px"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#9A7B6E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16.5S3 12.3 3 7.6A3.6 3.6 0 0 1 10 6a3.6 3.6 0 0 1 7 1.6c0 4.7-7 8.9-7 8.9z"/></svg></span><div style="flex:1"><div style="font-size:13.5px;font-weight:400">Keepsake trunk, small</div><div class="xs muted">Pop Bani · New maker · 1 of 3</div></div><span class="xs muted">6 hrs</span></div><div class="li" style="padding:12px 14px;margin:0 -14px;border-radius:12px;"><span class="thumb" style="background:#EEEAF3;width:42px;height:42px"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#9A7B6E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5 11.6 8.4 17.5 10l-5.9 1.6L10 17.5l-1.6-5.9L2.5 10l5.9-1.6z"/></svg></span><div style="flex:1"><div style="font-size:13.5px;font-weight:400">Blue Lotus Pond</div><div class="xs muted">Tathaastu · Spot check</div></div><span class="xs muted">Today</span></div><div class="li" style="padding:12px 14px;margin:0 -14px;border-radius:12px;"><span class="thumb" style="background:#F3E3D3;width:42px;height:42px"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#9A7B6E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7l7 7-7 7-7-7zM7 7h.01"/></svg></span><div style="flex:1"><div style="font-size:13.5px;font-weight:400">Brass diya pair</div><div class="xs muted">[Maker] · New maker · 2 of 3</div></div><span class="xs muted">Today</span></div><div class="li" style="padding:12px 14px;margin:0 -14px;border-radius:12px;"><span class="thumb" style="background:#F8ECE7;width:42px;height:42px"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#9A7B6E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5zM3 6.5 10 10l7-3.5M10 10v7"/></svg></span><div style="flex:1"><div style="font-size:13.5px;font-weight:400">Hand-block table set</div><div class="xs muted">[Maker] · Price change</div></div><span class="xs muted">Today</span></div></div><div class="card"><div class="row"><span class="eb" style="flex:1">New listing · Tathaastu</span><span class="pill t-wait"><i></i>Waiting 2 days</span></div><h2 style="margin-top:10px">Bouquet with a Message</h2><p class="sm muted" style="margin-top:4px">Gifting · ₹2,200 incl. GST · Stock 24 · Dispatch in 3 days</p><div class="grid g4" style="margin:18px 0;gap:10px"><div style="aspect-ratio:1;border-radius:12px;background:#F8ECE7;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="#B49C90" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><circle cx="7" cy="8" r="1.5"/><path d="m3 15 4.5-4.5 3 3 2-2 4.5 4"/></svg></div><div style="aspect-ratio:1;border-radius:12px;background:#FAF1D6;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="#B49C90" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><circle cx="7" cy="8" r="1.5"/><path d="m3 15 4.5-4.5 3 3 2-2 4.5 4"/></svg></div><div style="aspect-ratio:1;border-radius:12px;background:#E9EDE2;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="#B49C90" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><circle cx="7" cy="8" r="1.5"/><path d="m3 15 4.5-4.5 3 3 2-2 4.5 4"/></svg></div><div style="aspect-ratio:1;border-radius:12px;background:#EEEAF3;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="#B49C90" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><circle cx="7" cy="8" r="1.5"/><path d="m3 15 4.5-4.5 3 3 2-2 4.5 4"/></svg></div></div><div class="cap" style="margin-bottom:8px">Maker’s description</div><p style="font-size:14px;line-height:1.65">[Maker’s description appears here exactly as written, so you can check the story and claims.]</p><div class="grid g2" style="margin-top:22px"><div><div class="cap" style="margin-bottom:6px">BT Verified checks</div><div class="row" style="align-items:flex-start;padding:13px 0;border-bottom:1px solid #F0E8DE"><span class="ck on"></span><div style="flex:1"><div style="font-size:14px;font-weight:400">Photos are real and clear</div><div class="xs muted" style="margin-top:3px">At least 3, on a plain background, no watermarks or stock images</div></div></div><div class="row" style="align-items:flex-start;padding:13px 0;border-bottom:1px solid #F0E8DE"><span class="ck on"></span><div style="flex:1"><div style="font-size:14px;font-weight:400">Price makes sense</div><div class="xs muted" style="margin-top:3px">Includes GST. Matches what the maker earns in the calculator</div></div></div><div class="row" style="align-items:flex-start;padding:13px 0;border-bottom:1px solid #F0E8DE"><span class="ck on"></span><div style="flex:1"><div style="font-size:14px;font-weight:400">Story is the maker’s own</div><div class="xs muted" style="margin-top:3px">Who made it, how and where. No copied text</div></div></div><div class="row" style="align-items:flex-start;padding:13px 0;border-bottom:1px solid #F0E8DE"><span class="ck"></span><div style="flex:1"><div style="font-size:14px;font-weight:400">Dispatch time and stock are set</div><div class="xs muted" style="margin-top:3px">“Made to order” flagged if it takes more than 5 days</div></div></div><div class="row" style="align-items:flex-start;padding:13px 0;border-bottom:1px solid #F0E8DE"><span class="ck"></span><div style="flex:1"><div style="font-size:14px;font-weight:400">Safe and honest</div><div class="xs muted" style="margin-top:3px">No unverifiable claims like “organic” or “bestseller”, care instructions given</div></div></div></div><div><div class="cap" style="margin-bottom:10px">Note to maker</div><div class="in ta">Please add the dispatch time and care instructions, then resubmit.</div><div class="xs muted" style="margin:8px 0 16px">Sent on WhatsApp and shown in their portal.</div><div class="cap" style="margin-bottom:10px">Place it</div><div class="fl"><label>Gifting moods</label><div class="in"><span class="pill t-hot">Heart-Giver</span><span class="pill t-new">Thoughtful Planner</span><span class="sel"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 5 5 5-5"/></svg></span></div></div><div class="fl"><label>Add to an edit</label><div class="in">Currently catching our eye<span class="sel"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 5 5 5-5"/></svg></span></div></div></div></div><div class="row" style="margin-top:8px;gap:10px;justify-content:flex-end"><span class="xs muted" style="flex:1">Approve unlocks when all five checks are ticked.</span><a class="btn g" href="#">Reject</a><a class="btn " href="#">Ask for changes</a><span class="btn p" style="opacity:.4">Approve and publish</span></div></div></div><div class="note l" style="margin-top:18px"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5 11.6 8.4 17.5 10l-5.9 1.6L10 17.5l-1.6-5.9L2.5 10l5.9-1.6z"/></svg><div><b style="font-weight:500">Trusted makers.</b> A maker’s first three listings are always reviewed. After that they can publish directly, and one in ten listings comes here as a spot check. You can turn this off for any maker in Makers.</div></div></div></div></div></body></html>
