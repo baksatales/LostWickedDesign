@@ -44,3 +44,19 @@
 .bk-pagehead-image,.bk-page-art img{display:block;width:min(100%,760px);max-height:420px;object-fit:cover;margin:22px 0 0}.bk-page-art{margin:22px 0}.bk-page-art img{width:100%;margin:0}.studio-contrast{padding:12px 14px;background:#f4e1dc;color:#791f2e;border-left:3px solid #a63d32;font-size:13px}
 .bk-dynamic-image>img{z-index:0}.bk-dynamic-image>.bk-trunk-area{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;justify-content:center;padding:14% 5% 0;max-width:none}.bk-dynamic-image .trunk img{object-fit:fill}.bk-dynamic-image .bk-trunk-toggle{background:var(--bk-paper)}.bk-ornament .bk-dynamic-copy{position:relative}.bk-ornament .bk-dynamic-copy:before{content:"";position:absolute;top:26px;left:clamp(12px,4vw,45px);width:50px;height:50px;border:1px solid color-mix(in srgb,var(--bk-gold) 55%,transparent);transform:rotate(45deg);pointer-events:none}.studio-ai-result{margin-top:18px;padding:16px;background:#f5eddf;border:1px solid var(--bk-line)}.studio-ai-result>p{font-size:12px;color:var(--bk-muted);line-height:1.6}.bk-operation-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.bk-operation-row{display:flex;align-items:center;gap:16px}.bk-account-order{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--bk-line)}.bk-account-order>div>*{display:block}.bk-account-order small{color:var(--bk-muted);font-size:12px}.bk-account-order .tracking{grid-column:1/-1}
 @media(max-width:800px){.bk-dynamic-image>.bk-trunk-area{padding:12% 4% 0}.bk-dynamic-image .bk-home .stage{padding-top:18%}.bk-home>.bk-section{padding-block:var(--bk-space,54px)}.bk-account-order{grid-template-columns:1fr 1fr}.bk-account-order>b{grid-column:1/-1}.bk-ornament .bk-dynamic-copy:before{width:30px;height:30px;top:16px;left:20px}}
+
+/* Sleeping Bea in the shared public footer (ported from the approved template footers). */
+.bk-footer{position:relative}
+.bk-footbee{position:absolute;right:9%;top:92px;width:180px;height:130px;pointer-events:none;z-index:0}
+.bk-footbee-body{position:absolute;left:0;bottom:0;width:104px;height:100px}
+.bk-footbee-shadow{position:absolute;left:0;bottom:0;width:104px;height:10px;border-radius:50%;background:rgba(0,0,0,.18);filter:blur(4px)}
+.bk-footbee-breathe{position:absolute;left:0;bottom:4px;width:104px;height:94px;transform-origin:50% 80%;animation:bk-footbee-breathe 3.2s ease-in-out infinite}
+@keyframes bk-footbee-breathe{0%,100%{transform:rotate(-6deg) scale(1)}50%{transform:rotate(-6deg) scale(1.04,1.06)}}
+.bk-footbee-z{position:absolute;font-family:'Bodoni Moda',Didot,Georgia,serif;font-style:italic;color:#F7D97A;opacity:0;animation:bk-footbee-zz 3.2s ease-in-out infinite}
+.bk-footbee-z1{left:98px;top:-6px;font-size:18px;animation-delay:0s}
+.bk-footbee-z2{left:114px;top:-30px;font-size:24px;animation-delay:1.1s}
+.bk-footbee-z3{left:132px;top:-60px;font-size:32px;animation-delay:2.2s}
+@keyframes bk-footbee-zz{0%{opacity:0;transform:translate(0,6px) scale(.7)}30%{opacity:1}100%{opacity:0;transform:translate(16px,-26px) scale(1.15)}}
+.bk-footer > :not(.bk-footbee){position:relative;z-index:1}
+@media (max-width:760px){.bk-footbee{right:10px;top:112px;transform:scale(.5);transform-origin:top right}.bk-footbee-z3{display:none}}
+@media (prefers-reduced-motion:reduce){.bk-footbee-breathe,.bk-footbee-z{animation:none}.bk-footbee-z{opacity:1}}

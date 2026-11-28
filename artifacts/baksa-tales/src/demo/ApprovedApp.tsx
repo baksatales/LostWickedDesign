@@ -1034,10 +1034,48 @@ function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navi
   );
 }
 
+/** Sleeping Bea, carried over from the approved template footers (which are removed at runtime). */
+function FooterSleepingBee() {
+  const stroke = { fill: 'none', stroke: '#4A3B33', strokeWidth: 1.1, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
+  return (
+    <div className="bk-footbee" aria-hidden="true">
+      <span className="bk-footbee-body">
+        <span className="bk-footbee-shadow" />
+        <span className="bk-footbee-breathe">
+          <svg viewBox="0 0 84 76" width="100%" height="100%" style={{ overflow: 'visible', display: 'block' }}>
+            <path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(36 22) rotate(-24) scale(1.5)" fill="rgba(255,253,249,.88)" stroke="#B08A55" strokeWidth="0.60" strokeLinejoin="round" />
+            <path d="M0 3 C -5 -4, -12 1, 0 11 C 12 1, 5 -4, 0 3 Z" transform="translate(50 20) rotate(18) scale(1.3)" fill="rgba(255,253,249,.88)" stroke="#B08A55" strokeWidth="0.69" strokeLinejoin="round" />
+            <defs><clipPath id="bk-footbee-clip"><ellipse cx="44" cy="46" rx="25" ry="21" /></clipPath></defs>
+            <ellipse cx="44" cy="46" rx="25" ry="21" fill="#F7D97A" />
+            <g clipPath="url(#bk-footbee-clip)">
+              <path d="M22 22 C 17 36, 17 56, 22 70 L29 70 C 24 56, 24 36, 29 22 Z M34 22 C 29 36, 29 56, 34 70 L41 70 C 36 56, 36 36, 41 22 Z" fill="#752F43" />
+              <ellipse cx="56" cy="36" rx="9" ry="5" fill="#FFF1C2" opacity=".7" />
+            </g>
+            <ellipse cx="44" cy="46" rx="25" ry="21" {...stroke} />
+            <path d="M19.5 46 l-6 2 l6 2" {...stroke} fill="#752F43" />
+            <path d="M54 27 C 52 19, 49 14, 46 11 M62 28 C 64 20, 68 15, 72 13" {...stroke} />
+            <circle cx="45.5" cy="10.5" r="2.6" fill="#F7D97A" />
+            <circle cx="72.5" cy="12.5" r="2.6" fill="#F7D97A" />
+            <path d="M52.5 44 q2.6 2.4 5.2 0 M61.5 44 q2.6 2.4 5.2 0" fill="none" stroke="#2A211D" strokeWidth="1.3" strokeLinecap="round" />
+            <ellipse cx="51.5" cy="50" rx="3.2" ry="2.1" fill="#F2A7A7" opacity=".8" />
+            <ellipse cx="68" cy="50" rx="3" ry="2" fill="#F2A7A7" opacity=".8" />
+            <path d="M57.5 50 q2.2 2.4 4.4 0" fill="none" stroke="#2A211D" strokeWidth="1.1" strokeLinecap="round" />
+            <path d="M36 65 l-2 5 M45 67 v5 M54 65 l2 5" {...stroke} />
+          </svg>
+        </span>
+      </span>
+      <span className="bk-footbee-z bk-footbee-z1">z</span>
+      <span className="bk-footbee-z bk-footbee-z2">z</span>
+      <span className="bk-footbee-z bk-footbee-z3">Z</span>
+    </div>
+  );
+}
+
 function PublicFooter({ navigate }: { navigate: (path: string) => void; siteDocument: SiteDocument; siteSettingsActive: boolean }) {
   const year = new Date().getFullYear();
   return (
     <footer className="bk-footer">
+      <FooterSleepingBee />
       <div className="bk-footbrand">
         <p className="bk-footname">BAKSA TALES</p>
         <p lang="hi" className="bk-footdevanagari">दिल से दुनिया तक</p>
