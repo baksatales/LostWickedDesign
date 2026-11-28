@@ -99,10 +99,11 @@ export function hydrateAdminSales(ctx: Ctx) {
   function productsCard(o: Overview) {
     const rows = o.products.map(p => {
       const id = s(p.id);
-      const state = p.status === 'review' ? pill('Needs review', 'wait')
+      const unreviewed = p.status === 'live' && !p.reviewed && p.sale !== 'approved';
+      const state = p.status === 'review' ? pill('Needs review', 'wait') : unreviewed ? pill('Live, review not recorded', 'wait')
         : p.sale === 'approved' ? pill('On sale', 'ok') : p.sale === 'changed' ? pill('Changed, re-approve', 'hot') : pill('Live, not on sale', 'off');
       const why = !p.makerReady ? 'Maker not published or missing GST/state' : n(p.stock) < 1 ? 'No stock' : n(p.photos) < 1 ? 'No photos' : !p.makerVerified ? 'Maker has not confirmed the facts' : '';
-      const action = p.status === 'review'
+      const action = p.status === 'review' || unreviewed
         ? `<button type="button" class="btn g s" data-act="open-review" data-id="${esc(id)}" data-testid="button-review-${esc(id)}">Review</button>`
         : p.sale === 'approved'
           ? `<button type="button" class="btn g s" data-act="withdraw" data-id="${esc(id)}" data-testid="button-withdraw-${esc(id)}">Take off sale</button>`
@@ -112,8 +113,8 @@ export function hydrateAdminSales(ctx: Ctx) {
           <div><p style="margin:0 0 6px;font-size:13px"><b>Material:</b> ${esc(s(p.material))}</p><p style="margin:0 0 10px;font-size:13px;white-space:pre-wrap">${esc(s(p.story))}</p>
           ${GATES.map(([k, label]) => `<label style="display:flex;gap:8px;align-items:center;font-size:13.5px;padding:3px 0"><input type="checkbox" data-gate="${k}" data-testid="checkbox-gate-${k}" style="width:17px;height:17px;accent-color:#752F43">${label}</label>`).join('')}
           <textarea data-testid="input-review-note" rows="2" placeholder="Note for the maker (needed when asking for changes)" style="width:100%;box-sizing:border-box;margin-top:8px;border:1px solid #E8DDD1;border-radius:10px;padding:8px 12px;font-size:13.5px"></textarea>
-          <div class="row" style="gap:10px;margin-top:10px"><button type="button" class="btn p s" data-act="review-approve" data-id="${esc(id)}" data-testid="button-review-approve">Approve listing</button>
-          <button type="button" class="btn g s" data-act="review-changes" data-id="${esc(id)}" data-testid="button-review-changes">Ask for changes</button></div></div></div></td></tr>` : '';
+          <div class="row" style="gap:10px;margin-top:10px"><button type="button" class="btn p s" data-act="review-approve" data-id="${esc(id)}" data-testid="button-review-approve">${p.status === 'review' ? 'Approve listing' : 'Record review'}</button>
+          ${p.status === 'review' ? `<button type="button" class="btn g s" data-act="review-changes" data-id="${esc(id)}" data-testid="button-review-changes">Ask for changes</button>` : '<span class="xs muted">Already live: recording the checks keeps it live.</span>'}</div></div></div></td></tr>` : '';
       const approve = approving === id ? `<tr><td colspan="5" style="padding:12px 0;border-bottom:1px solid #F0E8DE"><label style="display:flex;gap:10px;align-items:center;font-size:13.5px">
           <input type="checkbox" data-testid="checkbox-confirm-sale" style="width:17px;height:17px;accent-color:#752F43">I confirm this product's facts, price (${formatINR(n(p.pricePaise))}) and stock (${n(p.stock)}) are real.</label>
           <button type="button" class="btn p s" style="margin-top:10px" data-act="approve-sale" data-id="${esc(id)}" data-testid="button-confirm-sale">Approve for sale</button></td></tr>` : '';

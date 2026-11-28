@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -161,4 +161,37 @@ it("supports the two-step path: review with five checks, then approve for sale",
   await db.query(`select review_product($1,'approved','{"gate1_handmade":true,"gate1_material":true,"gate2_photos":true,"gate2_price":true,"gate2_story":true}')`, [fresh]);
   await db.query("select baksa_sales_approve_listing($1,true)", [fresh]);
   expect((await overview()).products.find(p => p.id === fresh)).toMatchObject({ status: "live", reviewed: true, sale: "approved" });
+});
+
+const ALL = '{"gate1_handmade":true,"gate1_material":true,"gate2_photos":true,"gate2_price":true,"gate2_story":true}';
+it("records a review for an already-live listing so it can be approved for sale", async () => {
+  const live = id(32);
+  await db.exec("reset role");
+  await db.exec(`insert into products(id,maker_id,name,slug,price_paise,stock,status,material,story,maker_verified)
+      values('${live}','${id(20)}','Seeded object','seeded-object',30000,2,'live','Verified','Verified story',true);
+    insert into product_images(product_id,url) values('${live}','https://example.invalid/seeded.jpg');`);
+  await as(1);
+  await fails("select baksa_sales_approve_listing($1,true)", [live]);           // the reported problem
+  await fails(`select baksa_admin_review_listing($1,'approved','{"gate1_handmade":true}')`, [live]);
+  await fails(`select baksa_admin_review_listing($1,'changes',$2::jsonb,'fix it')`, [live, ALL]);
+  expect(await one("select baksa_admin_review_listing($1,'approved',$2::jsonb) r", [live, ALL])).toBe("recorded");
+  expect((await overview()).products.find(p => p.id === live)).toMatchObject({ status: "live", reviewed: true, sale: "none" });
+  await db.query("select baksa_sales_approve_listing($1,true)", [live]);
+  expect((await overview()).products.find(p => p.id === live)).toMatchObject({ sale: "approved" });
+  for (const who of [2, 3, "anon"] as const) {
+    await as(who);
+    await fails("select baksa_admin_review_listing($1,'approved',$2::jsonb)", [live, ALL], "42501");
+  }
+});
+
+it("still sends listings waiting in review through the original review function", async () => {
+  const waiting = id(33);
+  await db.exec("reset role");
+  await db.exec(`insert into products(id,maker_id,name,slug,price_paise,stock,status,material,story,maker_verified)
+      values('${waiting}','${id(20)}','Waiting object','waiting-object',30000,2,'review','Verified','Verified story',true);
+    insert into product_images(product_id,url) values('${waiting}','https://example.invalid/waiting.jpg');`);
+  await as(1);
+  expect(await one("select baksa_admin_review_listing($1,'changes',$2::jsonb,'Add a plain-background photo') r", [waiting, ALL])).toBe("changes");
+  await db.exec("reset role");
+  expect((await db.query<{ status: string }>("select status from products where id=$1", [waiting])).rows[0]!.status).toBe("changes");
 });

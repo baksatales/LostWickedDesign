@@ -88,8 +88,8 @@ it("records the five-check review, refusing partial approvals and silent change 
   expect((await call(`/products/${PRODUCT}/review`, "POST", { decision: "changes", gates })).status).toBe(400);
   expect(state.rpc).not.toHaveBeenCalled();
   expect((await call(`/products/${PRODUCT}/review`, "POST", { decision: "approved", gates })).status).toBe(200);
-  expect(state.rpc).toHaveBeenLastCalledWith("review_product", { _product: PRODUCT, _decision: "approved", _note: null,
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_admin_review_listing", { _product: PRODUCT, _decision: "approved", _note: null,
     _gates: { gate1_handmade: true, gate1_material: true, gate2_photos: true, gate2_price: true, gate2_story: true } });
   expect((await call(`/products/${PRODUCT}/review`, "POST", { decision: "changes", gates, note: "Please add a plain-background photo." })).status).toBe(200);
-  expect(state.rpc).toHaveBeenLastCalledWith("review_product", expect.objectContaining({ _decision: "changes", _note: "Please add a plain-background photo." }));
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_admin_review_listing", expect.objectContaining({ _decision: "changes", _note: "Please add a plain-background photo." }));
 });

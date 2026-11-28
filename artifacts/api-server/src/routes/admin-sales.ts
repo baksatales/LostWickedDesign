@@ -83,13 +83,15 @@ router.post("/admin/sales/products/:id/review", writes, async (req, res): Promis
   const { decision, gates, note } = body.data;
   if (decision === "approved" && !Object.values(gates).every(Boolean)) throw new HttpError(400, "All five checks must pass before a listing goes live.");
   if (decision === "changes" && !note?.trim()) throw new HttpError(400, "Tell the maker what to change.");
-  const result = await db.rpc("review_product", {
+  // Handles both: listings waiting in review, and already-live listings with no recorded review.
+  const result = await db.rpc("baksa_admin_review_listing", {
     _product: params.data.id, _decision: decision, _note: note?.trim() || null,
     _gates: { gate1_handmade: gates.handmade, gate1_material: gates.material, gate2_photos: gates.photos, gate2_price: gates.price, gate2_story: gates.story },
   });
   dbError(result.error, "The review could not be saved. Nothing was changed.");
-  res.json(ReviewProductListingResponse.parse({ id: params.data.id, message: decision === "approved"
-    ? "Listing approved and live. Next, approve it for sale." : "Sent back to the maker with your note." }));
+  res.json(ReviewProductListingResponse.parse({ id: params.data.id, message: decision !== "approved"
+    ? "Sent back to the maker with your note."
+    : result.data === "recorded" ? "Review recorded. Next, approve it for sale." : "Listing approved and live. Next, approve it for sale." }));
 });
 router.post("/admin/sales/products/:id/withdraw", writes, async (req, res): Promise<void> => {
   const { db } = await admin(req);
