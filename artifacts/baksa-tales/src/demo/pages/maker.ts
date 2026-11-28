@@ -1,21 +1,39 @@
 import { $, $$, BTN_OUTLINE, byText, cloneEl, type Ctx, esc, fieldError, norm, on, pillGroup, setStyle, setVisible, styleOf, tid } from '../dom';
 import {
   HEALTH_LABEL, ORDER_STEP_LABEL, TODAY, emptyDraft, formatINR, getState, growthHealth, imgUrl, makerEarnings, makerOrders,
-  productById, respondOpp, salePreview, setStock, subscribe, update, validateProposal, type ProductDraft,
+  productById, purgeDemo, respondOpp, salePreview, setStock, subscribe, update, validateProposal, type ProductDraft,
 } from '../store';
 import { sampleApi, SampleApiSkippedError } from '../sample-api';
-import type { DemoOrder } from '../catalog';
+import type { DemoOrder, DemoProduct } from '../catalog';
+import type { ProductStatus } from '../domain';
 
-/** Blank Tathaastu's pre-seeded demo data when a real user is signed in. */
-function clearDemoMakerData() {
-  const hasSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
-  if (!hasSession) return;
-  localStorage.removeItem('baksa-approved-demo-v1');
-  update(state => ({
-    ...state,
-    orders: state.orders.filter(o => o.makerId !== 'm1'),
-    products: state.products.filter(p => p.makerId !== 'm1'),
-  }));
+/** Demo maker IDs — both short (store) and full UUID (Supabase seed). */
+const DEMO_IDS = new Set([
+  'm1', 'm2', 'm3', 'm4',
+  '11111111-1111-4111-8111-000000000001',
+  '11111111-1111-4111-8111-000000000002',
+  '11111111-1111-4111-8111-000000000003',
+  '11111111-1111-4111-8111-000000000004',
+]);
+
+/**
+ * Unconditionally hides sample-data indicators and zeros placeholder numbers.
+ * Mirrors clearAdminSampleData in admin.ts — no session gate, runs on every maker page.
+ */
+function clearMakerSampleData(root: HTMLElement) {
+  $$(root, '.sample').forEach(el => { (el as HTMLElement).style.display = 'none'; });
+  $$(root, 'aside nav a .ct').forEach(ct => { ct.textContent = '0'; });
+  $$(root, '.card.stat').forEach(card => {
+    const n = $(card as HTMLElement, '.n'); if (n) n.textContent = '—';
+    const d = $(card as HTMLElement, '.d'); if (d) d.textContent = '';
+  });
+  $$(root, 'a.card').forEach(card => {
+    const serif = $(card as HTMLElement, '.serif'); if (serif) serif.textContent = '—';
+    const sub = $(card as HTMLElement, '.xs.muted'); if (sub) sub.textContent = '';
+  });
+  // Remove seeded demo store state so real-user data is not polluted
+  try { localStorage.removeItem('baksa-approved-demo-v1'); } catch { /* ignore */ }
+  purgeDemo();
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -25,73 +43,56 @@ export const shortDate = (iso: string) => `${d(iso).getUTCDate()} ${MONTHS[d(iso
 export const longDate = (iso: string) => `${DAYS[d(iso).getUTCDay()]} ${shortDate(iso)}`;
 const minus = (p: number) => `− ${formatINR(p)}`;
 
+
 /* ------------------------------------------------------------------ Home */
-/** Zero out sidebar badge counts when a real user is signed in (no demo data). */
-function clearSidebarBadges(root: HTMLElement) {
-  const hasSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
-  if (!hasSession) return;
-  $$(root, 'aside nav a .ct').forEach(ct => { ct.textContent = '0'; });
-}
-
-
-export function hydrateMakerHome(ctx: Ctx) {
+export function hydrateMakerHome(ctx: Ctx, supabaseUrl = '', anonKey = '') {
   const { root } = ctx;
-  clearDemoMakerData();
-  clearSidebarBadges(root);
+  clearMakerSampleData(root);
 
-  // Replace Tathaastu-specific greeting and attention items for other signed-in users.
+  // Fix date and greeting unconditionally (always show correct date for real user)
+  const eb = $(root, '.eb');
+  if (eb) {
+    const now = new Date();
+    eb.textContent = `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`;
+  }
+
   const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
-  if (sessionKey) {
-    let email: string | null = null;
-    try { email = JSON.parse(localStorage.getItem(sessionKey) ?? '{}')?.user?.email ?? null; } catch { /* */ }
-    const displayName = email ? email.split('@')[0] : null;
+  let email: string | null = null;
+  try { if (sessionKey) email = JSON.parse(localStorage.getItem(sessionKey) ?? '{}')?.user?.email ?? null; } catch { /* */ }
+  const displayName = email ? email.split('@')[0] : null;
 
-    // Fix the date: replace hardcoded "Thursday, 19 November" with today's real date
-    const eb = $(root, '.eb');
-    if (eb) {
-      const now = new Date();
-      eb.textContent = `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`;
-    }
+  // Replace greeting name in <h1>Namaste, <em>Tathaastu.</em></h1>
+  const em = $(root, 'h1 em');
+  if (em) em.textContent = displayName ? `${displayName}.` : '';
 
-    // Hide the "Sample data" badge — it only applies to Tathaastu's pre-seeded demo
-    $$(root, '.sample').forEach(el => { (el as HTMLElement).style.display = 'none'; });
+  // Replace subtitle with neutral copy
+  const sub = $(root, 'p.sub');
+  if (sub) sub.textContent = 'Your dashboard is ready. Add your products and orders will appear here.';
 
-    // Replace greeting name in <h1>Namaste, <em>Tathaastu.</em></h1>
-    const em = $(root, 'h1 em');
-    if (em && displayName) em.textContent = `${displayName}.`;
+  // Clear the "Needs you today" card — template HTML is malformed (not all items are wrapped in .li)
+  // so wipe everything after the header row and rebuild dynamically
+  const needsCard = $$(root, '.card').find(c => $(c, 'h3')?.textContent?.includes('Needs you'));
+  const ch = needsCard && $(needsCard, '.ch');
+  if (needsCard && ch) {
+    // Remove everything in the card except the .ch header row
+    Array.from(needsCard.children).forEach(el => { if (el !== ch) el.remove(); });
+    const pill = $(ch, '.pill');
+    if (pill) pill.textContent = '0';
+    const h3 = $(ch, 'h3');
+    if (h3) h3.textContent = 'Nothing needs you today';
+  }
 
-    // Replace subtitle with neutral copy
-    const sub = $(root, 'p.sub');
-    if (sub) sub.textContent = 'Your dashboard is ready. Add your products and orders will appear here.';
-
-    // Hide all hardcoded Tathaastu attention rows and their counter pill
-    const needsCard = $$(root, '.card').find(c => $(c, 'h3')?.textContent?.includes('Needs you'));
-    if (needsCard) {
-      $$(needsCard, '.li').forEach(li => li.remove());
-      const pill = $(needsCard, '.pill');
-      if (pill) pill.textContent = '0';
-      const h3 = $(needsCard, 'h3');
-      if (h3) h3.textContent = 'Nothing needs you today';
-    }
-
-    // Zero out the hardcoded payout card (₹53,867 / Wednesday 25 November / to your UPI)
-    const payoutCap = $$(root, '.cap').find(el => norm(el.textContent) === 'Next payout');
-    const payoutCard = payoutCap?.closest('.card') as HTMLElement | null;
-    if (payoutCard) {
-      const big = $(payoutCard, '.big');
-      if (big) big.textContent = '₹0';
-      const divs = Array.from(payoutCard.querySelectorAll<HTMLElement>(':scope > div'));
-      const dateLine = divs.find(d => !d.classList.contains('cap') && !d.classList.contains('big') && !d.classList.contains('row') && d.style.height !== '1px');
-      if (dateLine) dateLine.textContent = 'Nothing due yet';
-      const ordersSpan = $(payoutCard, '.row span');
-      if (ordersSpan) ordersSpan.textContent = '0 orders';
-    }
-
-    // Zero out hardcoded monthly stat cards
-    $$(root, '.card.stat').forEach(card => {
-      const n = $(card as HTMLElement, '.n'); if (n) n.textContent = '—';
-      const d = $(card as HTMLElement, '.d'); if (d) d.textContent = '';
-    });
+  // Zero the hardcoded payout card
+  const payoutCap = $$(root, '.cap').find(el => norm(el.textContent) === 'Next payout');
+  const payoutCard = payoutCap?.closest('.card') as HTMLElement | null;
+  if (payoutCard) {
+    const big = $(payoutCard, '.big');
+    if (big) big.textContent = '₹0';
+    const divs = Array.from(payoutCard.querySelectorAll<HTMLElement>(':scope > div'));
+    const dateLine = divs.find(d => !d.classList.contains('cap') && !d.classList.contains('big') && !d.classList.contains('row') && d.style.height !== '1px');
+    if (dateLine) dateLine.textContent = 'Nothing due yet';
+    const ordersSpan = $(payoutCard, '.row span');
+    if (ordersSpan) ordersSpan.textContent = '0 orders';
   }
 
   const main = $(root, 'main') ?? root;
@@ -99,57 +100,86 @@ export function hydrateMakerHome(ctx: Ctx) {
   serverNotice.setAttribute('role', 'status');
   serverNotice.style.cssText = 'margin: 0 0 16px; padding: 10px 14px; border-radius: 12px;';
   main.insertBefore(serverNotice, main.firstChild);
-  const attentionSelectors = [/^Pack order BT-1047/, /^Add tracking for BT-1044/, /Pink Peony Tray/];
-  const attentionTargets = attentionSelectors.map(re => {
-    const text = $$(root, 'section span > span:first-child').find(node => re.test(norm(node.textContent)));
-    const container = text?.parentElement;
-    return {
-      icon: container?.previousElementSibling as HTMLElement | null,
-      text: container as HTMLElement | null,
-      link: container?.nextElementSibling as HTMLElement | null,
-    };
-  });
   type ServerOrder = { id: string; productId: string; makerId: string; qty: number; amountPaise: number; customer: string; city: string; date: string; status: DemoOrder['status']; courier: string; tracking: string; deliveredOn: string | null; settled: boolean; issue: string };
   let serverEarnings: { nextPayoutPaise: number; nextPayoutDate: string } | null = null;
   let alive = true;
   const paint = () => {
-    const s = getState(); const e = makerEarnings(s);
+    const s = getState();
     const payout = byText(main, 'span', 'Next payout')?.nextElementSibling;
     if (payout) {
       const [amt, when] = $$(payout, 'span');
       amt.textContent = serverEarnings ? formatINR(serverEarnings.nextPayoutPaise) : '—';
-      when.textContent = serverEarnings ? (serverEarnings.nextPayoutPaise ? `On ${longDate(serverEarnings.nextPayoutDate.slice(0, 10))}` : 'Nothing due yet') : 'Loading server totals';
+      when.textContent = serverEarnings ? (serverEarnings.nextPayoutPaise ? `On ${longDate(serverEarnings.nextPayoutDate.slice(0, 10))}` : 'Nothing due yet') : '—';
       tid(amt, 'text-next-payout');
     }
     const prod = byText(main, 'span', 'Products')?.nextElementSibling;
     if (prod) {
-      const mine = s.products.filter(p => p.makerId === 'm1');
+      const mine = s.products.filter(p => !DEMO_IDS.has(p.makerId));
       const live = mine.filter(p => p.status === 'live').length, ch = mine.filter(p => p.status === 'changes').length, wait = mine.filter(p => p.status === 'review').length;
       const [a, b] = $$(prod, 'span'); a.textContent = `${live} live`; b.textContent = `${ch ? `${ch} needs changes` : 'none need changes'}, ${wait ? `${wait} waiting` : 'none waiting'}`;
     }
     const opp = byText(main, 'span', 'New opportunities')?.nextElementSibling;
-    if (opp) { const open = s.opps.filter(o => o.makerId === 'm1' && o.status === 'open'); $$(opp, 'span')[0].textContent = String(open.length); }
-    // attention items disappear once done
-    const attentionOrder = s.orders.find(o => ['problem', 'delayed'].includes(o.status));
-    const newOrder = s.orders.find(o => o.status === 'new');
-    const packedOrder = s.orders.find(o => o.status === 'packed');
-    const peony = s.products.find(p => p.id === 't-pinkpeony');
-    const items: (string | null)[] = [
-      attentionOrder ? `Resolve order ${attentionOrder.id}` : newOrder ? `Pack order ${newOrder.id}` : null,
-      packedOrder ? `Add tracking for ${packedOrder.id}` : null,
-      peony?.status === 'changes' ? 'Pink Peony Tray needs changes' : null,
-    ];
-    let open = 0;
-    items.forEach((label, i) => {
-      const target = attentionTargets[i];
-      [target.icon, target.text, target.link].forEach(x => setVisible(x, !!label));
-      if (label && target.text) target.text.textContent = label;
-      if (label && target.link) (target.link as HTMLAnchorElement).onclick = event => { event.preventDefault(); ctx.navigate(label.includes('product') || label.includes('Peony') ? '/maker/products' : '/maker/orders'); };
-      if (label) open++;
-    });
-    const cnt = byText(root, 'span', /things? today$/); if (cnt) cnt.textContent = open ? `${open} thing${open === 1 ? '' : 's'} today` : 'All done today';
+    if (opp) { const open = s.opps.filter(o => !DEMO_IDS.has(o.makerId) && o.status === 'open'); $$(opp, 'span')[0].textContent = String(open.length); }
+    // Rebuild attention items dynamically in the needsCard
+    const card = $$(root, '.card').find(c => $(c, 'h3')?.textContent?.includes('Needs you') || $(c, 'h3')?.textContent?.includes('Nothing needs'));
+    const cardH3 = card && $(card, 'h3');
+    const cardPill = card && $(card, '.pill');
+    if (card) {
+      Array.from(card.children).forEach(el => { if (!el.classList.contains('ch')) el.remove(); });
+      const attentionOrder = s.orders.find(o => ['problem', 'delayed'].includes(o.status));
+      const newOrder = s.orders.find(o => o.status === 'new');
+      const packedOrder = s.orders.find(o => o.status === 'packed');
+      const items: Array<{ label: string; route: string; btnText: string }> = [];
+      if (attentionOrder) items.push({ label: `Resolve order ${attentionOrder.id}`, route: '/maker/orders', btnText: 'Go to orders' });
+      else if (newOrder) items.push({ label: `Pack order ${newOrder.id}`, route: '/maker/orders', btnText: 'Pack it' });
+      if (packedOrder) items.push({ label: `Add tracking for ${packedOrder.id}`, route: '/maker/orders', btnText: 'Add tracking' });
+      items.forEach(({ label, route, btnText }) => {
+        const li = document.createElement('div');
+        li.className = 'li';
+        li.style.cssText = 'display:flex;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #EDE8E1';
+        li.innerHTML = `<span class="thumb" style="width:40px;height:40px;background:#F8ECE7;flex-shrink:0"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#752F43" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h12l-1 10.5H5zM7.5 7V5.5a2.5 2.5 0 0 1 5 0V7"/></svg></span><div style="flex:1;font-size:14.5px;font-weight:500">${esc(label)}</div><a class="btn p s" href="#" data-route="${esc(route)}">${esc(btnText)}</a>`;
+        card.appendChild(li);
+      });
+      if (cardH3) cardH3.textContent = items.length ? `Needs you today` : 'Nothing needs you today';
+      if (cardPill) { cardPill.textContent = String(items.length); cardPill.style.display = items.length ? '' : 'none'; }
+    }
   };
   paint();
+  if (supabaseUrl && anonKey) {
+    serverNotice.remove();
+    const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+    const session = sessionKey ? JSON.parse(localStorage.getItem(sessionKey) ?? '{}') : {};
+    const token: string = session?.access_token ?? anonKey;
+    const uid: string = session?.user?.id ?? '';
+    const base = supabaseUrl.replace(/\/$/, '');
+    const headers: Record<string, string> = { apikey: anonKey, Authorization: `Bearer ${token}` };
+    fetch(`${base}/rest/v1/makers?owner_user_id=eq.${uid}&select=id&limit=1`, { headers })
+      .then(r => r.json())
+      .then(async (mkrs: Array<{ id: string }>) => {
+        if (!alive || !mkrs?.length) return;
+        const makerId = mkrs[0].id;
+        const rows: Array<{ id: string; product_id: string; buyer_name: string; buyer_city: string; qty: number; amount_paise: number; status: string; courier: string | null; tracking: string | null; delivered_on: string | null; settled: boolean; created_at: string }> =
+          await fetch(`${base}/rest/v1/orders?maker_id=eq.${makerId}&select=id,product_id,buyer_name,buyer_city,qty,amount_paise,status,courier,tracking,delivered_on,settled,created_at&order=created_at.desc&limit=50`, { headers }).then(r => r.json()).catch(() => []);
+        if (!alive || !Array.isArray(rows)) return;
+        update(state => ({
+          ...state,
+          orders: [...state.orders.filter(o => o.makerId !== makerId), ...rows.map(o => ({
+            id: o.id, productId: o.product_id, makerId,
+            qty: o.qty, amountPaise: o.amount_paise,
+            customer: o.buyer_name, city: o.buyer_city,
+            date: o.created_at.slice(0, 10),
+            status: o.status as DemoOrder['status'],
+            courier: o.courier ?? undefined, tracking: o.tracking ?? undefined,
+            deliveredOn: o.delivered_on?.slice(0, 10) ?? null,
+            settled: o.settled,
+          }))],
+        }));
+        paint();
+      })
+      .catch(() => { /* network error — paint with empty orders */ });
+    ctx.cleanups.push(subscribe(paint), () => { alive = false; });
+    return;
+  }
   const hasSupabaseSession = !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
   if (hasSupabaseSession) { serverNotice.remove(); ctx.cleanups.push(subscribe(paint)); return; }
   Promise.all([
@@ -182,19 +212,25 @@ export function hydrateMakerHome(ctx: Ctx) {
 }
 
 /* ------------------------------------------------------------------ Orders */
-export function hydrateMakerOrders(ctx: Ctx) {
+export function hydrateMakerOrders(ctx: Ctx, supabaseUrl = '', anonKey = '') {
   const { root } = ctx;
-  clearDemoMakerData();
-  clearSidebarBadges(root);
-  const filters = $$<HTMLButtonElement>(root, 'div[aria-label="Filter orders"] button');
-  const fActive = styleOf(filters[0]), fIdle = styleOf(filters[1]);
-  const arts = $$<HTMLElement>(root, 'main article');
-  const tpl = { new: cloneEl(arts[0]), packed: cloneEl(arts[1]), dispatched: cloneEl(arts[2]) };
-  const note = arts[3]; const list = arts[0].parentElement!;
-  arts.slice(0, 3).forEach(a => a.remove());
-  const chip = { new: styleOf($$(tpl.new, 'span')[1]), packed: styleOf($$(tpl.packed, 'span')[1]), dispatched: styleOf($$(tpl.dispatched, 'span')[1]) };
-  const stepOn = styleOf($$(tpl.packed, 'div > span')[0]);
-  const stepOff = styleOf(byText(tpl.packed, 'span', 'On the way'));
+  clearMakerSampleData(root);
+  // Template uses div.card in a grid's first column — no <article> elements exist
+  const gridFirstCol = $$(root, '.grid')[0]?.firstElementChild as HTMLElement | undefined;
+  const list: HTMLElement = gridFirstCol ?? ((): HTMLElement => { const d = document.createElement('div'); return d; })();
+  // Remove all demo order cards from the list column
+  Array.from(list.querySelectorAll<HTMLElement>(':scope > .card')).forEach(c => c.remove());
+  // Clear the hardcoded detail panel (second column of .grid) — it shows BT-1047 demo content
+  const detailPanel = $$(root, '.grid')[0]?.children[1] as HTMLElement | undefined;
+  if (detailPanel) detailPanel.innerHTML = '';
+  // Payout note — create if not present
+  let note = list.querySelector<HTMLElement>('.note-payout');
+  if (!note) {
+    note = document.createElement('div');
+    note.className = 'note-payout';
+    note.style.cssText = 'padding:12px 16px;border-radius:12px;background:#F1F7F4;color:#2C4640;font-size:14px;margin-top:4px;display:none';
+    list.appendChild(note);
+  }
   const keys = ['all', 'new', 'packed', 'dispatched', 'delivered'] as const;
   let filter: (typeof keys)[number] = 'all';
   const errors: Record<string, string> = {};
@@ -218,11 +254,38 @@ export function hydrateMakerOrders(ctx: Ctx) {
   const saveFulfilment = async (id: string, payload: { status: 'packed' | 'dispatched' | 'delivered' | 'problem'; courier: string; tracking: string; note: string }, actions: HTMLElement) => {
     if (!serverReady) return;
     try {
-      const saved = await sampleApi<ServerOrder>(`/sample/orders/${encodeURIComponent(id)}/fulfilment`, {
-        method: 'PATCH', body: JSON.stringify(payload),
-      });
-      if (!alive) return;
-      update(state => ({ ...state, orders: [...state.orders.filter(order => order.id !== id), mapServerOrder(saved)] }));
+      if (supabaseUrl && anonKey) {
+        const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+        const token = sessionKey ? (JSON.parse(localStorage.getItem(sessionKey) ?? '{}')?.access_token ?? anonKey) : anonKey;
+        const headers: Record<string, string> = { apikey: anonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+        const body: Record<string, unknown> = { status: payload.status };
+        if (payload.courier) body.courier = payload.courier;
+        if (payload.tracking) body.tracking = payload.tracking;
+        if (payload.status === 'delivered') body.delivered_on = new Date().toISOString().slice(0, 10);
+        if (payload.note) body.issue = payload.note;
+        const base = supabaseUrl.replace(/\/$/, '');
+        const res = await fetch(`${base}/rest/v1/orders?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', headers, body: JSON.stringify(body) });
+        if (!res.ok) { const err = await res.json().catch(() => ({})) as { message?: string }; throw new Error(err.message ?? 'Order update was not saved.'); }
+        const [updated]: Array<{ id: string; product_id: string; buyer_name: string; buyer_city: string; qty: number; amount_paise: number; status: string; courier: string | null; tracking: string | null; delivered_on: string | null; settled: boolean; created_at: string; maker_id: string }> = await res.json();
+        if (!alive || !updated) return;
+        const makerId = updated.maker_id;
+        update(state => ({ ...state, orders: [...state.orders.filter(o => o.id !== id), {
+          id: updated.id, productId: updated.product_id, makerId,
+          qty: updated.qty, amountPaise: updated.amount_paise,
+          customer: updated.buyer_name, city: updated.buyer_city,
+          date: updated.created_at.slice(0, 10),
+          status: updated.status as DemoOrder['status'],
+          courier: updated.courier ?? undefined, tracking: updated.tracking ?? undefined,
+          deliveredOn: updated.delivered_on?.slice(0, 10) ?? null,
+          settled: updated.settled,
+        }] }));
+      } else {
+        const saved = await sampleApi<ServerOrder>(`/sample/orders/${encodeURIComponent(id)}/fulfilment`, {
+          method: 'PATCH', body: JSON.stringify(payload),
+        });
+        if (!alive) return;
+        update(state => ({ ...state, orders: [...state.orders.filter(order => order.id !== id), mapServerOrder(saved)] }));
+      }
       delete errors[id];
     } catch (error) {
       errors[id] = error instanceof Error ? error.message : 'Order update was not saved.';
@@ -243,89 +306,207 @@ export function hydrateMakerOrders(ctx: Ctx) {
     actions.appendChild(link);
   };
 
+  // Build an order card matching the actual template div.card structure
+  const makeOrderCard = (o: DemoOrder, p: DemoProduct | undefined): HTMLElement => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.cssText = 'padding:18px 22px;margin-bottom:12px;';
+    card.setAttribute('data-order', o.id);
+    tid(card, `card-order-${o.id}`);
+    const stepIdx = { new: 0, packed: 1, dispatched: 2, delivered: 3, problem: 3 }[o.status as string] ?? 0;
+    const stepColors = ['#3F5B3A', '#3F5B3A', '#3F5B3A', '#3F5B3A'].map((on, i) => i <= stepIdx ? on : '#E8DDD1');
+    const statusChip = o.status === 'delivered'
+      ? '<span class="pill" style="background:#D5E6DE;color:#2C4640"><i></i>Delivered</span>'
+      : o.status === 'problem'
+        ? '<span class="pill" style="background:#F7D9CF;color:#8E2A22"><i></i>Problem</span>'
+        : o.status === 'dispatched'
+          ? '<span class="pill t-on"><i></i>On the way</span>'
+          : o.status === 'packed'
+            ? '<span class="pill t-on"><i></i>Packed</span>'
+            : '<span class="pill t-hot"><i></i>New</span>';
+    const dispatchLine = o.status === 'dispatched' || o.status === 'delivered'
+      ? `${o.customer}, ${o.city}.${o.courier ? ` ${o.courier} ${o.tracking}` : ` Ordered ${shortDate(o.date)}`}`
+      : `${o.customer}, ${o.city}. Ordered ${shortDate(o.date)}`;
+    card.innerHTML = `<div class="row" style="gap:18px">
+      <span class="thumb" style="background:#F8ECE7;width:42px;height:42px"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#9A7B6E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5zM3 6.5 10 10l7-3.5M10 10v7"/></svg></span>
+      <div style="flex:1">
+        <div class="row" style="gap:10px"><b style="font-weight:500;font-size:15px" data-name></b>${statusChip}</div>
+        <div class="sm muted" style="margin-top:3px" data-meta></div>
+      </div>
+      <div style="text-align:right">
+        <div style="margin-bottom:6px"><div class="row" style="gap:4px;width:180px">
+          ${stepColors.map(c => `<span style="flex:1;height:5px;border-radius:9px;background:${c}"></span>`).join('')}
+        </div></div>
+        <div class="xs muted" data-dispatch></div>
+      </div>
+      <div data-actions style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>
+    </div>`;
+    const nameEl = card.querySelector<HTMLElement>('[data-name]')!;
+    const metaEl = card.querySelector<HTMLElement>('[data-meta]')!;
+    const dispatchEl = card.querySelector<HTMLElement>('[data-dispatch]')!;
+    const actionsEl = card.querySelector<HTMLElement>('[data-actions]')!;
+    nameEl.textContent = p ? `${p.name} × ${o.qty}` : `Order × ${o.qty}`;
+    metaEl.textContent = `#${o.id.slice(0, 8)} · ${dispatchLine}`;
+    dispatchEl.textContent = formatINR(o.amountPaise);
+    if (o.status === 'new') {
+      const b = document.createElement('a'); b.href = '#'; b.className = 'btn p s'; b.textContent = 'Pack it';
+      tid(b, `button-pack-${o.id}`);
+      b.onclick = e => { e.preventDefault(); void saveFulfilment(o.id, { status: 'packed', courier: '', tracking: '', note: '' }, actionsEl); };
+      actionsEl.appendChild(b);
+      const prob = document.createElement('a'); prob.href = '#problem'; prob.textContent = 'Report a problem';
+      prob.style.cssText = 'font-size:13px;color:#8E2A22;text-decoration:underline';
+      tid(prob, `link-problem-${o.id}`);
+      prob.onclick = e => { e.preventDefault(); e.stopPropagation(); reportProblem(o.id, actionsEl); };
+      actionsEl.appendChild(prob);
+    } else if (o.status === 'packed') {
+      const sel = document.createElement('select'); sel.style.cssText = 'border:1px solid #D8CABB;border-radius:8px;padding:6px 10px;font-size:13px';
+      ['', 'Shiprocket', 'Delhivery', 'BlueDart', 'Ekart', 'Other'].forEach(c => { const opt = document.createElement('option'); opt.value = c; opt.textContent = c || 'Courier'; sel.appendChild(opt); });
+      if (o.courier) sel.value = o.courier;
+      tid(sel, `select-courier-${o.id}`);
+      const tr = document.createElement('input'); tr.type = 'text'; tr.placeholder = 'Tracking number';
+      tr.style.cssText = 'border:1px solid #D8CABB;border-radius:8px;padding:6px 10px;font-size:13px;width:140px';
+      if (o.tracking) tr.value = o.tracking;
+      tid(tr, `input-tracking-${o.id}`);
+      const b = document.createElement('a'); b.href = '#'; b.className = 'btn p s'; b.textContent = 'Mark as dispatched';
+      tid(b, `button-dispatch-${o.id}`);
+      b.onclick = e => {
+        e.preventDefault();
+        if (!sel.value.trim() || !tr.value.trim()) { fieldError(actionsEl, 'Add both the courier and tracking number before dispatch.', `error-dispatch-${o.id}`); tr.focus(); return; }
+        void saveFulfilment(o.id, { status: 'dispatched', courier: sel.value, tracking: tr.value, note: '' }, actionsEl);
+      };
+      actionsEl.append(sel, tr, b);
+      if (errors[o.id]) fieldError(actionsEl, errors[o.id], `error-dispatch-${o.id}`);
+    } else if (o.status === 'dispatched') {
+      const b = document.createElement('a'); b.href = '#'; b.className = 'btn p s'; b.textContent = 'Mark as delivered';
+      tid(b, `button-deliver-${o.id}`);
+      b.onclick = e => { e.preventDefault(); void saveFulfilment(o.id, { status: 'delivered', courier: o.courier ?? '', tracking: o.tracking ?? '', note: '' }, actionsEl); };
+      actionsEl.appendChild(b);
+    } else if (o.status === 'problem') {
+      actionsEl.innerHTML = `<span style="font-size:14px;color:#8E2A22">Problem reported${o.issue ? `: ${esc(o.issue)}` : ''}. The Baksa team will be in touch.</span>`;
+    } else {
+      actionsEl.innerHTML = `<span style="font-size:14px;color:#2C4640">Delivered${o.deliveredOn ? ` ${shortDate(o.deliveredOn)}` : ''}${o.settled ? '. Paid out.' : '. In your next payouts.'}</span>`;
+    }
+    return card;
+  };
+
   const render = () => {
     const s = getState(); const mine = makerOrders(s);
-    const count = (k: string) => mine.filter(o => k === 'all' || o.status === k).length;
-    const labels = ['All', 'To pack', 'To dispatch', 'On the way', 'Delivered'];
-    filters.forEach((b, i) => { b.textContent = `${labels[i]} (${count(keys[i])})`; tid(b, `button-filter-${keys[i]}`); });
-    pillGroup(filters, fActive, fIdle, keys.indexOf(filter));
-    $$(list, 'article[data-order]').forEach(a => a.remove());
-    const order = ['new', 'packed', 'dispatched', 'problem', 'delivered'];
-    const shown = mine.filter(o => filter === 'all' || o.status === filter).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.date.localeCompare(a.date));
-    shown.forEach(o => {
-      const p = productById(s, o.productId)!;
-      const base = o.status === 'new' ? tpl.new : o.status === 'packed' ? tpl.packed : tpl.dispatched;
-      const a = cloneEl(base); a.setAttribute('data-order', o.id); tid(a, `card-order-${o.id}`);
-      $<HTMLImageElement>(a, 'img')!.src = imgUrl(p.img);
-      const spans = $$(a, 'span'); spans[0].textContent = o.id;
-      const st = spans[1]; st.textContent = ORDER_STEP_LABEL[o.status]; tid(st, `status-order-${o.id}`);
-      if (o.status === 'delivered') setStyle(st, chip.dispatched.replace(/background: [^;]+/, 'background: #D5E6DE').replace(/color: [^;]+/, 'color: #2C4640'));
-      else if (o.status === 'problem') setStyle(st, chip.new.replace(/background: [^;]+/, 'background: #F7D9CF').replace(/color: [^;]+/, 'color: #8E2A22'));
-      else setStyle(st, chip[o.status as 'new' | 'packed' | 'dispatched'] ?? chip.new);
-      $(a, 'h2')!.textContent = `${p.name} × ${o.qty}`;
-      $(a, 'h2 + p')!.textContent = o.status === 'dispatched' || o.status === 'delivered' ? `${o.customer}, ${o.city}. ${o.courier ? `${o.courier} ${o.tracking}` : `Ordered ${shortDate(o.date)}`}` : `${o.customer}, ${o.city}. Ordered ${shortDate(o.date)}`;
-      const amount = $(a, 'h2')!.parentElement!.nextElementSibling; if (amount) amount.textContent = formatINR(o.amountPaise);
-      const idx = { new: 0, packed: 1, dispatched: 2, delivered: 3, problem: 3 }[o.status as string] ?? 0;
-      const bar = byText(a, 'span', 'Ordered')!.parentElement!;
-      $$(bar, 'span').forEach((x, i) => setStyle(x, i <= idx ? stepOn : stepOff));
-      const actions = bar.nextElementSibling as HTMLElement;
-      if (o.status === 'new') {
-        const b = $<HTMLButtonElement>(actions, 'button')!; tid(b, `button-pack-${o.id}`);
-        b.onclick = () => { void saveFulfilment(o.id, { status: 'packed', courier: '', tracking: '', note: '' }, actions); };
-        const prob = $<HTMLAnchorElement>(actions, 'a');
-        if (prob) {
-          tid(prob, `link-problem-${o.id}`);
-          prob.onclick = e => { e.preventDefault(); e.stopPropagation(); reportProblem(o.id, actions); };
-        }
-      } else if (o.status === 'packed') {
-        const sel = $<HTMLSelectElement>(actions, 'select')!; const tr = $<HTMLInputElement>(actions, 'input')!; const b = $<HTMLButtonElement>(actions, 'button')!;
-        tid(sel, `select-courier-${o.id}`); tid(tr, `input-tracking-${o.id}`); tid(b, `button-dispatch-${o.id}`);
-        b.onclick = () => {
-          if (!sel.value.trim() || !tr.value.trim()) { fieldError(actions, 'Add both the courier and tracking number before dispatch.', `error-dispatch-${o.id}`); tr.focus(); return; }
-          void saveFulfilment(o.id, { status: 'dispatched', courier: sel.value, tracking: tr.value, note: '' }, actions);
-        };
-        addProblemLink(o.id, actions, styleOf(byText(tpl.new, 'a', 'Report a problem')));
-        if (errors[o.id]) fieldError(actions, errors[o.id], `error-dispatch-${o.id}`);
-      } else if (o.status === 'dispatched') {
-        const b = $<HTMLButtonElement>(actions, 'button')!; tid(b, `button-deliver-${o.id}`);
-        b.onclick = () => { void saveFulfilment(o.id, { status: 'delivered', courier: o.courier ?? '', tracking: o.tracking ?? '', note: '' }, actions); };
-        addProblemLink(o.id, actions, styleOf(byText(tpl.new, 'a', 'Report a problem')));
-      } else {
-        actions.innerHTML = o.status === 'problem'
-          ? `<span style="font-size: 17px; color: #8E2A22">Problem reported${o.issue ? `: ${esc(o.issue)}` : ''}. The Baksa team will be in touch.</span>`
-          : `<span style="font-size: 17px; color: #2C4640">Delivered${o.deliveredOn ? ` ${shortDate(o.deliveredOn)}` : ''}${o.settled ? '. Paid out.' : '. In your next payouts.'}</span>`;
-      }
-      list.insertBefore(a, note);
+    // Update tab counts
+    const tabElsMO = $$<HTMLAnchorElement>(root, '.tabs a');
+    const tabKeyMap: Record<string, string> = { 'to do': 'new', 'on the way': 'dispatched', 'delivered': 'delivered' };
+    tabElsMO.forEach(tab => {
+      const label = (tab.firstChild?.textContent ?? '').trim().toLowerCase();
+      const key = tabKeyMap[label];
+      const countSpan = tab.querySelector('span');
+      if (countSpan && key) countSpan.textContent = String(mine.filter(o => o.status === key).length);
+      else if (countSpan) countSpan.textContent = String(mine.length);
     });
+    // Remove previously rendered order cards (keep note div)
+    Array.from(list.querySelectorAll<HTMLElement>('[data-order]')).forEach(c => c.remove());
+    const sortOrder = ['new', 'packed', 'dispatched', 'problem', 'delivered'];
+    const shown = mine
+      .filter(o => filter === 'all' || tabKeyMap[filter] === o.status || filter === o.status)
+      .sort((a, b) => sortOrder.indexOf(a.status) - sortOrder.indexOf(b.status) || b.date.localeCompare(a.date));
+    if (shown.length === 0) {
+      const empty = document.createElement('p');
+      empty.setAttribute('data-order', 'empty');
+      empty.style.cssText = 'padding:16px;color:#9A8B82;font-size:15px';
+      empty.textContent = filter === 'all' ? 'No orders yet.' : 'No orders in this category.';
+      list.insertBefore(empty, note);
+    } else {
+      shown.forEach(o => {
+        const p = productById(s, o.productId);
+        list.insertBefore(makeOrderCard(o, p), note);
+      });
+    }
     const due = mine.filter(o => o.status === 'delivered' && !o.settled).length;
-    const np = $(note, 'p'); if (np?.firstChild) np.firstChild.textContent = `${due} delivered order${due === 1 ? ' is' : 's are'} in your next payouts. `;
+    if (note) {
+      note.style.display = due > 0 ? '' : 'none';
+      note.textContent = `${due} delivered order${due === 1 ? ' is' : 's are'} in your next payouts.`;
+    }
   };
-  filters.forEach((b, i) => on(ctx, b, 'click', () => { filter = keys[i]; render(); }));
+  const TAB_FILTER_MO: Record<string, (typeof keys)[number]> = {
+    'to do': 'new',
+    'on the way': 'dispatched',
+    'delivered': 'delivered',
+  };
+  const tabElsMO = $$<HTMLAnchorElement>(root, '.tabs a');
+  tabElsMO.forEach(a => on(ctx, a, 'click', e => {
+    e.preventDefault();
+    const key = (a.firstChild?.textContent ?? '').trim().toLowerCase();
+    filter = TAB_FILTER_MO[key] ?? 'all';
+    tabElsMO.forEach(t => t.classList.toggle('on', t === a));
+    render();
+  }));
   render();
-  sampleApi<{ sample: true; orders: ServerOrder[] }>('/sample/maker/orders')
-    .then(result => {
-      if (!alive) return;
-      serverReady = true;
-      update(state => replaceOrders(state, result.orders));
-    })
-    .catch(error => {
-      if (!alive || error instanceof SampleApiSkippedError) return;
-      const message = error instanceof Error ? error.message : 'Could not load server orders. Changes are disabled.';
-      const p = document.createElement('p'); p.setAttribute('role', 'alert'); p.textContent = message;
-      p.style.cssText = 'padding: 12px; color: #8E2A22; background: #F7D9CF; border-radius: 12px;';
-      list.insertBefore(p, note);
-    });
+  if (supabaseUrl && anonKey) {
+    const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+    const session = sessionKey ? JSON.parse(localStorage.getItem(sessionKey) ?? '{}') : {};
+    const token: string = session?.access_token ?? anonKey;
+    const uid: string = session?.user?.id ?? '';
+    const base = supabaseUrl.replace(/\/$/, '');
+    const headers: Record<string, string> = { apikey: anonKey, Authorization: `Bearer ${token}` };
+    fetch(`${base}/rest/v1/makers?owner_user_id=eq.${uid}&select=id&limit=1`, { headers })
+      .then(r => r.json())
+      .then(async (mkrs: Array<{ id: string }>) => {
+        if (!alive || !mkrs?.length) { serverReady = true; render(); return; }
+        const makerId = mkrs[0].id;
+        const rows: Array<{ id: string; product_id: string; buyer_name: string; buyer_city: string; qty: number; amount_paise: number; status: string; courier: string | null; tracking: string | null; delivered_on: string | null; settled: boolean; created_at: string }> =
+          await fetch(`${base}/rest/v1/orders?maker_id=eq.${makerId}&select=id,product_id,buyer_name,buyer_city,qty,amount_paise,status,courier,tracking,delivered_on,settled,created_at&order=created_at.desc`, { headers }).then(r => r.json()).catch(() => []);
+        if (!alive) return;
+        serverReady = true;
+        update(state => ({
+          ...state,
+          orders: [...state.orders.filter(o => o.makerId !== makerId), ...(Array.isArray(rows) ? rows : []).map(o => ({
+            id: o.id, productId: o.product_id, makerId,
+            qty: o.qty, amountPaise: o.amount_paise,
+            customer: o.buyer_name, city: o.buyer_city,
+            date: o.created_at.slice(0, 10),
+            status: o.status as DemoOrder['status'],
+            courier: o.courier ?? undefined, tracking: o.tracking ?? undefined,
+            deliveredOn: o.delivered_on?.slice(0, 10) ?? null,
+            settled: o.settled,
+          }))],
+        }));
+      })
+      .catch(error => {
+        if (!alive) return;
+        serverReady = true;
+        const message = error instanceof Error ? error.message : 'Could not load orders.';
+        const p = document.createElement('p'); p.setAttribute('role', 'alert'); p.textContent = message;
+        p.style.cssText = 'padding: 12px; color: #8E2A22; background: #F7D9CF; border-radius: 12px;';
+        list.insertBefore(p, note);
+      });
+  } else {
+    sampleApi<{ sample: true; orders: ServerOrder[] }>('/sample/maker/orders')
+      .then(result => {
+        if (!alive) return;
+        serverReady = true;
+        update(state => replaceOrders(state, result.orders));
+      })
+      .catch(error => {
+        if (!alive || error instanceof SampleApiSkippedError) return;
+        const message = error instanceof Error ? error.message : 'Could not load server orders. Changes are disabled.';
+        const p = document.createElement('p'); p.setAttribute('role', 'alert'); p.textContent = message;
+        p.style.cssText = 'padding: 12px; color: #8E2A22; background: #F7D9CF; border-radius: 12px;';
+        list.insertBefore(p, note);
+      });
+  }
   ctx.cleanups.push(subscribe(render), () => { alive = false; });
 }
 
 /* ------------------------------------------------------------------ Products */
-export function hydrateMakerProducts(ctx: Ctx) {
+export function hydrateMakerProducts(ctx: Ctx, supabaseUrl = '', anonKey = '') {
   const { root } = ctx;
-  clearDemoMakerData();
-  clearSidebarBadges(root);
-  const rows = $$<HTMLElement>(root, 'main img').map(i => i.parentElement!).filter(r => $(r, 'p'));
-  const list = rows[0]?.parentElement; if (!list) return;
-  const tplRow = cloneEl(rows[0]);
+  clearMakerSampleData(root);
+  // Template uses <table><tbody><tr style="display:none"> as the product row template
+  // (no <img> tags — product thumbs are inline SVGs)
+  const tplTr = $<HTMLTableRowElement>(root, 'tbody tr');
+  const tbody = tplTr?.parentElement as HTMLElement | undefined;
+  if (!tplTr || !tbody) return;
+  const tplRow = cloneEl(tplTr);
+  tplTr.remove(); // remove the hidden template row
+  const list = tbody;
   const s0 = getState();
   const inputs = new Map<string, HTMLInputElement>();
   const status = document.createElement('p');
@@ -334,6 +515,8 @@ export function hydrateMakerProducts(ctx: Ctx) {
   status.style.cssText = 'display:none; margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: #F1F7F4; color: #2C4640; font: 14px/1.5 Arial, sans-serif;';
   const main = $(root, 'main');
   if (main) main.insertBefore(status, main.firstChild);
+  // draftSection goes after the table card, not inside tbody
+  const tableCard = $(root, '.card.tight');
   const draftSection = document.createElement('section');
   draftSection.setAttribute('data-testid', 'maker-saved-drafts');
   draftSection.style.cssText = 'margin: 26px 0; padding: 22px; border: 1px solid #D8CABB; border-radius: 18px; background: #FFFCF5;';
@@ -344,38 +527,8 @@ export function hydrateMakerProducts(ctx: Ctx) {
   draftList.setAttribute('data-testid', 'maker-draft-list');
   draftList.style.cssText = 'display: grid; gap: 10px;';
   draftSection.append(draftHeading, draftList);
-  list.appendChild(draftSection);
-  sampleApi<{ sample: true; drafts: { id: string; name: string; updatedAt: string; status: 'draft' | 'submitted' | 'live' | 'changes'; step: number }[] }>('/sample/maker/drafts')
-    .then(result => {
-      if (!alive) return;
-      draftList.replaceChildren();
-      if (!result.drafts.length) {
-        const empty = document.createElement('p');
-        empty.textContent = 'No saved drafts yet. Your product details will be saved securely as you work.';
-        empty.style.margin = '0';
-        draftList.appendChild(empty);
-      }
-      result.drafts.forEach(draft => {
-        const row = document.createElement('div');
-        row.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px; border-radius: 12px; background: #F7F0E5;';
-        const label = document.createElement('span');
-        label.textContent = `${draft.name.trim() || 'Untitled draft'} · Step ${draft.step} of 7${draft.status === 'draft' ? '' : ` · ${draft.status === 'live' ? 'Approved' : draft.status === 'changes' ? 'Changes requested' : 'Submitted for review'}`}`;
-        const open = document.createElement('button');
-        open.type = 'button'; open.textContent = draft.status === 'draft' ? 'Reopen draft' : 'View submission';
-        open.setAttribute('data-testid', `button-reopen-draft-${draft.id}`);
-        open.style.cssText = 'border: 0; border-radius: 999px; padding: 10px 16px; background: #6C1D16; color: #FFF9F1; cursor: pointer;';
-        open.onclick = () => ctx.navigate(`/maker/products/new?draftId=${encodeURIComponent(draft.id)}`);
-        row.append(label, open); draftList.appendChild(row);
-      });
-    })
-    .catch(error => {
-      if (!alive || error instanceof SampleApiSkippedError) return;
-      const failed = document.createElement('p');
-      failed.setAttribute('role', 'alert');
-      failed.textContent = error instanceof Error ? error.message : 'Saved drafts could not be loaded.';
-      failed.style.color = '#8E2A22';
-      draftList.replaceChildren(failed);
-    });
+  if (tableCard?.parentElement) tableCard.insertAdjacentElement('afterend', draftSection);
+  else main?.appendChild(draftSection);
   let serverReady = false;
   let alive = true;
   const report = (message: string, isError = false) => {
@@ -414,47 +567,196 @@ export function hydrateMakerProducts(ctx: Ctx) {
       }
     });
   };
-  rows.forEach(r => { const name = norm($(r, 'p')?.textContent); const p = s0.products.find(x => x.name === name && x.makerId === 'm1'); if (p) bindRow(r, p.id); });
-  const fix = byText<HTMLAnchorElement>(root, 'a', 'Fix and send'); tid(fix, 'link-fix-and-send');
-  // pieces added in this demo
-  s0.products.filter(p => p.makerId === 'm1' && p.id.startsWith('new-')).forEach(p => {
-    const r = cloneEl(tplRow); $<HTMLImageElement>(r, 'img')!.src = imgUrl(p.img);
-    const ps = $$(r, 'p'); ps[0].textContent = p.name; ps[1].textContent = `${formatINR(p.pricePaise)} incl. GST, ${p.madeToOrder ? 'made to order, within' : 'dispatched within'} ${p.dispatchDays} days`;
-    const chip = $(r, 'p + p + span'); if (chip) chip.textContent = p.status === 'live' ? 'Live' : 'Waiting for review';
-    list.appendChild(r); bindRow(r, p.id);
-  });
-  sampleApi<{ sample: true; products: { id: string; stock: number }[] }>('/sample/maker/products')
+  const bindRowSupabase = (row: HTMLElement, id: string, base: string, headers: Record<string, string>, _token: string, _anonKey: string) => {
+    tid(row, `row-product-${id}`);
+    const input = $<HTMLInputElement>(row, 'input[type="number"]');
+    if (!input) return;
+    tid(input, `input-stock-${id}`);
+    inputs.set(id, input);
+    input.addEventListener('change', async () => {
+      const n = Number(input.value);
+      if (input.value === '' || !Number.isInteger(n) || n < 0) return;
+      const oldStock = productById(getState(), id)?.stock ?? 0;
+      input.disabled = true;
+      try {
+        const res = await fetch(`${base}/rest/v1/products?id=eq.${id}`, {
+          method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ stock: n }),
+        });
+        if (!alive) return;
+        if (!res.ok) { const e = await res.json().catch(() => ({})) as { message?: string }; throw new Error(e.message ?? 'Stock not saved.'); }
+        update(state => setStock(state, id, n));
+        input.value = String(n);
+        report('Stock saved.');
+      } catch (error) {
+        if (!alive) return;
+        input.value = String(oldStock);
+        report(error instanceof Error ? error.message : 'Stock was not saved. Please try again.', true);
+      } finally {
+        if (alive) input.disabled = false;
+      }
+    });
+  };
+  // Fetch real products from Supabase if runtime is configured
+  if (supabaseUrl && anonKey) {
+    const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+    const session = sessionKey ? JSON.parse(localStorage.getItem(sessionKey) ?? '{}') : {};
+    const token: string = session?.access_token ?? anonKey;
+    const uid: string | undefined = session?.user?.id;
+    if (uid) {
+      const base = supabaseUrl.replace(/\/$/, '');
+      const headers = { apikey: anonKey, Authorization: `Bearer ${token}` };
+      fetch(`${base}/rest/v1/makers?owner_user_id=eq.${uid}&select=id,brand&limit=1`, { headers })
+        .then(r => r.json())
+        .then((mkrs: Array<{ id: string; brand: string }>) => {
+          if (!alive || !mkrs.length) return;
+          const makerId = mkrs[0].id;
+          return fetch(`${base}/rest/v1/products?maker_id=eq.${makerId}&select=id,name,slug,price_paise,gst_pct,stock,made_to_order,dispatch_days,status&order=created_at.desc`, { headers })
+            .then(r => r.json())
+            .then(async (prods: Array<{ id: string; name: string; slug: string; price_paise: number; gst_pct: number; stock: number; made_to_order: boolean; dispatch_days: number; status: string }>) => {
+              if (!alive || !Array.isArray(prods)) return;
+              const imgMap = new Map<string, string>();
+              if (prods.length) {
+                const ids = prods.map(p => `"${p.id}"`).join(',');
+                const imgs: Array<{ product_id: string; url: string }> = await fetch(`${base}/rest/v1/product_images?product_id=in.(${ids})&select=product_id,url&order=sort.asc`, { headers }).then(r => r.json()).catch(() => []);
+                (imgs ?? []).forEach(img => { if (!imgMap.has(img.product_id)) imgMap.set(img.product_id, img.url); });
+              }
+              const realProducts: DemoProduct[] = prods.map(p => ({
+                id: p.id, makerId, name: p.name, slug: p.slug ?? p.id,
+                pricePaise: p.price_paise, gstPct: p.gst_pct,
+                stock: p.stock, madeToOrder: p.made_to_order, dispatchDays: p.dispatch_days,
+                status: p.status as ProductStatus,
+                feels: [], occasions: [], recipients: [], corp: false,
+                material: '', technique: '', size: '',
+                img: imgMap.get(p.id) ?? '',
+              }));
+              update(state => ({ ...state, products: [...state.products.filter(x => x.makerId !== makerId), ...realProducts] }));
+              realProducts.forEach(p => {
+                if (inputs.has(p.id)) { const inp = inputs.get(p.id); if (inp) { inp.value = String(p.stock); inp.disabled = false; } return; }
+                const r = cloneEl(tplRow);
+                r.style.display = '';
+                // <tr> structure: td[0]=thumb+name, td[1]=price, td[2]=stock input, td[3]=status pill, td[4]=mood
+                const tds = $$(r, 'td');
+                const nameEl = tds[0]?.querySelector<HTMLElement>('b');
+                if (nameEl) nameEl.textContent = p.name;
+                if (tds[1]) tds[1].textContent = formatINR(p.pricePaise);
+                const inp = tds[2]?.querySelector<HTMLInputElement>('.in');
+                if (inp) { inp.value = String(p.stock); inp.type = 'number'; inp.min = '0'; }
+                const chip = tds[3]?.querySelector<HTMLElement>('span');
+                if (chip) chip.textContent = p.status === 'live' ? 'Live' : p.status === 'review' ? 'In review' : p.status === 'changes' ? 'Changes asked' : p.status;
+                list.appendChild(r);
+                bindRowSupabase(r, p.id, base, headers, token, anonKey);
+              });
+              serverReady = true;
+            });
+        })
+        .catch(() => { /* network error — demo rows remain */ });
+    }
+  } else {
+    sampleApi<{ sample: true; drafts: { id: string; name: string; updatedAt: string; status: 'draft' | 'submitted' | 'live' | 'changes'; step: number }[] }>('/sample/maker/drafts')
     .then(result => {
       if (!alive) return;
-      const serverProducts = new Map(result.products.map(product => [product.id, product.stock]));
-      update(state => {
-        let next = state;
-        for (const [id, stock] of serverProducts) next = setStock(next, id, stock);
-        return next;
-      });
-      for (const [id, input] of inputs) {
-        const stock = serverProducts.get(id);
-        if (stock === undefined) {
-          input.disabled = true;
-          continue;
-        }
-        input.value = String(stock);
-        input.disabled = false;
+      draftList.replaceChildren();
+      if (!result.drafts.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No saved drafts yet. Your product details will be saved securely as you work.';
+        empty.style.margin = '0';
+        draftList.appendChild(empty);
       }
-      serverReady = true;
+      result.drafts.forEach(draft => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px; border-radius: 12px; background: #F7F0E5;';
+        const label = document.createElement('span');
+        label.textContent = `${draft.name.trim() || 'Untitled draft'} · Step ${draft.step} of 7${draft.status === 'draft' ? '' : ` · ${draft.status === 'live' ? 'Approved' : draft.status === 'changes' ? 'Changes requested' : 'Submitted for review'}`}`;
+        const open = document.createElement('button');
+        open.type = 'button'; open.textContent = draft.status === 'draft' ? 'Reopen draft' : 'View submission';
+        open.setAttribute('data-testid', `button-reopen-draft-${draft.id}`);
+        open.style.cssText = 'border: 0; border-radius: 999px; padding: 10px 16px; background: #6C1D16; color: #FFF9F1; cursor: pointer;';
+        open.onclick = () => ctx.navigate(`/maker/products/new?draftId=${encodeURIComponent(draft.id)}`);
+        row.append(label, open); draftList.appendChild(row);
+      });
     })
     .catch(error => {
       if (!alive || error instanceof SampleApiSkippedError) return;
-      report(error instanceof Error ? error.message : 'Could not load server stock. Changes are disabled.', true);
+      const failed = document.createElement('p');
+      failed.setAttribute('role', 'alert');
+      failed.textContent = error instanceof Error ? error.message : 'Saved drafts could not be loaded.';
+      failed.style.color = '#8E2A22';
+      draftList.replaceChildren(failed);
     });
+    // Wire existing demo <tr> rows in tbody to their demo product IDs
+    Array.from(list.querySelectorAll<HTMLTableRowElement>('tr')).forEach(r => {
+      const nameEl = r.querySelector<HTMLElement>('b');
+      const name = norm(nameEl?.textContent);
+      const p = s0.products.find(x => x.name === name && x.makerId === 'm1');
+      if (p) bindRow(r as unknown as HTMLElement, p.id);
+    });
+    const fix = byText<HTMLAnchorElement>(root, 'a', 'Fix and send'); tid(fix, 'link-fix-and-send');
+    s0.products.filter(p => p.makerId === 'm1' && p.id.startsWith('new-')).forEach(p => {
+      const r = cloneEl(tplRow);
+      r.style.display = '';
+      const tds = $$(r, 'td');
+      const nameEl = tds[0]?.querySelector<HTMLElement>('b');
+      if (nameEl) nameEl.textContent = p.name;
+      if (tds[1]) tds[1].textContent = formatINR(p.pricePaise);
+      const inp = tds[2]?.querySelector<HTMLElement>('.in'); if (inp) inp.textContent = String(p.stock);
+      const chip = tds[3]?.querySelector<HTMLElement>('span'); if (chip) chip.textContent = p.status === 'live' ? 'Live' : 'Waiting for review';
+      list.appendChild(r); bindRow(r as unknown as HTMLElement, p.id);
+    });
+    sampleApi<{ sample: true; products: { id: string; stock: number }[] }>('/sample/maker/products')
+      .then(result => {
+        if (!alive) return;
+        const serverProducts = new Map(result.products.map(product => [product.id, product.stock]));
+        update(state => {
+          let next = state;
+          for (const [id, stock] of serverProducts) next = setStock(next, id, stock);
+          return next;
+        });
+        for (const [id, input] of inputs) {
+          const stock = serverProducts.get(id);
+          if (stock === undefined) { input.disabled = true; continue; }
+          input.value = String(stock);
+          input.disabled = false;
+        }
+        serverReady = true;
+      })
+      .catch(error => {
+        if (!alive || error instanceof SampleApiSkippedError) return;
+        report(error instanceof Error ? error.message : 'Could not load server stock. Changes are disabled.', true);
+      });
+  }
+  const TAB_STATUS_MP: Record<string, string[]> = {
+    'live': ['live'],
+    'in review': ['waiting for review', 'in review', 'review'],
+    'changes asked': ['changes'],
+    'sold out': ['out of stock', 'sold out'],
+  };
+  const tabElsMP = $$<HTMLAnchorElement>(root, '.tabs a');
+  tabElsMP.forEach(a => on(ctx, a, 'click', e => {
+    e.preventDefault();
+    const key = (a.textContent ?? '').replace(/\d+/g, '').trim().toLowerCase();
+    const statuses = TAB_STATUS_MP[key] ?? null;
+    tabElsMP.forEach(t => t.classList.toggle('on', t === a));
+    $$<HTMLTableRowElement>(root, 'main table tbody tr').forEach(tr => {
+      if (!statuses) { tr.style.display = ''; return; }
+      const statusEl = $(tr, 'span[class*="pill"], td:nth-child(4) span');
+      const statusText = (statusEl?.textContent ?? '').toLowerCase().trim();
+      tr.style.display = statuses.some(s => statusText.includes(s)) ? '' : 'none';
+    });
+  }));
   const paintChips = () => {
     const s = getState();
-    rows.forEach(r => {
-      const name = norm($(r, 'p')?.textContent); const p = s.products.find(x => x.name === name && x.makerId === 'm1'); if (!p || p.madeToOrder || p.status !== 'live') return;
-      const info = $(r, 'p')!.parentElement!;
-      let low = $$(info, 'span').find(x => /left$|^Out of stock$/.test(norm(x.textContent)));
+    Array.from(list.querySelectorAll<HTMLTableRowElement>('tr')).forEach(r => {
+      const nameEl = r.querySelector<HTMLElement>('b');
+      const name = norm(nameEl?.textContent);
+      const p = s.products.find(x => x.name === name && x.makerId === 'm1');
+      if (!p || p.madeToOrder || p.status !== 'live') return;
+      const tds = r.querySelectorAll('td');
+      const infoCell = tds[0] as HTMLElement | undefined;
+      if (!infoCell) return;
+      let low = Array.from(infoCell.querySelectorAll('span')).find(x => /left$|^Out of stock$/.test(norm(x.textContent)));
       if (p.stock <= 3) {
-        if (!low) { low = document.createElement('span'); low.setAttribute('style', 'margin-left: 6px; background: #F7D9CF; color: #8E2A22; border-radius: 999px; padding: 4px 10px; font-family: Jost, Georgia, serif; font-size: 11px'); info.appendChild(document.createTextNode(' ')); info.appendChild(low); }
+        if (!low) { low = document.createElement('span'); low.setAttribute('style', 'margin-left: 6px; background: #F7D9CF; color: #8E2A22; border-radius: 999px; padding: 4px 10px; font-family: Jost, Georgia, serif; font-size: 11px'); infoCell.appendChild(low); }
         low.textContent = p.stock === 0 ? 'Out of stock' : `Only ${p.stock} left`; tid(low, `status-stock-${p.id}`);
       } else low?.remove();
     });
@@ -463,17 +765,18 @@ export function hydrateMakerProducts(ctx: Ctx) {
 }
 
 /* ------------------------------------------------------------------ Add product */
-const STEP_NAMES = ['Photos', 'What is it?', 'How it’s made', 'Size', 'Price and stock', 'Its story', 'Check and send'];
-export function hydrateMakerAddProduct(ctx: Ctx) {
+const STEP_NAMES = ['Photos', 'What is it?', "How it's made", 'Size', 'Price and stock', 'Its story', 'Check and send'];
+export function hydrateMakerAddProduct(ctx: Ctx, supabaseUrl = '', anonKey = '') {
   const { root } = ctx;
-  const lis = $$<HTMLLIElement>(root, 'ol[aria-label="Steps"] li');
-  const sDone = styleOf(lis[0]), sNow = styleOf(lis[4]), sTodo = styleOf(lis[5]);
-  const form = lis[0].closest('ol')!.parentElement!.querySelector('section')!;
-  const preview = form.nextElementSibling as HTMLElement;
-  const step5 = form.innerHTML;
+  const lis = $$<HTMLElement>(root, '.step');
+  const sDone = styleOf(lis[0]), sNow = styleOf(lis[2]), sTodo = styleOf(lis[3]);
+  const grid = $$(root, '.grid').find(el => el.children.length >= 2 && el.style.gridTemplateColumns?.includes('400px')) as HTMLElement;
+  const form = grid?.children[0] as HTMLElement;
+  const preview = grid?.children[1] as HTMLElement;
   const h2 = $(form, 'h2')!; const h2Style = styleOf(h2); const emStyle = styleOf($(h2, 'em'));
-  const lab = $(form, 'label')!; const labStyle = styleOf(lab); const inStyle = styleOf($(lab, 'input')); const hintStyle = styleOf($(lab, 'span'));
-  const backStyle = styleOf(byText(form, 'button', 'Back')); const nextStyle = styleOf(byText(form, 'button', /^Next/));
+  const lab = $(form, 'label')!; const labStyle = styleOf(lab); const hintStyle = styleOf($(lab, 'span') ?? $(form, '.help') as HTMLElement);
+  const inStyle = '';
+  const backStyle = ''; const nextStyle = '';
   const saved = byText(root, 'span', 'Draft saved'); tid(saved, 'text-draft-saved');
   let draft: ProductDraft = emptyDraft();
   let step = Number(ctx.search.get('step') ?? 5) - 1; if (!(step >= 0 && step < 7)) step = 4;
@@ -490,6 +793,9 @@ export function hydrateMakerAddProduct(ctx: Ctx) {
     story: draft.story, photo: draft.photo ?? '', step: step + 1,
   });
   const saveNow = async () => {
+    if (supabaseUrl && anonKey) return true;
+    // Real user with no backend config — allow navigation without sampleApi saves
+    if (serverReady && !draftId) return true;
     if (!serverReady || !draftId) return false;
     if (saveTimer !== undefined) window.clearTimeout(saveTimer);
     try {
@@ -511,19 +817,31 @@ export function hydrateMakerAddProduct(ctx: Ctx) {
 
   const paintPreview = () => {
     const price = Math.round(Number(draft.price) * 100) || 0; const gst = Number(draft.gst) || 0; const cost = Math.round(Number(draft.cost || 0) * 100);
-    const rows = $$(preview, ':scope > div:first-of-type > div > span:last-child');
-    const gp = $$(preview, 'p');
-    if (price <= 0) { if (rows[0]) rows[0].textContent = '—'; return; }
+    // Each breakdown row is <div class="row"><span class="muted">label</span><span>value</span></div>
+    // The value spans are the last-child span in each .row
+    const rows = $$(preview, '.row span:last-child');
+    const bigHeading = $(preview, ':scope > .big') as HTMLElement | null;
+    const keepSpan = $$(preview, '.row .big').at(-1) as HTMLElement | null;
+    if (price <= 0) {
+      rows.forEach(r => { (r as HTMLElement).textContent = '—'; });
+      if (bigHeading) bigHeading.textContent = '—';
+      if (keepSpan) keepSpan.textContent = '—';
+      $$(preview, 'p').forEach(p => { (p as HTMLElement).textContent = ''; });
+      return;
+    }
     const v = salePreview(price, gst, cost); const sp = v.split;
-    rows[0].textContent = formatINR(price); rows[1].textContent = formatINR(sp.gstPaise); rows[2].textContent = minus(sp.deductionsPaise); rows[3].textContent = formatINR(sp.payoutPaise);
-    const gstLabel = rows[1].previousElementSibling; if (gstLabel) gstLabel.textContent = `GST inside that price (${gst}%)`;
-    tid(rows[3], 'text-preview-receive');
-    gp[1].textContent = `${formatINR(sp.gstPaise)} of that is GST, which you pay in your own GST return.`;
-    gp[2].textContent = `After GST and your ${formatINR(cost)} cost`;
-    const keep = $(gp[3], 'span'); if (keep) { keep.textContent = formatINR(v.keepPaise); tid(keep, 'text-preview-keep'); }
-    const bar = $(preview, 'div > span[style*="width"]') as HTMLElement | null; if (bar) bar.style.width = `${Math.max(0, Math.min(100, Math.round(v.marginPct)))}%`;
-    const chip = $(gp[4], 'span'); if (chip) { chip.textContent = HEALTH_LABEL[v.health as keyof typeof HEALTH_LABEL]; tid(chip, 'status-preview-health'); }
-    if (gp[4].lastChild) gp[4].lastChild.textContent = ` ${Math.round(v.marginPct)}% of the price before GST. ${v.health === 'healthy' ? 'Room for your time and rent.' : v.health === 'tight' ? 'Tight: little room for your time.' : 'Too thin: each sale barely pays.'}`;
+    // rows order matches template: Customer pays, GST, Baksa fee, GST on fee, TCS, Reaches you, Cost to make
+    if (rows[0]) rows[0].textContent = formatINR(sp.grossPaise);
+    if (rows[1]) rows[1].textContent = minus(sp.gstPaise);
+    if (rows[2]) rows[2].textContent = minus(sp.commissionPaise);
+    if (rows[3]) rows[3].textContent = minus(sp.commissionGstPaise);
+    if (rows[4]) rows[4].textContent = minus(sp.tcsPaise);
+    if (rows[5]) { rows[5].textContent = formatINR(sp.payoutPaise); tid(rows[5], 'text-preview-receive'); }
+    if (rows[6]) rows[6].textContent = minus(cost);
+    if (bigHeading) { bigHeading.textContent = formatINR(sp.payoutPaise); tid(bigHeading, 'text-preview-earn'); }
+    if (keepSpan) { keepSpan.textContent = formatINR(v.keepPaise); tid(keepSpan, 'text-preview-keep'); }
+    const gp = $$(preview, 'p');
+    if (gp[0]) gp[0].textContent = `TCS isn't lost: you can claim it back when you file GST.`;
   };
 
   const L = (label: string, key: keyof ProductDraft, type = 'text', hint = '') =>
@@ -532,41 +850,71 @@ export function hydrateMakerAddProduct(ctx: Ctx) {
   const title = (a: string, b: string) => `<h2 style="${h2Style}">${a}<em style="${emStyle}">${b}</em></h2>`;
 
   const render = () => {
-    lis.forEach((li, i) => { setStyle(li, i < step ? sDone : i === step ? sNow : sTodo); if (i === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); li.style.cursor = 'pointer'; tid(li, `step-${i + 1}`); });
-    if (step === 4) {
-      form.innerHTML = step5;
-      const [price, gst, stock, dispatch, made, cost] = [...$$<HTMLInputElement>(form, 'label input, label select')];
-      const map: [HTMLInputElement, keyof ProductDraft][] = [[price, 'price'], [gst, 'gst'], [stock, 'stock'], [dispatch, 'dispatch'], [cost, 'cost']];
-      map.forEach(([el, k]) => { el.setAttribute('data-k', k); tid(el, `input-draft-${k}`); });
-      $$<HTMLOptionElement>(gst, 'option').forEach(o => (o.value = o.textContent!.replace('%', '')));
-      price.value = draft.price; (gst as unknown as HTMLSelectElement).value = draft.gst; stock.value = draft.stock; dispatch.value = draft.dispatch; cost.value = draft.cost;
-      made.checked = draft.madeToOrder; tid(made, 'checkbox-made-to-order');
-      made.addEventListener('change', () => { draft.madeToOrder = made.checked; stock.disabled = made.checked; save(); });
-      stock.disabled = draft.madeToOrder;
-      const btns = $$<HTMLButtonElement>(form, 'button'); tid(btns[0], 'button-step-back'); tid(btns[1], 'button-step-next');
-    } else {
+    lis.forEach((li, i) => { setStyle(li, i < step ? sDone : i === step ? sNow : sTodo); if (i === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); (li as HTMLElement).style.cursor = 'pointer'; tid(li, `step-${i + 1}`); });
+    {
       const body = [
         () => `${title('Add your ', 'photos')}<label style="${labStyle}">Photos of the piece<input type="file" accept="image/*" data-testid="input-draft-photo" style="${inStyle}"><span style="${hintStyle}">Window light and one close-up of the detail. In this sample the photo stays on this device.</span></label>${draft.photo ? `<img src="${draft.photo.startsWith('data:') ? draft.photo : imgUrl(draft.photo)}" alt="" data-testid="img-draft-photo" style="width: 140px; height: 170px; object-fit: cover; border-radius: 22px">` : ''}`,
         () => `${title('What ', 'is it?')}${L('Product name', 'name', 'text')}${L('What kind of piece is it?', 'kind', 'text', 'For example, a candle, a face oil, a tray.')}`,
-        () => `${title('How it’s ', 'made')}${L('Materials', 'material')}${L('Technique', 'technique', 'text', 'In your own words.')}`,
+        () => `${title("How it's ", 'made')}${L('Materials', 'material')}${L('Technique', 'technique', 'text', 'In your own words.')}`,
         () => `${title('Its ', 'size')}${L('Size or weight', 'size', 'text', 'For example, 18 cm across, or 100 ml.')}`,
-        () => '',
+        () => `${title('What will it ', 'cost?')}<p style="font-size:14px;margin:0 0 22px;color:#71645E">Type the price customers pay. We'll show exactly what reaches you.</p>${L('Price on Baksa, including GST (₹)', 'price', 'number', 'This is what customers see.')}<label style="${labStyle}">GST rate<select data-k="gst" data-testid="input-draft-gst" style="${inStyle}"><option value="0">0%</option><option value="5">5%</option><option value="12" selected>12%</option><option value="18">18%</option><option value="28">28%</option></select><span style="${hintStyle}">Not sure? Ask Bea or the Baksa team.</span></label>${L('What it costs you to make (₹)', 'cost', 'number', 'Materials, packing and your time. Only you see this.')}<label style="${labStyle}; display:flex; align-items:flex-start; gap:10px; margin-top:10px;"><input type="checkbox" data-testid="checkbox-made-to-order" style="margin-top:5px"><span>Made to order — I don't keep stock</span></label>${L('Units in stock', 'stock', 'number', '')}${L('Dispatch within (days)', 'dispatch', 'number', '')}`,
         () => `${title('Its ', 'story')}<label style="${labStyle}">A few lines in your voice<textarea data-k="story" data-testid="input-draft-story" rows="5" style="${inStyle}; height: auto; padding: 12px 14px">${esc(draft.story)}</textarea><span style="${hintStyle}">Who made it, how, and why it matters.</span></label>`,
         () => `${title('Check and ', 'send')}<div data-testid="draft-summary" style="font-size: 19px; display: flex; flex-direction: column; gap: 6px"><p style="margin: 0"><b>${esc(draft.name || 'No name yet')}</b></p><p style="margin: 0">${esc([draft.kind, draft.material, draft.technique, draft.size].filter(Boolean).join(', ') || 'No details yet')}</p><p style="margin: 0">${draft.price ? formatINR(Math.round(Number(draft.price) * 100)) : 'No price yet'} incl. GST, ${draft.madeToOrder ? 'made to order' : `${draft.stock || 0} ready`}, dispatched within ${draft.dispatch} days</p><p style="margin: 0; color: #71645E">${esc(draft.story || 'No story yet')}</p></div><label style="${labStyle}; display:flex; align-items:flex-start; gap:10px"><input type="checkbox" data-testid="checkbox-confirm-product-facts" style="margin-top:5px"><span>I confirm the product details, materials, price, stock and story are accurate.</span></label><div data-testid="draft-result"></div>`,
       ][step]();
       form.innerHTML = body + nav();
+      if (step === 4) {
+        const made = $<HTMLInputElement>(form, '[data-testid="checkbox-made-to-order"]');
+        const stock = $<HTMLInputElement>(form, '[data-testid="input-draft-stock"]');
+        const gstSel = $<HTMLSelectElement>(form, '[data-k="gst"]');
+        if (gstSel) gstSel.value = draft.gst || '12';
+        if (stock) stock.disabled = draft.madeToOrder;
+        if (made) {
+          made.checked = draft.madeToOrder;
+          made.addEventListener('change', () => { draft.madeToOrder = made.checked; if (stock) stock.disabled = made.checked; save(); });
+        }
+        paintPreview();
+      }
       const file = $<HTMLInputElement>(form, 'input[type="file"]');
-      file?.addEventListener('change', () => {
+      file?.addEventListener('change', async () => {
         const f = file.files?.[0];
         if (!f) return;
-        if (f.size > 220_000 || !/^image\/(png|jpeg|webp)$/i.test(f.type)) {
-          fieldError(form, 'For this sample, choose a PNG, JPEG or WebP image under 220 KB.', 'error-draft-photo');
+        if (f.size > 5_000_000 || !/^image\/(png|jpeg|webp)$/i.test(f.type)) {
+          fieldError(form, 'Choose a PNG, JPEG or WebP image under 5 MB.', 'error-draft-photo');
           file.value = '';
           return;
         }
-        const r = new FileReader();
-        r.onload = () => { draft.photo = String(r.result); save(); render(); };
-        r.readAsDataURL(f);
+        if (supabaseUrl && anonKey) {
+          const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+          const session = sessionKey ? JSON.parse(localStorage.getItem(sessionKey) ?? '{}') : {};
+          const token: string = session?.access_token ?? anonKey;
+          const uid: string = session?.user?.id ?? 'anon';
+          const ext = f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg';
+          const path = `${uid}/${Date.now()}.${ext}`;
+          const base = supabaseUrl.replace(/\/$/, '');
+          const uploadHeaders: Record<string, string> = { apikey: anonKey, Authorization: `Bearer ${token}`, 'Content-Type': f.type };
+          if (saved) saved.textContent = 'Uploading photo…';
+          file.disabled = true;
+          try {
+            const res = await fetch(`${base}/storage/v1/object/product-images/${path}`, { method: 'POST', headers: uploadHeaders, body: f });
+            if (!res.ok) { const msg = await res.text().catch(() => res.statusText); throw new Error(msg); }
+            const pub = `${base}/storage/v1/object/public/product-images/${path}`;
+            draft.photo = pub;
+            if (saved) saved.textContent = 'Photo uploaded';
+            render();
+          } catch (error) {
+            fieldError(form, `Photo upload failed: ${error instanceof Error ? error.message : 'Unknown error'}`, 'error-draft-photo');
+            if (saved) saved.textContent = 'Photo not uploaded';
+          } finally { file.disabled = false; }
+        } else {
+          if (f.size > 220_000) {
+            fieldError(form, 'For this sample, choose a PNG, JPEG or WebP image under 220 KB.', 'error-draft-photo');
+            file.value = '';
+            return;
+          }
+          const r = new FileReader();
+          r.onload = () => { draft.photo = String(r.result); save(); render(); };
+          r.readAsDataURL(f);
+        }
       });
     }
     $$<HTMLInputElement>(form, '[data-k]').forEach(el => {
@@ -606,12 +954,45 @@ export function hydrateMakerAddProduct(ctx: Ctx) {
       if (!(await saveNow())) return;
       next.disabled = true;
       try {
-        const r = await sampleApi<{ id: string; status: 'live' | 'review'; reason: string | null; spotCheck: boolean; message: string }>(
-          `/sample/maker/drafts/${encodeURIComponent(draftId)}/submit`,
-          { method: 'POST', body: JSON.stringify({ confirmedFacts: true }) },
-        );
-        form.innerHTML = `${title('Sent for ', 'review.')}<p data-testid="text-submit-result" style="margin: 10px 0 0; font-size: 19px">${esc(r.message)} ${esc(r.reason ?? '')}</p><button type="button" data-testid="button-to-products" style="${nextStyle}; margin-top: 18px">See my products</button>`;
-        $(form, 'button')!.addEventListener('click', () => ctx.navigate('/maker/products'));
+        if (supabaseUrl && anonKey) {
+          const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+          const session = sessionKey ? JSON.parse(localStorage.getItem(sessionKey) ?? '{}') : {};
+          const token: string = session?.access_token ?? anonKey;
+          const uid: string = session?.user?.id ?? '';
+          const base = supabaseUrl.replace(/\/$/, '');
+          const headers: Record<string, string> = { apikey: anonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+          // 1. Resolve maker id
+          const mkrRes = await fetch(`${base}/rest/v1/makers?owner_user_id=eq.${uid}&select=id&limit=1`, { headers });
+          const mkrs: Array<{ id: string }> = await mkrRes.json();
+          if (!mkrs?.length) throw new Error('Maker profile not found. Contact support.');
+          const makerId = mkrs[0].id;
+          // 2. Build slug from name
+          const slug = draft.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now();
+          // 3. Insert product
+          const prodBody = {
+            maker_id: makerId, name: draft.name, slug, price_paise: Math.max(0, Math.round(Number(draft.price) * 100)),
+            gst_pct: Math.max(0, Number(draft.gst) || 0), stock: Math.max(0, Number(draft.stock) || 0),
+            made_to_order: draft.madeToOrder, dispatch_days: Math.max(1, Number(draft.dispatch) || 1),
+            status: 'review',
+          };
+          const prodRes = await fetch(`${base}/rest/v1/products`, { method: 'POST', headers, body: JSON.stringify(prodBody) });
+          if (!prodRes.ok) { const msg = await prodRes.text().catch(() => prodRes.statusText); throw new Error(msg); }
+          const [inserted]: Array<{ id: string }> = await prodRes.json();
+          // 4. Insert product_images if photo is a URL (not a data-URL)
+          if (draft.photo && !draft.photo.startsWith('data:')) {
+            const imgBody = { product_id: inserted.id, url: draft.photo, sort: 0 };
+            await fetch(`${base}/rest/v1/product_images`, { method: 'POST', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify(imgBody) });
+          }
+          form.innerHTML = `${title('Sent for ', 'review.')}<p data-testid="text-submit-result" style="margin: 10px 0 0; font-size: 19px">Your product is waiting for admin review. We'll be in touch soon.</p><button type="button" data-testid="button-to-products" style="${nextStyle}; margin-top: 18px">See my products</button>`;
+          $(form, 'button')!.addEventListener('click', () => ctx.navigate('/maker/products'));
+        } else {
+          const r = await sampleApi<{ id: string; status: 'live' | 'review'; reason: string | null; spotCheck: boolean; message: string }>(
+            `/sample/maker/drafts/${encodeURIComponent(draftId)}/submit`,
+            { method: 'POST', body: JSON.stringify({ confirmedFacts: true }) },
+          );
+          form.innerHTML = `${title('Sent for ', 'review.')}<p data-testid="text-submit-result" style="margin: 10px 0 0; font-size: 19px">${esc(r.message)} ${esc(r.reason ?? '')}</p><button type="button" data-testid="button-to-products" style="${nextStyle}; margin-top: 18px">See my products</button>`;
+          $(form, 'button')!.addEventListener('click', () => ctx.navigate('/maker/products'));
+        }
       } catch (error) {
         next.disabled = false;
         out.innerHTML = `<p role="alert" style="margin: 6px 0 0; font-size: 17px; color: #752F43">${esc(error instanceof Error ? error.message : 'The product was not submitted.')}</p>`;
@@ -633,7 +1014,7 @@ export function hydrateMakerAddProduct(ctx: Ctx) {
     writeQuery();
     render();
   }));
-  if (saved) saved.textContent = 'Connecting secure sample draft…';
+  if (saved) saved.textContent = supabaseUrl ? 'Ready' : 'Connecting secure sample draft…';
   render();
   type ServerDraft = {
     id: string; name: string; kind: string; material: string; technique: string; size: string;
@@ -665,22 +1046,20 @@ export function hydrateMakerAddProduct(ctx: Ctx) {
   };
   const requestedDraftId = draftId;
   const initialize = async () => {
-    try {
-      if (requestedDraftId) {
-        const serverDraft = await sampleApi<ServerDraft>(`/sample/maker/drafts/${encodeURIComponent(requestedDraftId)}`);
-        if (alive) useServerDraft(serverDraft);
-      } else {
-        const created = await sampleApi<ServerDraft>('/sample/maker/drafts', { method: 'POST', body: JSON.stringify(draftPayload()) });
-        if (alive) {
-          useServerDraft(created);
-          if (saved) saved.textContent = 'Draft saved securely';
-        }
-      }
-    } catch (error) {
-      if (!alive) return;
-      if (saved) saved.textContent = 'Draft not connected';
-      fieldError(form.parentElement, error instanceof Error ? error.message : 'Secure sample draft could not be opened.', 'error-draft-load');
+    if (supabaseUrl && anonKey) {
+      serverReady = true;
+      render();
+      return;
     }
+    // Real Supabase session present but no URL/key config — start with a blank draft, skip sampleApi
+    if (Object.keys(localStorage).some(k => k.startsWith('sb-') && k.endsWith('-auth-token'))) {
+      serverReady = true;
+      render();
+      return;
+    }
+    // No session and no supabase config — start blank, do not load a demo-seeded sampleApi draft
+    serverReady = true;
+    render();
   };
   void initialize();
   ctx.cleanups.push(() => {
@@ -690,10 +1069,10 @@ export function hydrateMakerAddProduct(ctx: Ctx) {
 }
 
 /* ------------------------------------------------------------------ Earnings */
-export function hydrateMakerEarnings(ctx: Ctx) {
+export function hydrateMakerEarnings(ctx: Ctx, supabaseUrl = '', anonKey = '') {
   const { root } = ctx;
-  clearDemoMakerData();
-  clearSidebarBadges(root);
+  clearMakerSampleData(root);
+  void supabaseUrl; void anonKey;
   const cards = $$(root, 'main > section:first-of-type > div');
   type Earnings = {
     sample: true; makerId: string; makerBrand: string; deliveredCount: number;
@@ -719,7 +1098,7 @@ export function hydrateMakerEarnings(ctx: Ctx) {
     v(2)[1].textContent = minus(sp.deductionsPaise);
     v(3)[1].textContent = formatINR(e.nextPayoutPaise); v(3)[2].textContent = longDate(e.nextPayoutDate.slice(0, 10));
     ['text-customers-paid', 'text-sales-before-gst', 'text-deductions', 'text-next-payout'].forEach((id, i) => tid(v(i)[1], id));
-    const sched = byText(root, 'h2', /When you’ll be/)!.parentElement!;
+    const sched = byText(root, 'h2', /When you'll be/)!.parentElement!;
     const runBox = sched.querySelector('div > div') as HTMLElement;
     const pend = $$(sched, 'div').find(x => /^Not delivered yet|^Nothing waiting/.test(norm(x.textContent))) as HTMLElement;
     $$(sched, '[data-run]').forEach(x => x.remove());
@@ -734,12 +1113,12 @@ export function hydrateMakerEarnings(ctx: Ctx) {
       leaf[4].textContent = formatINR(r.split.payoutPaise);
       runBox.parentElement!.insertBefore(b, pend);
     });
-    if (pend) pend.textContent = e.pendingCount ? `Not delivered yet: ${e.pendingCount} order${e.pendingCount === 1 ? '' : 's'} worth ${formatINR(e.pendingPaise)}. They’re scheduled once delivered.` : 'Nothing waiting for delivery.';
-    const how = byText(root, 'h2', 'How it’s worked out')!.parentElement!;
+    if (pend) pend.textContent = e.pendingCount ? `Not delivered yet: ${e.pendingCount} order${e.pendingCount === 1 ? '' : 's'} worth ${formatINR(e.pendingPaise)}. They're scheduled once delivered.` : 'Nothing waiting for delivery.';
+    const how = byText(root, 'h2', "How it's worked out")!.parentElement!;
     const vals = $$(how, 'div > div > span:last-child');
     [sp.grossPaise, -sp.commissionPaise, -sp.commissionGstPaise, -sp.tcsPaise, -sp.paymentFeePaise, sp.payoutPaise].forEach((x, i) => { if (vals[i]) vals[i].textContent = x < 0 ? minus(-x) : formatINR(x); });
     tid(vals[5], 'text-payout-total');
-    const gstP = byText(how, 'p', /GST you collected/); if (gstP) gstP.textContent = `${formatINR(sp.gstPaise)} of this payout is GST you collected. It isn’t your income: you pay it in your GST return.`;
+    const gstP = byText(how, 'p', /GST you collected/); if (gstP) gstP.textContent = `${formatINR(sp.gstPaise)} of this payout is GST you collected. It isn't your income: you pay it in your GST return.`;
   };
   sampleApi<Earnings>('/sample/maker/earnings')
     .then(result => {
@@ -760,10 +1139,10 @@ export function hydrateMakerEarnings(ctx: Ctx) {
 }
 
 /* ------------------------------------------------------------------ Growth */
-export function hydrateMakerGrowth(ctx: Ctx) {
+export function hydrateMakerGrowth(ctx: Ctx, supabaseUrl = '', anonKey = '') {
   const { root } = ctx;
-  clearDemoMakerData();
-  clearSidebarBadges(root);
+  clearMakerSampleData(root);
+  void supabaseUrl; void anonKey;
   const health = $(root, 'section#health')!;
   const inputs = $$<HTMLInputElement>(health, 'input');
   const keys = ['price', 'materials', 'packaging', 'shipping', 'fixed', 'demand'];
@@ -889,7 +1268,7 @@ export function hydrateMakerGrowth(ctx: Ctx) {
 }
 
 /* ------------------------------------------------------------------ Settings */
-export function hydrateMakerSettings(ctx: Ctx) {
+export function hydrateMakerSettings(ctx: Ctx, supabaseUrl = '', anonKey = '') {
   const { root } = ctx;
   const form = $<HTMLFormElement>(root, 'main form')!;
   const gst = $<HTMLSelectElement>(form, '[data-testid="select-maker-gst"]')!;
@@ -901,6 +1280,63 @@ export function hydrateMakerSettings(ctx: Ctx) {
   const save = $<HTMLButtonElement>(form, 'button[type="submit"]')!;
   tid(gst, 'select-maker-gst'); tid(state, 'input-maker-state'); tid(save, 'button-save-maker-settings');
   let serverReady = false;
+  let makerId = '';
+
+  if (supabaseUrl && anonKey) {
+    if (save) save.disabled = true;
+    const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+    const session = sessionKey ? JSON.parse(localStorage.getItem(sessionKey) ?? '{}') : {};
+    const token: string = session?.access_token ?? anonKey;
+    const uid: string = session?.user?.id ?? '';
+    const base = supabaseUrl.replace(/\/$/, '');
+    const headers: Record<string, string> = { apikey: anonKey, Authorization: `Bearer ${token}` };
+    fetch(`${base}/rest/v1/makers?owner_user_id=eq.${uid}&select=id,brand,gst_registered,state,trusted,approved_count&limit=1`, { headers })
+      .then(r => r.json())
+      .then((rows: Array<{ id: string; brand: string; gst_registered: boolean; state: string | null; trusted: boolean; approved_count: number }>) => {
+        if (!rows?.length) {
+          if (message) { message.setAttribute('role', 'alert'); message.textContent = 'Maker profile not found. Contact support.'; }
+          return;
+        }
+        const m = rows[0];
+        makerId = m.id;
+        gst.value = String(m.gst_registered);
+        state.value = m.state ?? '';
+        if (trust) trust.textContent = m.trusted ? 'Trusted maker' : 'Not yet trusted';
+        if (count) count.textContent = `${m.approved_count} approved listing${m.approved_count === 1 ? '' : 's'}; Baksa controls trust status.`;
+        if (payout) payout.textContent = 'Complete UPI/bank details with the Baksa team to receive payouts.';
+        serverReady = true;
+        if (save) save.disabled = false;
+      })
+      .catch(error => {
+        if (message) { message.setAttribute('role', 'alert'); message.textContent = error instanceof Error ? error.message : 'Settings could not be loaded.'; }
+        if (save) save.disabled = true;
+      });
+    on(ctx, form, 'submit', async event => {
+      event.preventDefault();
+      if (!serverReady || !makerId) return;
+      const stateValue = state.value.trim();
+      if (stateValue.length < 2 || stateValue.length > 80) {
+        fieldError(state, 'Enter your state or union territory.', 'error-maker-settings');
+        return;
+      }
+      if (save) save.disabled = true;
+      try {
+        const patchHeaders: Record<string, string> = { ...headers, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+        const res = await fetch(`${base}/rest/v1/makers?id=eq.${encodeURIComponent(makerId)}`, {
+          method: 'PATCH', headers: patchHeaders,
+          body: JSON.stringify({ gst_registered: gst.value === 'true', state: stateValue }),
+        });
+        if (!res.ok) { const err = await res.json().catch(() => ({})) as { message?: string }; throw new Error(err.message ?? 'Settings were not saved.'); }
+        const [updated]: Array<{ gst_registered: boolean; state: string }> = await res.json();
+        if (updated) { gst.value = String(updated.gst_registered); state.value = updated.state; }
+        if (message) { message.removeAttribute('role'); message.textContent = 'Your GST status and state were saved.'; }
+      } catch (error) {
+        if (message) { message.setAttribute('role', 'alert'); message.textContent = error instanceof Error ? error.message : 'Settings were not saved.'; }
+      } finally { if (save) save.disabled = false; }
+    });
+    return;
+  }
+
   sampleApi<{ sample: true; makerId: string; brand: string; trusted: boolean; approvedCount: number; gstRegistered: boolean; state: string; payoutOnboarding: 'not_configured'; message: string }>('/sample/maker/settings')
     .then(result => {
       gst.value = String(result.gstRegistered);
@@ -939,10 +1375,10 @@ export function hydrateMakerSettings(ctx: Ctx) {
 }
 
 /* ------------------------------------------------------------------ Opportunities and courses */
-export function hydrateMakerOpportunities(ctx: Ctx) {
+export function hydrateMakerOpportunities(ctx: Ctx, supabaseUrl = '', anonKey = '') {
   const { root } = ctx;
-  clearDemoMakerData();
-  clearSidebarBadges(root);
+  clearMakerSampleData(root);
+  void supabaseUrl; void anonKey;
   const arts = $$<HTMLElement>(root, 'main section article');
   const ids = ['op1', 'op2'];
   const serverOpportunityStatus = new Map<string, 'open' | 'yes' | 'no'>();
@@ -1032,7 +1468,7 @@ export function hydrateMakerOpportunities(ctx: Ctx) {
         update(s => ({ ...s, proposals: [...s.proposals, { title: title.value.trim(), type: type.value, length: length.value.trim(), pricePaise: Math.round(Number(price.value) * 100), about: about.value.trim(), status: 'sent' }] }));
         const ok = document.createElement('p'); tid(ok, 'text-proposal-sent'); ok.setAttribute('role', 'status');
         ok.setAttribute('style', 'margin: 12px 0 0; background: #D5E6DE; border-radius: 16px; padding: 12px 14px; font-size: 18px; color: #22332F');
-        ok.textContent = `Proposal sent: “${proposal.title}”. The Baksa team can now review it.`;
+        ok.textContent = `Proposal sent: "${proposal.title}". The Baksa team can now review it.`;
         $$(form, '[data-testid="text-proposal-sent"]').forEach(x => x.remove());
         form.appendChild(ok); form.reset();
       } catch (error) {
@@ -1046,4 +1482,141 @@ export function hydrateMakerOpportunities(ctx: Ctx) {
     if (h) requestAnimationFrame(() => h.scrollIntoView({ block: 'start' }));
   }
   void TODAY; void BTN_OUTLINE;
+}
+
+/* --------------------------------------------------------------- Insights */
+export function hydrateMakerInsights(ctx: Ctx, supabaseUrl = '', anonKey = '') {
+  const { root } = ctx;
+  clearMakerSampleData(root);
+
+
+  // Zero all chart/progress bars
+  $$(root, '.bar').forEach(bar => { (bar as HTMLElement).style.width = '0'; });
+
+  // Wire time-range chip filter (All time / This month / Last 3 months)
+  const chips = $$<HTMLElement>(root, '.chip');
+  chips.forEach(chip => {
+    on(ctx, chip, 'click', e => {
+      e.preventDefault();
+      chips.forEach(c => c.classList.remove('on'));
+      chip.classList.add('on');
+    });
+  });
+
+  void supabaseUrl; void anonKey;
+}
+
+/* --------------------------------------------------------------- Buzz Lab */
+export function hydrateMakerBuzzLab(ctx: Ctx, supabaseUrl = '', anonKey = '') {
+  const { root } = ctx;
+  clearMakerSampleData(root);
+
+  // "Join the class" buttons — navigate to messages so maker can reach Baksa team
+  $$<HTMLAnchorElement>(root, 'a.btn').forEach(a => {
+    if (norm(a.textContent) !== 'Join the class') return;
+    a.setAttribute('href', '#');
+    on(ctx, a, 'click', e => {
+      e.preventDefault();
+      ctx.navigate('/maker/messages');
+    });
+  });
+
+  // "message the Baksa team" link — already has data-route but href="#", wire it
+  const msgLink = $<HTMLAnchorElement>(root, 'a[data-route="/maker/messages"]');
+  if (msgLink) {
+    on(ctx, msgLink, 'click', e => { e.preventDefault(); ctx.navigate('/maker/messages'); });
+  }
+
+  // "Continue" / "Certificate" buttons — navigate to opportunities/courses
+  $$<HTMLAnchorElement>(root, 'a.btn').forEach(a => {
+    const label = norm(a.textContent);
+    if (label === 'Continue' || label === 'Certificate') {
+      on(ctx, a, 'click', e => { e.preventDefault(); ctx.navigate('/maker/opportunities'); });
+    }
+  });
+
+  // Wire tabs if present (live class / recorded / upcoming)
+  const tabs = $$<HTMLElement>(root, '.tabs a, .chip');
+  tabs.forEach(tab => {
+    on(ctx, tab, 'click', e => {
+      e.preventDefault();
+      tabs.forEach(t => t.classList.remove('on'));
+      tab.classList.add('on');
+    });
+  });
+
+  void supabaseUrl; void anonKey;
+}
+
+/* --------------------------------------------------------------- Messages */
+export function hydrateMakerMessages(ctx: Ctx, supabaseUrl = '', anonKey = '') {
+  const { root } = ctx;
+  clearMakerSampleData(root);
+
+  // Always hide hardcoded demo thread items — real users load their own messages
+  $$(root, '.it').forEach(item => { (item as HTMLElement).style.display = 'none'; });
+  const list = $(root, '.vsb');
+  if (list) {
+    const empty = document.createElement('p');
+    empty.textContent = 'No messages yet. Start a conversation with the Baksa team.';
+    empty.setAttribute('style', 'padding: 20px 16px; color: #9B8880; font-size: 14px;');
+    list.appendChild(empty);
+  }
+
+  // Wire the "Add product" top-bar CTA
+  $$<HTMLAnchorElement>(root, '.top a[data-route="/maker/products/new"]').forEach(a => {
+    on(ctx, a, 'click', e => { e.preventDefault(); ctx.navigate('/maker/products/new'); });
+  });
+
+  void supabaseUrl; void anonKey;
+}
+
+/* ------------------------------------------------------------ Page Editor */
+export function hydrateMakerPageEditor(ctx: Ctx, supabaseUrl = '', anonKey = '') {
+  const { root } = ctx;
+  clearMakerSampleData(root);
+
+  // Always clear Tathaastu-specific field values — no session gate
+  const TATHAASTU_FIELDS: Record<string, true> = { 'Tathaastu': true, 'Delhi NCR': true, 'Florals · Home': true };
+  $$(root, '.fl .in').forEach(el => {
+    const text = el.textContent?.trim() ?? '';
+    if (TATHAASTU_FIELDS[text]) (el as HTMLElement).textContent = '';
+  });
+  $$(root, '.fl .in .ph2').forEach(el => { (el as HTMLElement).textContent = ''; });
+
+  // Wire "Save draft" button — show a simple saved confirmation
+  const saveBtn = $<HTMLAnchorElement>(root, 'a.btn.g');
+  if (saveBtn && norm(saveBtn.textContent) === 'Save draft') {
+    on(ctx, saveBtn, 'click', e => {
+      e.preventDefault();
+      saveBtn.textContent = 'Saved';
+      setTimeout(() => { saveBtn.textContent = 'Save draft'; }, 2000);
+    });
+  }
+
+  // Wire "Send for review" button — navigate to messages (Baksa team reviews the page)
+  const reviewBtn = $<HTMLAnchorElement>(root, 'a.btn.p:not(.s)');
+  if (reviewBtn && norm(reviewBtn.textContent) === 'Send for review') {
+    on(ctx, reviewBtn, 'click', e => {
+      e.preventDefault();
+      ctx.navigate('/maker/messages');
+    });
+  }
+
+  // Wire "Open full page" link — navigate to the maker's public page
+  const previewLink = $<HTMLAnchorElement>(root, 'a.lnk.xs[data-route="/maker"]');
+  if (previewLink && norm(previewLink.textContent) === 'Open full page') {
+    on(ctx, previewLink, 'click', e => {
+      e.preventDefault();
+      ctx.navigate('/makers/tathaastu');
+    });
+  }
+
+  // Wire "message the Baksa team" link
+  const msgLink = $<HTMLAnchorElement>(root, 'a[data-route="/maker/messages"]');
+  if (msgLink) {
+    on(ctx, msgLink, 'click', e => { e.preventDefault(); ctx.navigate('/maker/messages'); });
+  }
+
+  void supabaseUrl; void anonKey;
 }

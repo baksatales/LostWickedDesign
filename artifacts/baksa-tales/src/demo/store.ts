@@ -289,7 +289,7 @@ export function resolveProblem(s: DemoState, id: string): DemoState {
   if (o && o.status === 'problem') { o.status = 'delivered'; o.deliveredOn = o.deliveredOn ?? o.date; o.issue = undefined; }
   return n;
 }
-export const makerOrders = (s: DemoState, makerId = 'm1') => s.orders.filter(o => o.makerId === makerId);
+export const makerOrders = (s: DemoState, makerId?: string) => makerId ? s.orders.filter(o => o.makerId === makerId) : s.orders;
 
 /* ---------------- products and stock ---------------- */
 export function setStock(s: DemoState, id: string, stock: number): DemoState {
@@ -333,10 +333,13 @@ export function salePreview(pricePaise: number, gstPct: number, costPaise: numbe
 export const HEALTH_LABEL = { too_thin: 'Too thin', tight: 'Tight', healthy: 'Healthy' } as const;
 
 /* ---------------- earnings and payouts ---------------- */
-export function makerEarnings(s: DemoState, makerId = 'm1', today = TODAY) {
-  const m = makerById(s, makerId)!;
-  const mine = makerOrders(s, makerId);
-  const payable = mine.map(o => ({ id: o.id, makerId, amountPaise: o.amountPaise, gstPct: productById(s, o.productId)?.gstPct ?? 18, status: o.status, deliveredOn: o.deliveredOn, settled: o.settled }));
+export function makerEarnings(s: DemoState, makerId?: string, today = TODAY) {
+  const resolvedId = makerId ?? s.makers[0]?.id;
+  if (!resolvedId) return { deliveredCount: 0, split: sumSplits([]), runs: [], nextRunDate: today, nextPayoutPaise: 0, nextPayoutDate: today, pendingCount: 0, pendingPaise: 0 };
+  const m = makerById(s, resolvedId)!;
+  if (!m) return { deliveredCount: 0, split: sumSplits([]), runs: [], nextRunDate: today, nextPayoutPaise: 0, nextPayoutDate: today, pendingCount: 0, pendingPaise: 0 };
+  const mine = makerOrders(s, resolvedId);
+  const payable = mine.map(o => ({ id: o.id, makerId: resolvedId, amountPaise: o.amountPaise, gstPct: productById(s, o.productId)?.gstPct ?? 18, status: o.status, deliveredOn: o.deliveredOn, settled: o.settled }));
   const sched = payoutSchedule(payable, m.gstRegistered, today);
   const delivered = mine.filter(o => o.status === 'delivered' && !o.settled);
   const split: SaleSplit = sumSplits(delivered.map(o => splitSale(o.amountPaise, productById(s, o.productId)?.gstPct ?? 18, m.gstRegistered)));
@@ -452,17 +455,50 @@ export function validateProposal(p: { title: string; length: string; price: stri
 /* ---------------- runtime store ---------------- */
 let current: DemoState | null = null;
 const listeners = new Set<() => void>();
+function hasSupabaseSession(): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  return !!Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+}
+const DEMO_IDS = new Set([
+  'm1', 'm2', 'm3', 'm4',
+  '11111111-1111-4111-8111-000000000001',
+  '11111111-1111-4111-8111-000000000002',
+  '11111111-1111-4111-8111-000000000003',
+  '11111111-1111-4111-8111-000000000004',
+]);
+export function purgeDemo() { setState(cleanForRealUser(getState())); }
+function cleanForRealUser(s: DemoState): DemoState {
+  return {
+    ...s,
+    orders: s.orders.filter(o => !DEMO_IDS.has(o.makerId)),
+    products: s.products.filter(p => !DEMO_IDS.has(p.makerId)),
+    makers: s.makers.filter(m => !DEMO_IDS.has(m.id)),
+    opps: s.opps.filter(o => !DEMO_IDS.has(o.makerId)),
+    enquiries: s.enquiries.filter(e => !e.matched?.some(id => DEMO_IDS.has(id))),
+  };
+}
 function load(): DemoState {
+  const realUser = hasSupabaseSession();
+  if (realUser) {
+    // Always discard any stale demo localStorage when a real session exists
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+    return cleanForRealUser(createSeedState());
+  }
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
-    if (raw) { const p = JSON.parse(raw); if (p && p.version === 1) return { ...p, paidPayouts: p.paidPayouts ?? [] }; }
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && p.version === 1) return { ...p, paidPayouts: p.paidPayouts ?? [] };
+    }
   } catch { /* ignore */ }
   return createSeedState();
 }
 export function getState(): DemoState { if (!current) current = load(); return current; }
 export function setState(next: DemoState) {
   current = next;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  if (!hasSupabaseSession()) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  }
   listeners.forEach(l => l());
 }
 export function update(fn: (s: DemoState) => DemoState) { setState(fn(getState())); }

@@ -7,10 +7,10 @@ import { $$, type Ctx } from './dom';
 import { type TemplateName, prepareTemplate, rawTemplate } from './templates';
 import { hydrateChrome, setPortalUser } from './chrome';
 import { bagCount, bagLines, bagTotals, formatINR, getState, imgUrl, isBagOpen, normalisePhone, setBagOpen, setBagQty, subscribe, subscribeBag, update } from './store';
-import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMakerStory, hydrateProduct, hydrateResults, hydrateSearch, hydrateShop } from './pages/storefront';
+import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMakerStory, hydrateProduct, hydrateResults, hydrateSearch, hydrateShop, hydrateSell } from './pages/storefront';
 import { hydrateCheckout } from './pages/checkout';
-import { hydrateMakerAddProduct, hydrateMakerEarnings, hydrateMakerGrowth, hydrateMakerHome, hydrateMakerOpportunities, hydrateMakerOrders, hydrateMakerProducts, hydrateMakerSettings } from './pages/maker';
-import { hydrateAdminAcademy, hydrateAdminEnquiries, hydrateAdminOrders, hydrateAdminOverview, hydrateAdminReviews } from './pages/admin';
+import { hydrateMakerAddProduct, hydrateMakerBuzzLab, hydrateMakerEarnings, hydrateMakerGrowth, hydrateMakerHome, hydrateMakerInsights, hydrateMakerMessages, hydrateMakerOpportunities, hydrateMakerOrders, hydrateMakerPageEditor, hydrateMakerProducts, hydrateMakerSettings } from './pages/maker';
+import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdminCustomers, hydrateAdminDev, hydrateAdminEnquiries, hydrateAdminJournalCategories, hydrateAdminJournalEditor, hydrateAdminLaunch, hydrateAdminMakers, hydrateAdminMedia, hydrateAdminOrders, hydrateAdminOverview, hydrateAdminPayouts, hydrateAdminProducts, hydrateAdminReviews, hydrateAdminSettings, hydrateAdminTabs, hydrateAdminTeam, hydrateAdminVendorApplications } from './pages/admin';
 import InformationDialog, { openDemoInformation } from './InformationDialog';
 import StudioRoute from '../home-studio/StudioRoute';
 import SampleNote from './SampleNote';
@@ -87,12 +87,12 @@ function resolve(path: string): RouteDef | null {
     '/maker/products/new': { tpl: 'MakerAddProduct', kind: 'maker', hydrate: hydrateMakerAddProduct },
     '/maker/earnings': { tpl: 'MakerEarnings', kind: 'maker', hydrate: hydrateMakerEarnings },
     '/maker/growth': { tpl: 'MakerGrowth', kind: 'maker', hydrate: hydrateMakerGrowth },
-    '/maker/insights': { tpl: 'MakerInsights', kind: 'maker' },
+    '/maker/insights': { tpl: 'MakerInsights', kind: 'maker', hydrate: hydrateMakerInsights },
     '/maker/opportunities': { tpl: 'MakerOpportunities', kind: 'maker', hydrate: hydrateMakerOpportunities },
     '/maker/courses': { tpl: 'MakerOpportunities', kind: 'maker', hydrate: hydrateMakerOpportunities },
-    '/maker/buzz-lab': { tpl: 'MakerBuzzLab', kind: 'maker' },
-    '/maker/messages': { tpl: 'MakerMessages', kind: 'maker' },
-    '/maker/page': { tpl: 'MakerPageEditor', kind: 'maker' },
+    '/maker/buzz-lab': { tpl: 'MakerBuzzLab', kind: 'maker', hydrate: hydrateMakerBuzzLab },
+    '/maker/messages': { tpl: 'MakerMessages', kind: 'maker', hydrate: hydrateMakerMessages },
+    '/maker/page': { tpl: 'MakerPageEditor', kind: 'maker', hydrate: hydrateMakerPageEditor },
     '/maker/settings': { tpl: 'MakerSettings', kind: 'maker', hydrate: hydrateMakerSettings },
     '/maker/sign-in': { tpl: 'MakerSignIn', kind: 'maker' },
     '/maker/welcome': { tpl: 'MakerWelcome', kind: 'maker' },
@@ -102,24 +102,24 @@ function resolve(path: string): RouteDef | null {
     '/admin/orders': { tpl: 'AdminOrders', kind: 'admin', hydrate: hydrateAdminOrders },
     '/admin/enquiries': { tpl: 'AdminEnquiries', kind: 'admin', hydrate: hydrateAdminEnquiries },
     '/admin/academy': { tpl: 'AdminAcademy', kind: 'admin', hydrate: hydrateAdminAcademy },
-    '/admin/products': { tpl: 'AdminProducts', kind: 'admin' },
-    '/admin/makers': { tpl: 'AdminMakers', kind: 'admin' },
-    '/admin/makers/applications': { tpl: 'AdminVendorApplications', kind: 'admin' },
-    '/admin/payouts': { tpl: 'AdminPayouts', kind: 'admin' },
-    '/admin/coupons': { tpl: 'AdminCoupons', kind: 'admin' },
-    '/admin/customers': { tpl: 'AdminCustomers', kind: 'admin' },
-    '/admin/journal': { tpl: 'AdminJournal', kind: 'admin' },
-    '/admin/journal/edit': { tpl: 'AdminJournalEditor', kind: 'admin' },
-    '/admin/journal/categories': { tpl: 'AdminJournalCategories', kind: 'admin' },
-    '/admin/media': { tpl: 'AdminMedia', kind: 'admin' },
-    '/admin/buzz-lab': { tpl: 'AdminBuzzLab', kind: 'admin' },
-    '/admin/kala-samagam': { tpl: 'AdminKalaSamagam', kind: 'admin' },
-    '/admin/analytics': { tpl: 'AdminAnalytics', kind: 'admin' },
-    '/admin/bea': { tpl: 'AdminBea', kind: 'admin' },
-    '/admin/launch': { tpl: 'AdminLaunchChecks', kind: 'admin' },
-    '/admin/team': { tpl: 'AdminTeam', kind: 'admin' },
-    '/admin/dev': { tpl: 'AdminDevRequests', kind: 'admin' },
-    '/admin/settings': { tpl: 'AdminSettings', kind: 'admin' },
+    '/admin/products': { tpl: 'AdminProducts', kind: 'admin', hydrate: hydrateAdminProducts },
+    '/admin/makers': { tpl: 'AdminMakers', kind: 'admin', hydrate: hydrateAdminMakers },
+    '/admin/makers/applications': { tpl: 'AdminVendorApplications', kind: 'admin', hydrate: c => hydrateAdminVendorApplications(c) },
+    '/admin/payouts': { tpl: 'AdminPayouts', kind: 'admin', hydrate: hydrateAdminPayouts },
+    '/admin/coupons': { tpl: 'AdminCoupons', kind: 'admin', hydrate: c => hydrateAdminCoupons(c) },
+    '/admin/customers': { tpl: 'AdminCustomers', kind: 'admin', hydrate: hydrateAdminCustomers },
+    '/admin/journal': { tpl: 'AdminJournal', kind: 'admin', hydrate: hydrateAdminTabs },
+    '/admin/journal/edit': { tpl: 'AdminJournalEditor', kind: 'admin', hydrate: hydrateAdminJournalEditor },
+    '/admin/journal/categories': { tpl: 'AdminJournalCategories', kind: 'admin', hydrate: hydrateAdminJournalCategories },
+    '/admin/media': { tpl: 'AdminMedia', kind: 'admin', hydrate: hydrateAdminMedia },
+    '/admin/buzz-lab': { tpl: 'AdminBuzzLab', kind: 'admin', hydrate: hydrateAdminTabs },
+    '/admin/kala-samagam': { tpl: 'AdminKalaSamagam', kind: 'admin', hydrate: hydrateAdminTabs },
+    '/admin/analytics': { tpl: 'AdminAnalytics', kind: 'admin', hydrate: hydrateAdminTabs },
+    '/admin/bea': { tpl: 'AdminBea', kind: 'admin', hydrate: hydrateAdminBea },
+    '/admin/launch': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminLaunch },
+    '/admin/team': { tpl: 'AdminTeam', kind: 'admin', hydrate: c => hydrateAdminTeam(c) },
+    '/admin/dev': { tpl: 'AdminDevRequests', kind: 'admin', hydrate: hydrateAdminDev },
+    '/admin/settings': { tpl: 'AdminSettings', kind: 'admin', hydrate: c => hydrateAdminSettings(c) },
     '/admin/sign-in': { tpl: 'AdminSignIn', kind: 'admin' },
     '/studio': { tpl: 'Studio', kind: 'none' },
     '/studio/brand': { tpl: 'StudioBrand', kind: 'none' },
@@ -448,6 +448,10 @@ function SupabaseSignInPanel({ role, navigate }: { role: SignInRole; navigate: (
           ? 'Create a free account to track orders and save gifts.'
           : 'Welcome back. Sign in to your account.';
 
+  if (runtimeQuery.isLoading) {
+    return <div style={card}><span style={eyebrow}>Sign in</span></div>;
+  }
+
   if (!runtime?.auth || !supabase) {
     return (
       <div style={card}>
@@ -551,6 +555,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
   const siteDocumentKey = JSON.stringify(siteDocument);
   const runtimeQuery = useGetRuntime();
   const runtime = runtimeQuery.data;
+  const runtimeRef = useRef(runtime); runtimeRef.current = runtime;
 
   // Keep portal user in sync so admin/maker sidebars show the real signed-in email
   useEffect(() => {
@@ -563,9 +568,89 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     } catch { setPortalUser(null); }
   }, [runtime?.supabaseUrl, runtime?.supabaseAnonKey, path]);
 
+  // Load real makers + products from Supabase and replace demo seed data in the store.
+  useEffect(() => {
+    if (!runtime?.supabaseUrl || !runtime?.supabaseAnonKey) return;
+    const base = runtime.supabaseUrl.replace(/\/$/, '');
+    const key = runtime.supabaseAnonKey;
+    const headers = { apikey: key, Authorization: `Bearer ${key}` };
+    let alive = true;
+    Promise.all([
+      fetch(`${base}/rest/v1/makers?published=eq.true&select=id,brand,craft,city,state,tagline,bio,story,techniques,hero_image_url,gst_registered,trusted,approved_count,published`, { headers }).then(r => r.json()),
+      fetch(`${base}/rest/v1/products?status=eq.live&select=id,maker_id,name,slug,price_paise,gst_pct,stock,made_to_order,dispatch_days,material,technique,size,story,feels,occasions,recipients,corporate_ok,in_bt_edit,status&order=published_at.desc`, { headers }).then(r => r.json()),
+      fetch(`${base}/rest/v1/product_images?select=product_id,url,alt,sort&order=sort.asc`, { headers }).then(r => r.json()),
+    ]).then(([rawMakers, rawProducts, rawImages]: [any[], any[], any[]]) => {
+      if (!alive) return;
+      if (!Array.isArray(rawMakers) || !Array.isArray(rawProducts)) return;
+      const imageMap = new Map<string, string>();
+      (rawImages ?? []).forEach((img: any) => { if (!imageMap.has(img.product_id)) imageMap.set(img.product_id, img.url); });
+      const makers = rawMakers.map((m: any) => ({
+        id: m.id as string, brand: m.brand as string, gstRegistered: m.gst_registered as boolean,
+        state: m.state as string | null, trusted: m.trusted as boolean, approvedCount: m.approved_count as number,
+        published: m.published as boolean,
+        slug: (m.brand as string).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        img: m.hero_image_url as string ?? '',
+        craft: m.craft as string ?? '',
+        tagline: m.tagline as string ?? '',
+        bio: m.bio as string ?? '',
+        story: m.story as string ?? '',
+      }));
+      const products = rawProducts.map((p: any) => ({
+        id: p.id as string, makerId: p.maker_id as string, name: p.name as string,
+        slug: p.slug as string ?? '',
+        pricePaise: p.price_paise as number, gstPct: p.gst_pct as number,
+        stock: p.stock as number, madeToOrder: p.made_to_order as boolean,
+        dispatchDays: p.dispatch_days as number, status: p.status as import('./domain').ProductStatus,
+        feels: (p.feels ?? []) as import('./domain').GiftFeel[], occasions: (p.occasions ?? []) as import('./domain').Occasion[],
+        recipients: (p.recipients ?? []) as import('./domain').Recipient[],
+        material: p.material as string ?? '', technique: p.technique as string ?? '',
+        size: p.size as string ?? '', story: p.story as string ?? '',
+        corp: p.corporate_ok as boolean ?? false,
+        badge: p.in_bt_edit ? 'BT Edit' : undefined,
+        img: imageMap.get(p.id) ?? '',
+      }));
+      update(state => ({ ...state, makers, products }));
+    }).catch(() => { /* network error — keep existing store data */ });
+    return () => { alive = false; };
+  }, [runtime?.supabaseUrl, runtime?.supabaseAnonKey]);
+
   useEffect(() => {
     const root = ref.current; if (!root || !route) return;
-    root.innerHTML = prepareTemplate(route.tpl);
+    // For portal routes that need Supabase, wait until runtime is available to avoid
+    // rendering the page with sampleApi data first and then replacing it with real data.
+    const isSupabasePortal = ['AdminOrders', 'MakerProducts', 'MakerHome', 'MakerOrders', 'MakerSettings', 'MakerEarnings', 'MakerGrowth', 'MakerOpportunities', 'MakerInsights', 'MakerPageEditor'].includes(route.tpl ?? '');
+    const rt = runtimeRef.current;
+    if (isSupabasePortal && !rt?.supabaseUrl) return;
+    // Guard all admin routes (except the sign-in page itself) behind a session check.
+    // Always enforce — even when Supabase isn't configured yet — so the portal is never
+    // shown with hardcoded demo data to an unauthenticated user.
+    const isAdminRoute = path.startsWith('/admin') && path !== '/admin/sign-in';
+    if (isAdminRoute) {
+      const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+      let hasSession = false;
+      try {
+        const session = JSON.parse(localStorage.getItem(sessionKey ?? '') ?? '{}');
+        hasSession = !!session?.user?.email;
+      } catch { /* no session */ }
+      if (!hasSession) { navRef.current('/admin/sign-in'); return; }
+    }
+    // Guard all maker routes (except sign-in and welcome) behind a session check.
+    const isMakerRoute = path.startsWith('/maker') && path !== '/maker/sign-in' && path !== '/maker/welcome';
+    if (isMakerRoute) {
+      const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+      let hasSession = false;
+      try {
+        const session = JSON.parse(localStorage.getItem(sessionKey ?? '') ?? '{}');
+        hasSession = !!session?.user?.email;
+      } catch { /* no session */ }
+      if (!hasSession) { navRef.current('/maker/sign-in'); return; }
+    }
+    // Parse via a full document context so unbalanced closing tags in legacy templates are
+    // absorbed by <html>/<body> rather than being ejected into root's parent element.
+    const tplHtml = prepareTemplate(route.tpl);
+    const parsed = new DOMParser().parseFromString(`<!DOCTYPE html><html><body>${tplHtml}</body></html>`, 'text/html');
+    root.innerHTML = '';
+    Array.from(parsed.body.childNodes).forEach(n => root.appendChild(n));
     const normPath = path.replace(/\/+$/, '') || '/';
     const isPortal = path.startsWith('/admin') || path.startsWith('/maker') || path.startsWith('/studio');
     if (!path.startsWith('/design') && normPath !== '/' && !isPortal) {
@@ -589,7 +674,51 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     const signInEl = root.querySelector<HTMLElement>('[data-sign-in-mount]');
     const signInRole = (signInEl?.getAttribute('data-sign-in-mount') ?? null) as SignInRole | null;
     setPortalTargets({ account: accountMount, packaging: packagingMount, signIn: signInEl, signInRole });
-    try { route.hydrate?.(ctx); } catch (e) { console.error('hydrate failed', route.tpl, e); }
+    try {
+      if (route.tpl === 'Sell') {
+        hydrateSell(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'AdminReviews') {
+        hydrateAdminReviews(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'AdminOrders') {
+        hydrateAdminOrders(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'AdminVendorApplications') {
+        hydrateAdminVendorApplications(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'AdminCoupons') {
+        hydrateAdminCoupons(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'AdminSettings') {
+        hydrateAdminSettings(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'AdminTeam') {
+        hydrateAdminTeam(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'AdminPayouts') {
+        hydrateAdminPayouts(ctx);
+      } else if (route.tpl === 'AdminProducts') {
+        hydrateAdminProducts(ctx);
+      } else if (route.tpl === 'AdminMakers') {
+        hydrateAdminMakers(ctx);
+      } else if (route.tpl === 'MakerProducts') {
+        hydrateMakerProducts(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerAddProduct') {
+        hydrateMakerAddProduct(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerHome') {
+        hydrateMakerHome(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerOrders') {
+        hydrateMakerOrders(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerSettings') {
+        hydrateMakerSettings(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerEarnings') {
+        hydrateMakerEarnings(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerGrowth') {
+        hydrateMakerGrowth(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerOpportunities') {
+        hydrateMakerOpportunities(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerInsights') {
+        hydrateMakerInsights(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerPageEditor') {
+        hydrateMakerPageEditor(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else {
+        route.hydrate?.(ctx);
+      }
+    } catch (e) { console.error('hydrate failed', route.tpl, e); }
     const sourceTitle = rawTemplate(route.tpl).match(/<title>([\s\S]*?)<\/title>/i)?.[1];
     const parsedTitle = sourceTitle ? new DOMParser().parseFromString(sourceTitle, 'text/html').body.textContent || 'Baksa Tales' : 'Baksa Tales';
     document.title = route.tpl === 'Finder' ? 'Bea · Gifting Concierge' : route.tpl === 'Results' ? "Bea's Gift Picks" : parsedTitle;
@@ -624,7 +753,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     const hash = window.location.hash.slice(1);
     if (hash) requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ block: 'start' }));
     return () => { root.removeEventListener('click', onClick); ctx.cleanups.forEach(f => { try { f(); } catch { /* ignore */ } }); };
-  }, [path, search]);
+  }, [path, search, runtime?.supabaseUrl]);
 
   useEffect(() => {
     const root = ref.current;

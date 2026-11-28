@@ -2,8 +2,14 @@
 export type Nav = (path: string) => void;
 export interface Ctx { root: HTMLElement; navigate: Nav; params: Record<string, string>; path: string; search: URLSearchParams; cleanups: (() => void)[] }
 
-export const $ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => root.querySelector(sel) as T | null;
-export const $$ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => Array.from(root.querySelectorAll(sel)) as T[];
+// Portal templates use <div class="main"> not a <main> element. Rewrite bare `main`
+// token in selectors so both element and class forms always match.
+const withMain = (sel: string) => {
+  if (!/(?:^|[\s>+~,])main(?=[\s>+~[:{,]|$)/.test(sel)) return sel;
+  return sel + ', ' + sel.replace(/(^|[\s>+~,])(main)(?=[\s>+~[:{,]|$)/g, '$1.main');
+};
+export const $ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => root.querySelector(withMain(sel)) as T | null;
+export const $$ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => Array.from(root.querySelectorAll(withMain(sel))) as T[];
 export const norm = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
 export const byText = <T extends Element = HTMLElement>(root: ParentNode, sel: string, text: string | RegExp) =>
   $$<T>(root, sel).find(el => (typeof text === 'string' ? norm(el.textContent) === text : text.test(norm(el.textContent)))) ?? null;

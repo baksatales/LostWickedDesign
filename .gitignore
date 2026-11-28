@@ -61,3 +61,6 @@ Thumbs.db
 .env.*
 !.env.example
 GAP_ANALYSIS.md
+ROADMAP.md
+.pnpm-approved-builds.json
+supabase/.temp/

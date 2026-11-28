@@ -9,6 +9,26 @@ import type { DemoProduct } from '../catalog';
 import { requestOpenBea } from '../BeaPopover';
 import { sampleApi, submitSampleCorporateEnquiry } from '../sample-api';
 
+/** POST a vendor application to Supabase. Called from hydrateSell. */
+async function submitVendorApplication(supabaseUrl: string, anonKey: string, sessionToken: string, fields: {
+  brand: string; contact_name: string; phone: string; craft: string; city: string; applicant_user_id: string;
+}) {
+  const res = await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/vendor_applications`, {
+    method: 'POST',
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${sessionToken}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal',
+    },
+    body: JSON.stringify({ ...fields, status: 'pending', gst_registered: false }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { message?: string };
+    throw new Error(err.message ?? 'Your application could not be saved. Please try again.');
+  }
+}
+
 const HEART_FILLED = 'currentColor';
 
 function paintHeart(el: Element | null, saved: boolean) {
@@ -671,4 +691,113 @@ export function hydrateSearch(ctx: Ctx) {
 
   if (initialQ) render(initialQ);
   hydrateMain(ctx);
+}
+
+export function hydrateSell(ctx: Ctx, supabaseUrl: string, anonKey: string) {
+  const { root } = ctx;
+
+  // The form has: name, brand, phone, city, craft/story, instagram, price range.
+  // Find inputs by placeholder since the template has no name/id attributes on them.
+  const inputs = $$<HTMLInputElement>(root, 'input[type="text"]');
+  const nameInput   = inputs.find(i => i.placeholder === 'Your name');
+  const brandInput  = inputs.find(i => i.placeholder === 'Your brand');
+  const phoneInput  = inputs.find(i => i.placeholder === '98765 43210');
+  const cityInput   = inputs.find(i => i.placeholder === 'Where you make');
+  const craftInput  = inputs.find(i => i.placeholder === 'A few lines about your craft and story');
+  const igInput     = inputs.find(i => i.placeholder === '@yourbrand');
+
+  if (nameInput) tid(nameInput, 'input-sell-name');
+  if (brandInput) tid(brandInput, 'input-sell-brand');
+  if (phoneInput) tid(phoneInput, 'input-sell-phone');
+  if (cityInput) tid(cityInput, 'input-sell-city');
+  if (craftInput) tid(craftInput, 'input-sell-craft');
+  if (igInput) tid(igInput, 'input-sell-instagram');
+
+  // Find the submit button — the last button near the apply section
+  const applySection = root.querySelector<HTMLElement>('#apply') ?? root.querySelector<HTMLElement>('[id="bzsva"]');
+  const submitBtn = applySection
+    ? $$<HTMLButtonElement>(applySection, 'button').at(-1)
+    : $$<HTMLButtonElement>(root, 'button[type="button"]').at(-1);
+  if (submitBtn) tid(submitBtn, 'button-sell-submit');
+
+  if (!submitBtn) return;
+
+  on(ctx, submitBtn, 'click', async () => {
+    // Validate required fields
+    const name = nameInput?.value.trim() ?? '';
+    const brand = brandInput?.value.trim() ?? '';
+    const phone = phoneInput?.value.trim().replace(/\s+/g, '') ?? '';
+    const city = cityInput?.value.trim() ?? '';
+    const craft = craftInput?.value.trim() ?? '';
+
+    // Clear previous errors
+    [nameInput, brandInput, phoneInput, cityInput, craftInput].forEach(el => {
+      if (el) fieldError(el.parentElement as HTMLElement, null, `error-sell-${el.getAttribute('data-testid') ?? 'field'}`);
+    });
+
+    let valid = true;
+    if (!name) { fieldError(nameInput?.parentElement as HTMLElement, 'Please enter your name.', 'error-sell-name'); valid = false; }
+    if (!brand) { fieldError(brandInput?.parentElement as HTMLElement, 'Please enter your brand name.', 'error-sell-brand'); valid = false; }
+    if (!/^\d{10}$/.test(phone)) { fieldError(phoneInput?.parentElement as HTMLElement, 'Enter a 10-digit phone number.', 'error-sell-phone'); valid = false; }
+    if (!city) { fieldError(cityInput?.parentElement as HTMLElement, 'Please enter your city.', 'error-sell-city'); valid = false; }
+    if (!craft) { fieldError(craftInput?.parentElement as HTMLElement, 'Tell us a bit about your craft.', 'error-sell-craft'); valid = false; }
+    if (!valid) return;
+
+    // Check for Supabase session
+    const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+    if (!sessionKey) {
+      // No session — navigate to sign up with intent to return
+      localStorage.setItem('baksa-sell-draft', JSON.stringify({ name, brand, phone, city, craft, instagram: igInput?.value.trim() ?? '' }));
+      ctx.navigate('/sign-in?role=maker&next=/sell');
+      return;
+    }
+
+    let sessionToken: string;
+    try {
+      sessionToken = JSON.parse(localStorage.getItem(sessionKey) ?? '{}')?.access_token;
+      if (!sessionToken) throw new Error('missing token');
+    } catch {
+      ctx.navigate('/sign-in?role=maker&next=/sell');
+      return;
+    }
+
+    const userId = JSON.parse(localStorage.getItem(sessionKey) ?? '{}')?.user?.id as string | undefined;
+    if (!userId) { ctx.navigate('/sign-in?role=maker&next=/sell'); return; }
+
+    submitBtn.disabled = true;
+    const originalText = submitBtn.textContent ?? '';
+    submitBtn.textContent = 'Sending…';
+
+    try {
+      await submitVendorApplication(supabaseUrl, anonKey, sessionToken, {
+        brand, contact_name: name, phone, craft, city, applicant_user_id: userId,
+      });
+      // Success — show confirmation
+      submitBtn.textContent = 'Application sent ✓';
+      submitBtn.style.background = '#34514B';
+      localStorage.removeItem('baksa-sell-draft');
+      // Clear fields
+      [nameInput, brandInput, phoneInput, cityInput, craftInput, igInput].forEach(el => { if (el) el.value = ''; });
+      // Scroll to button so the success state is visible
+      submitBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (err) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+      fieldError(submitBtn.parentElement as HTMLElement, err instanceof Error ? err.message : 'Something went wrong. Please try again.', 'error-sell-submit');
+    }
+  });
+
+  // Restore draft if returning from sign-in
+  const draft = localStorage.getItem('baksa-sell-draft');
+  if (draft) {
+    try {
+      const d = JSON.parse(draft) as Record<string, string>;
+      if (nameInput && d.name) nameInput.value = d.name;
+      if (brandInput && d.brand) brandInput.value = d.brand;
+      if (phoneInput && d.phone) phoneInput.value = d.phone;
+      if (cityInput && d.city) cityInput.value = d.city;
+      if (craftInput && d.craft) craftInput.value = d.craft;
+      if (igInput && d.instagram) igInput.value = d.instagram;
+    } catch { /* ignore */ }
+  }
 }

@@ -55,24 +55,44 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
       }
     }
     sidebarActive(root, ctx.path);
-    // Replace hardcoded name in sidebar footer with the signed-in user's email
-    if (_portalUser) {
-      const meDiv = $(root, '.me');
-      if (meDiv) {
-        const nameEl = meDiv.querySelector<HTMLElement>('div > div:first-child');
-        const avEl = meDiv.querySelector<HTMLElement>('.av');
+    // Replace hardcoded name in sidebar footer with the signed-in user's email,
+    // or clear it to avoid showing the demo placeholder "Preeti" when no one is logged in.
+    const meDiv = $(root, '.me');
+    if (meDiv) {
+      const nameEl = meDiv.querySelector<HTMLElement>('div > div:first-child');
+      const roleEl = meDiv.querySelector<HTMLElement>('.xs');
+      const avEl = meDiv.querySelector<HTMLElement>('.av');
+      if (_portalUser) {
         const initial = _portalUser[0].toUpperCase();
         const display = _portalUser.includes('@') ? _portalUser.split('@')[0] : _portalUser;
         if (nameEl) nameEl.textContent = display;
-        if (avEl) avEl.textContent = initial;
+        if (avEl) { avEl.textContent = initial; avEl.style.background = '#752F43'; }
+      } else {
+        if (nameEl) nameEl.textContent = '';
+        if (roleEl) roleEl.textContent = '';
+        if (avEl) avEl.textContent = '?';
       }
-      // Replace greeting text e.g. "Good afternoon, Preeti"
-      const greeting = $(root, '.eb');
-      if (greeting && greeting.textContent?.includes(',')) {
-        const timeOfDay = greeting.textContent.split(',')[0];
-        const display = _portalUser.includes('@') ? _portalUser.split('@')[0] : _portalUser;
-        greeting.textContent = `${timeOfDay}, ${display}`;
+      // Wire sign-out link
+      const signOutLink = meDiv.querySelector<HTMLAnchorElement>('a[href="#signout"]');
+      if (signOutLink) {
+        on(ctx, signOutLink, 'click', e => {
+          e.preventDefault();
+          const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+          if (sessionKey) localStorage.removeItem(sessionKey);
+          setPortalUser(null);
+          const dest = kind === 'admin' ? '/admin/sign-in' : '/maker/sign-in';
+          ctx.navigate(dest);
+        });
       }
+    }
+    // Replace greeting text e.g. "Good afternoon, Preeti"
+    const greeting = $(root, '.eb');
+    if (greeting && greeting.textContent?.includes(',')) {
+      const timeOfDay = greeting.textContent.split(',')[0];
+      const display = _portalUser
+        ? (_portalUser.includes('@') ? _portalUser.split('@')[0] : _portalUser)
+        : '';
+      greeting.textContent = display ? `${timeOfDay}, ${display}` : timeOfDay;
     }
     const aside = $(root, 'aside');
     const nav = aside && $(aside, 'nav');
@@ -122,6 +142,32 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
       addLink('Blog', '/admin/blog');
       // Clear all sample data for real users on every admin page
       clearAdminSampleData(root);
+    }
+    if (kind === 'maker' && nav) {
+      const MAKER_HREF_MAP: Record<string, string> = {
+        'vendor.html':               '/maker',
+        'vendor-orders.html':        '/maker/orders',
+        'vendor-products.html':      '/maker/products',
+        'vendor-add-product.html':   '/maker/products/new',
+        'vendor-maker-page.html':    '/maker/page',
+        'vendor-earnings.html':      '/maker/earnings',
+        'vendor-insights.html':      '/maker/insights',
+        'vendor-opportunities.html': '/maker/opportunities',
+        'vendor-buzz-lab.html':      '/maker/buzz-lab',
+        'vendor-settings.html':      '/maker/settings',
+      };
+      // Fix sidebar links
+      $$<HTMLAnchorElement>(nav, 'a').forEach(a => {
+        const rawHref = a.getAttribute('href') ?? '';
+        const route = MAKER_HREF_MAP[rawHref];
+        if (route) { a.setAttribute('href', routeHref(route)); a.setAttribute('data-route', route); }
+      });
+      // Fix vendor-*.html hrefs anywhere else on the page (content buttons, cards, etc.)
+      $$<HTMLAnchorElement>(root, 'a').forEach(a => {
+        const rawHref = a.getAttribute('href') ?? '';
+        const route = MAKER_HREF_MAP[rawHref];
+        if (route) { a.setAttribute('href', routeHref(route)); a.setAttribute('data-route', route); }
+      });
     }
     if (aside && nav) {
       aside.setAttribute('data-bt-sidebar', kind);
