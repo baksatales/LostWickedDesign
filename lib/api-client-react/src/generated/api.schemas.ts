@@ -572,6 +572,12 @@ export interface MakerBrandInput {
   story: string;
   /** @maxLength 500 */
   heroImage: string;
+  bio?: string;
+  displayName?: string;
+  city?: string;
+  state?: string;
+  instagram?: string;
+  techniques?: string[];
 }
 
 export interface ProductImagesInput {
@@ -794,11 +800,34 @@ export interface Receipt {
   message: string;
 }
 
+export type WorkspaceMakerProfile = {
+  bio: string;
+  displayName: string;
+  city: string;
+  state: string;
+  instagram: string;
+  techniques: string[];
+  gstin: string;
+  published: boolean;
+};
+
+export type WorkspaceBuyerProfile = {
+  fullName: string;
+  phone: string;
+  avatarUrl: string;
+  occasionPrefs: string[];
+  stylePrefs: string[];
+  /** @nullable */
+  budgetMaxPaise: number | null;
+};
+
 export interface Workspace {
   userId: string;
   email: string;
   roles: string[];
   maker?: Maker;
+  makerProfile?: WorkspaceMakerProfile;
+  buyerProfile?: WorkspaceBuyerProfile;
   products: Product[];
   ordersCount: number;
   applicationsCount: number;

@@ -1328,6 +1328,12 @@ components:
         tagline: { type: string, minLength: 1, maxLength: 240 }
         story: { type: string, minLength: 1, maxLength: 6000 }
         heroImage: { type: string, maxLength: 500 }
+        bio: { type: string }
+        displayName: { type: string }
+        city: { type: string }
+        state: { type: string }
+        instagram: { type: string }
+        techniques: { type: array, items: { type: string } }
     ProductImagesInput:
       type: object
       required: [images]
@@ -1476,6 +1482,28 @@ components:
         email: { type: string }
         roles: { type: array, items: { type: string } }
         maker: { $ref: "#/components/schemas/Maker" }
+        makerProfile:
+          type: object
+          required: [bio, displayName, city, state, instagram, techniques, gstin, published]
+          properties:
+            bio: { type: string }
+            displayName: { type: string }
+            city: { type: string }
+            state: { type: string }
+            instagram: { type: string }
+            techniques: { type: array, items: { type: string } }
+            gstin: { type: string }
+            published: { type: boolean }
+        buyerProfile:
+          type: object
+          required: [fullName, phone, avatarUrl, occasionPrefs, stylePrefs, budgetMaxPaise]
+          properties:
+            fullName: { type: string }
+            phone: { type: string }
+            avatarUrl: { type: string }
+            occasionPrefs: { type: array, items: { type: string } }
+            stylePrefs: { type: array, items: { type: string } }
+            budgetMaxPaise: { type: [integer, "null"] }
         products: { type: array, items: { $ref: "#/components/schemas/Product" } }
         ordersCount: { type: integer }
         applicationsCount: { type: integer }

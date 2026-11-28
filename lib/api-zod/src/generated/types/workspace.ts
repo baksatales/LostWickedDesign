@@ -7,12 +7,16 @@
  */
 import type { Maker } from './maker';
 import type { Product } from './product';
+import type { WorkspaceBuyerProfile } from './workspaceBuyerProfile';
+import type { WorkspaceMakerProfile } from './workspaceMakerProfile';
 
 export interface Workspace {
   userId: string;
   email: string;
   roles: string[];
   maker?: Maker;
+  makerProfile?: WorkspaceMakerProfile;
+  buyerProfile?: WorkspaceBuyerProfile;
   products: Product[];
   ordersCount: number;
   applicationsCount: number;

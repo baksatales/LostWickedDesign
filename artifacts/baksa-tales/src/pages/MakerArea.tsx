@@ -174,7 +174,7 @@ function makerProfilePct(d:BrandDraft,maker:Maker|undefined):number{
   return Math.round(checks.filter(Boolean).length/checks.length*100);
 }
 
-function MakerBrandCard({brandDraft,setBrandDraft,saveBrand,queryClient,maker}:{brandDraft:BrandDraft;setBrandDraft:React.Dispatch<React.SetStateAction<BrandDraft>>;saveBrand:{mutate:(args:{data:BrandDraft},opts:{onSuccess:()=>void})=>void;isPending:boolean;isError:boolean;isSuccess:boolean;error:unknown};queryClient:{invalidateQueries:(opts:{queryKey:unknown[]})=>Promise<unknown>};maker:Maker|undefined}){
+function MakerBrandCard({brandDraft,setBrandDraft,saveBrand,queryClient,maker}:{brandDraft:BrandDraft;setBrandDraft:React.Dispatch<React.SetStateAction<BrandDraft>>;saveBrand:{mutate:(args:{data:BrandDraft},opts:{onSuccess:()=>void})=>void;isPending:boolean;isError:boolean;isSuccess:boolean;error:unknown};queryClient:{invalidateQueries:(opts:{queryKey:readonly unknown[]})=>Promise<unknown>};maker:Maker|undefined}){
   const pct=makerProfilePct(brandDraft,maker);
   const fields=[
     {label:'Display name',done:!!brandDraft.displayName.trim()},

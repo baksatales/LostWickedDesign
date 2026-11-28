@@ -3,7 +3,7 @@ import { corporateCopy } from './corporate-copy';
 import { HomePage, GiftingStudioPage, TheGiftingEditPage, JournalPage, JournalStoryPage, DilSeDuniyaTakPage, KalaSamagamPage, BuzzLabPage, BuzzLabClassPage, AboutPage, FaqsPage, ContactPage, TrackOrderPage, ShippingPage, ReturnsPage, TermsPage, PrivacyPage, CookiesPage, DisclaimerPage, MoodPage } from './stub-pages';
 import { Link, useLocation, useSearch } from 'wouter';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import { ArrowRight, Check, Heart, Home, ListOrdered, LogOut, Menu, Package, Plus, Search, ShoppingBag, User as UserIcon, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Heart, Home, ListOrdered, LogOut, Menu, Minus, Package, Plus, Search, ShoppingBag, User as UserIcon, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetWorkspaceQueryKey, getGetOperationsQueryKey,
@@ -481,7 +481,7 @@ function BuyerProfileCard({workspace,user,supabase,setLocation}:{workspace:Works
     applyVibeTheme(vibe?vibe.theme:DEFAULT_THEME);
     qc.setQueriesData<Workspace>({queryKey:getGetWorkspaceQueryKey()},(old)=>{
       if(!old)return old;
-      return {...old,buyerProfile:{...old.buyerProfile,avatarUrl:icon,fullName:old.buyerProfile?.fullName??null,phone:old.buyerProfile?.phone??null,occasionPrefs:old.buyerProfile?.occasionPrefs??[],stylePrefs:old.buyerProfile?.stylePrefs??[],budgetMaxPaise:old.buyerProfile?.budgetMaxPaise??null}};
+      return {...old,buyerProfile:{...old.buyerProfile,avatarUrl:icon,fullName:old.buyerProfile?.fullName??'',phone:old.buyerProfile?.phone??'',occasionPrefs:old.buyerProfile?.occasionPrefs??[],stylePrefs:old.buyerProfile?.stylePrefs??[],budgetMaxPaise:old.buyerProfile?.budgetMaxPaise??null}};
     });
   };
   const fields=[
@@ -531,7 +531,7 @@ function BuyerProfileCard({workspace,user,supabase,setLocation}:{workspace:Works
       </div>
       <div className="wide" style={{marginTop:20}}>
         <p style={{fontWeight:600,marginBottom:8,color:'var(--bk-ink,#1a1612)',fontSize:13,textTransform:'uppercase',letterSpacing:'0.08em'}}>Gift budget</p>
-        <BudgetSlider value={draft.budgetMaxPaise} onChange={v=>setDraft(d=>({...d,budgetMaxPaise:v}))}/>
+        <BudgetSlider value={draft.budgetMaxPaise??null} onChange={v=>setDraft(d=>({...d,budgetMaxPaise:v}))}/>
       </div>
       {saveMut.isError&&<p className="bk-error">{errText(saveMut.error)}</p>}
       {saved&&<p className="bk-success" role="status">Saved — taking you to the shop…</p>}

@@ -1,9 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { customFetch } from './custom-fetch';
-import type { BuyerProfileInput, MakerBrandInput } from './generated/api.schemas';
+import type { MakerBrandInput } from './generated/api.schemas';
 import { getGetWorkspaceQueryKey } from './generated/api';
 
 type Receipt = { id: string; message: string };
+
+/** Body for PUT /api/buyer/profile. Kept here (not in generated/) so API codegen cannot drop it. */
+export interface BuyerProfileInput {
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string;
+  occasionPrefs?: string[];
+  stylePrefs?: string[];
+  budgetMaxPaise?: number | null;
+}
 
 export const saveMakerFullProfile = (body: MakerBrandInput) =>
   customFetch<Receipt>('/api/maker/brand', {

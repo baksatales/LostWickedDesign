@@ -1804,7 +1804,13 @@ export const saveMakerBrandBodyHeroImageMax = 500;
 export const SaveMakerBrandBody = zod.object({
   "tagline": zod.string().min(1).max(saveMakerBrandBodyTaglineMax),
   "story": zod.string().min(1).max(saveMakerBrandBodyStoryMax),
-  "heroImage": zod.string().max(saveMakerBrandBodyHeroImageMax)
+  "heroImage": zod.string().max(saveMakerBrandBodyHeroImageMax),
+  "bio": zod.string().optional(),
+  "displayName": zod.string().optional(),
+  "city": zod.string().optional(),
+  "state": zod.string().optional(),
+  "instagram": zod.string().optional(),
+  "techniques": zod.array(zod.string()).optional()
 })
 
 export const SaveMakerBrandResponse = zod.object({
@@ -2011,6 +2017,24 @@ export const GetWorkspaceResponse = zod.object({
   "tagline": zod.string(),
   "story": zod.string(),
   "image": zod.string()
+}).optional(),
+  "makerProfile": zod.object({
+  "bio": zod.string(),
+  "displayName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "instagram": zod.string(),
+  "techniques": zod.array(zod.string()),
+  "gstin": zod.string(),
+  "published": zod.boolean()
+}).optional(),
+  "buyerProfile": zod.object({
+  "fullName": zod.string(),
+  "phone": zod.string(),
+  "avatarUrl": zod.string(),
+  "occasionPrefs": zod.array(zod.string()),
+  "stylePrefs": zod.array(zod.string()),
+  "budgetMaxPaise": zod.number().int().nullable()
 }).optional(),
   "products": zod.array(zod.object({
   "id": zod.string(),

@@ -19,4 +19,10 @@ export interface MakerBrandInput {
   story: string;
   /** @maxLength 500 */
   heroImage: string;
+  bio?: string;
+  displayName?: string;
+  city?: string;
+  state?: string;
+  instagram?: string;
+  techniques?: string[];
 }

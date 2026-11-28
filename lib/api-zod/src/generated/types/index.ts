@@ -176,3 +176,5 @@ export * from './siteThemeSpacing';
 export * from './siteTrunkCard';
 export * from './siteVersion';
 export * from './workspace';
+export * from './workspaceBuyerProfile';
+export * from './workspaceMakerProfile';
