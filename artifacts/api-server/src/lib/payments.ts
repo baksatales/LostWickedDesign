@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { capturePayment, fetchPayment, refundPayment, type RazorpayConfig, type RazorpayPayment } from "./razorpay";
 import { HttpError } from "./supabase";
 import { logger } from "./logger";
+import { routeAfterPayment } from "./route";
 
 export type SettleOutcome =
   | "paid" | "already_paid" | "pending" | "failed" | "not_ours"
@@ -50,7 +51,11 @@ export async function settlePayment(cfg: RazorpayConfig, service: SupabaseClient
   });
   dbError(result.error, "confirm");
   const state = (result.data as { state: string }).state;
-  if (state === "paid" || state === "already_paid") return { outcome: state, checkoutId: ours.checkoutId };
+  if (state === "paid" || state === "already_paid") {
+    // Maker payouts (Route). Idempotent, and never blocks the confirmed payment.
+    await routeAfterPayment(cfg, service, ours.checkoutId);
+    return { outcome: state, checkoutId: ours.checkoutId };
+  }
 
   if (state === "refund_required" || state === "already_refund_required" || state === "duplicate_payment") {
     // Same idempotency key per payment: retries never create a second refund.

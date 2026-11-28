@@ -116,6 +116,21 @@ export interface SalesPaymentState {
   message: string;
 }
 
+export interface RoutePayoutRun {
+  routeEnabled: boolean;
+  /** @minimum 0 */
+  created: number;
+  /** @minimum 0 */
+  released: number;
+  /** @minimum 0 */
+  failed: number;
+}
+
+export interface MakerPayoutAccountInput {
+  /** @pattern ^(acc_[A-Za-z0-9]{6,40})?$ */
+  razorpayAccountId: string;
+}
+
 export interface SalesUnavailable {
   error: string;
 }

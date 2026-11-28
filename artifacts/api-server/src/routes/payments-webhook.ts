@@ -3,6 +3,7 @@ import { razorpayConfig, verifyWebhookSignature, PAYMENT_ID, RazorpayError } fro
 import { settlePayment } from "../lib/payments";
 import { serviceConfigured, serviceConnection, HttpError } from "../lib/supabase";
 import { logger } from "../lib/logger";
+import { reverseTransfersForPayment } from "../lib/route";
 
 type WebhookBody = {
   event?: string;
@@ -57,6 +58,10 @@ export async function razorpayWebhook(req: Request, res: Response): Promise<void
       });
       if (result.error) throw new HttpError(502, "refund not recorded");
       outcome = String((result.data as { state?: string })?.state ?? "refund_recorded");
+      if (outcome === "refunded" || outcome === "already_recorded") {
+        const r = await reverseTransfersForPayment(cfg, service, refund.payment_id);
+        if (r.failed) outcome += `; ${r.failed} payout reversal(s) need review`;
+      }
     }
     await service.rpc("baksa_payment_event_done", { _event_id: eventId.slice(0, 100), _outcome: outcome });
     res.json({ ok: true, outcome });

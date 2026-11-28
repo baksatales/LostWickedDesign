@@ -91,6 +91,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Receipt" }
+  /payments/route/run:
+    post:
+      operationId: runRoutePayouts
+      responses:
+        "200":
+          description: Created pending maker transfers (on hold) and released those past the return window.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoutePayoutRun" }
+  /payments/route/makers/{id}/account:
+    put:
+      operationId: setMakerPayoutAccount
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MakerPayoutAccountInput" }
+      responses:
+        "200":
+          description: Admin-only. Empty value clears the account; lines then wait as manual payouts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
   /sales/operator/orders:
     get:
       operationId: getSalesOrders
@@ -1120,6 +1145,20 @@ components:
         checkoutId: { type: string }
         paymentStatus: { type: string, enum: [pending, paid, failed, refunded, refund_pending] }
         message: { type: string }
+    RoutePayoutRun:
+      type: object
+      required: [routeEnabled, created, released, failed]
+      properties:
+        routeEnabled: { type: boolean }
+        created: { type: integer, minimum: 0 }
+        released: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+    MakerPayoutAccountInput:
+      type: object
+      required: [razorpayAccountId]
+      additionalProperties: false
+      properties:
+        razorpayAccountId: { type: string, pattern: "^(acc_[A-Za-z0-9]{6,40})?$" }
     SalesUnavailable:
       type: object
       required: [error]

@@ -42,7 +42,7 @@ export function verifyWebhookSignature(cfg: RazorpayConfig, rawBody: Buffer, sig
   return sameHex(createHmac("sha256", cfg.webhookSecret).update(rawBody).digest("hex"), signature);
 }
 
-async function call<T>(cfg: RazorpayConfig, method: "GET" | "POST", path: string,
+async function call<T>(cfg: RazorpayConfig, method: "GET" | "POST" | "PATCH", path: string,
   body?: Record<string, unknown>, extraHeaders: Record<string, string> = {}): Promise<T> {
   let response: Response;
   try {
@@ -89,3 +89,28 @@ export const refundPayment = (cfg: RazorpayConfig, paymentId: string, idempotenc
 
 export const PAYMENT_ID = /^pay_[A-Za-z0-9]{6,40}$/;
 export const ORDER_ID = /^order_[A-Za-z0-9]{6,40}$/;
+
+// ---------- Route (split payouts to makers' linked accounts) ----------
+/** Route calls are made only when Razorpay has activated Route on the account
+ * and the owner has switched it on with RAZORPAY_ROUTE_ENABLED=true. */
+export function routeEnabled(): boolean {
+  return (process.env["RAZORPAY_ROUTE_ENABLED"] ?? "").trim().toLowerCase() === "true";
+}
+export type RazorpayTransfer = { id: string; recipient?: string; amount: number; notes?: Record<string, string> | unknown[]; on_hold?: boolean };
+export type TransferRequest = { account: string; amount: number; notes: Record<string, string> };
+
+export const fetchPaymentTransfers = (cfg: RazorpayConfig, paymentId: string) =>
+  call<{ items?: RazorpayTransfer[] }>(cfg, "GET", `/payments/${encodeURIComponent(paymentId)}/transfers`);
+
+/** Creates transfers ON HOLD (indefinitely); they are released after the return window. */
+export const createTransfers = (cfg: RazorpayConfig, paymentId: string, transfers: TransferRequest[]) =>
+  call<{ items?: RazorpayTransfer[] }>(cfg, "POST", `/payments/${encodeURIComponent(paymentId)}/transfers`, {
+    transfers: transfers.map(t => ({ account: t.account, amount: t.amount, currency: "INR", notes: t.notes,
+      linked_account_notes: ["order_no"], on_hold: true })),
+  });
+
+export const releaseTransferHold = (cfg: RazorpayConfig, transferId: string) =>
+  call<RazorpayTransfer>(cfg, "PATCH", `/transfers/${encodeURIComponent(transferId)}`, { on_hold: false });
+
+export const reverseTransfer = (cfg: RazorpayConfig, transferId: string, notes: Record<string, string>) =>
+  call<{ id: string }>(cfg, "POST", `/transfers/${encodeURIComponent(transferId)}/reversals`, { notes });

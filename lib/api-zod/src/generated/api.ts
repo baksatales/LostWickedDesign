@@ -133,6 +133,39 @@ export const CancelSalesCheckoutResponse = zod.object({
 })
 
 
+export const runRoutePayoutsResponseCreatedMin = 0;
+
+export const runRoutePayoutsResponseReleasedMin = 0;
+
+export const runRoutePayoutsResponseFailedMin = 0;
+
+
+
+export const RunRoutePayoutsResponse = zod.object({
+  "routeEnabled": zod.boolean(),
+  "created": zod.number().int().min(runRoutePayoutsResponseCreatedMin),
+  "released": zod.number().int().min(runRoutePayoutsResponseReleasedMin),
+  "failed": zod.number().int().min(runRoutePayoutsResponseFailedMin)
+})
+
+
+export const SetMakerPayoutAccountParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const setMakerPayoutAccountBodyRazorpayAccountIdRegExp = new RegExp('^(acc_[A-Za-z0-9]{6,40})?$');
+
+
+export const SetMakerPayoutAccountBody = zod.object({
+  "razorpayAccountId": zod.string().regex(setMakerPayoutAccountBodyRazorpayAccountIdRegExp)
+})
+
+export const SetMakerPayoutAccountResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
+
+
 export const GetSalesOrdersResponse = zod.object({
   "environment": zod.enum(['development']),
   "orders": zod.array(zod.object({

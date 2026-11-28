@@ -37,11 +37,13 @@ import type {
   GiftResults,
   HealthStatus,
   MakerBrandInput,
+  MakerPayoutAccountInput,
   Operations,
   ProductImagesInput,
   ProductInput,
   Receipt,
   ReviewInput,
+  RoutePayoutRun,
   Runtime,
   SalesCheckoutInput,
   SalesCheckoutStart,
@@ -649,6 +651,157 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCancelSalesCheckoutMutationOptions(options), queryClient);
+    }
+
+export const getRunRoutePayoutsUrl = () => {
+
+
+
+
+  return `/api/payments/route/run`
+}
+
+export const runRoutePayouts = async ( options?: Parameters<typeof customFetch>[1]): Promise<RoutePayoutRun> => {
+
+  return customFetch<RoutePayoutRun>(getRunRoutePayoutsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRunRoutePayoutsMutationKey = () => ['runRoutePayouts'] as const;
+
+export const getRunRoutePayoutsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runRoutePayouts>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runRoutePayouts>>, TError,void, TContext> => {
+
+const mutationKey = getRunRoutePayoutsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runRoutePayouts>>, void> = () => {
+
+
+          return  runRoutePayouts(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunRoutePayoutsMutationResult = NonNullable<Awaited<ReturnType<typeof runRoutePayouts>>>
+
+    export type RunRoutePayoutsMutationError = ErrorType<unknown>
+
+
+    export const useRunRoutePayouts = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runRoutePayouts>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runRoutePayouts>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunRoutePayoutsMutationOptions(options), queryClient);
+    }
+
+export const getSetMakerPayoutAccountUrl = (id: string,) => {
+
+
+
+
+  return `/api/payments/route/makers/${id}/account`
+}
+
+export const setMakerPayoutAccount = async (id: string,
+    makerPayoutAccountInput: MakerPayoutAccountInput, options?: Parameters<typeof customFetch>[1]): Promise<Receipt> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Receipt>(getSetMakerPayoutAccountUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(makerPayoutAccountInput)
+  }
+);}
+
+
+
+
+
+export const getSetMakerPayoutAccountMutationKey = () => ['setMakerPayoutAccount'] as const;
+
+export const getSetMakerPayoutAccountMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMakerPayoutAccount>>, TError,SetMakerPayoutAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMakerPayoutAccount>>, TError,SetMakerPayoutAccountMutationVariables, TContext> => {
+
+const mutationKey = getSetMakerPayoutAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMakerPayoutAccount>>, SetMakerPayoutAccountMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setMakerPayoutAccount(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMakerPayoutAccountMutationResult = NonNullable<Awaited<ReturnType<typeof setMakerPayoutAccount>>>
+    export type SetMakerPayoutAccountMutationBody = BodyType<MakerPayoutAccountInput>
+    export type SetMakerPayoutAccountMutationError = ErrorType<unknown>
+    export type SetMakerPayoutAccountMutationVariables = {id: string;data: BodyType<MakerPayoutAccountInput>}
+
+    export const useSetMakerPayoutAccount = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMakerPayoutAccount>>, TError,SetMakerPayoutAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setMakerPayoutAccount>>,
+        TError,
+        SetMakerPayoutAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetMakerPayoutAccountMutationOptions(options), queryClient);
     }
 
 export const getGetSalesOrdersUrl = () => {
