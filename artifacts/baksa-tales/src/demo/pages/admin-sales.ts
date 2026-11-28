@@ -34,6 +34,7 @@ export function hydrateAdminSales(ctx: Ctx) {
   let token = '';
   let data: Overview | null = null;
   let flash = '';
+  let flashAt = '';   // id of the product/maker row the last message belongs to
   let reviewing: string | null = null;
   let approving: string | null = null;
 
@@ -58,7 +59,8 @@ export function hydrateAdminSales(ctx: Ctx) {
       wire();
     }
   }
-  async function act(path: string, method: string, body?: unknown) {
+  async function act(path: string, method: string, body?: unknown, at = '') {
+    flashAt = at;
     try {
       const r = await liveApi<{ message?: string }>(await auth(), path, { method, ...(body === undefined ? {} : { body }) });
       flash = r.message ?? 'Saved.';
@@ -156,9 +158,21 @@ export function hydrateAdminSales(ctx: Ctx) {
 
   function render() {
     const o = data!;
-    content!.innerHTML = head + (flash ? notice(flash) : '') +
+    const inline = flash && flashAt;
+    content!.innerHTML = head + (flash && !inline ? notice(flash) : '') +
       `<div class="grid g2" style="align-items:start;gap:18px">${setupCard(o)}${policyCard(o)}${productsCard(o)}${makersCard(o)}${payoutsCard(o)}${paymentsCard(o)}</div>`;
-    flash = '';
+    if (inline) {
+      // Show the result right under the row that was acted on.
+      const row = $(content!, `[data-testid="row-sale-${flashAt}"], [data-testid="row-maker-${flashAt}"]`);
+      const msg = document.createElement(row?.tagName === 'TR' ? 'tr' : 'div');
+      msg.innerHTML = row?.tagName === 'TR'
+        ? `<td colspan="5" style="padding:8px 0 12px;border-bottom:1px solid #F0E8DE;font-size:13.5px;color:#752F43" data-testid="text-sales-flash">${esc(flash)}</td>`
+        : `<p style="margin:6px 0 0;font-size:13.5px;color:#752F43" data-testid="text-sales-flash">${esc(flash)}</p>`;
+      if (row) row.after(msg); else content!.insertAdjacentHTML('afterbegin', notice(flash));
+    }
+    const shown = $<HTMLElement>(content!, '[data-testid="text-sales-flash"]');
+    if (shown && typeof shown.scrollIntoView === 'function') shown.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    flash = ''; flashAt = '';
     wire();
   }
 
@@ -191,15 +205,15 @@ export function hydrateAdminSales(ctx: Ctx) {
           hint.textContent = problem;
           return;
         }
-        await act(`/admin/sales/products/${id}/review`, 'POST', { decision: kind === 'review-approve' ? 'approved' : 'changes', gates, ...(note ? { note } : {}) });
+        await act(`/admin/sales/products/${id}/review`, 'POST', { decision: kind === 'review-approve' ? 'approved' : 'changes', gates, ...(note ? { note } : {}) }, id);
       } else if (kind === 'approve-sale') {
-        if (!$<HTMLInputElement>(content!, '[data-testid="checkbox-confirm-sale"]')?.checked) { b.disabled = false; flash = 'Tick the confirmation first.'; render(); return; }
-        await act(`/admin/sales/products/${id}/approve`, 'POST', { factsPriceStockConfirmed: true });
+        if (!$<HTMLInputElement>(content!, '[data-testid="checkbox-confirm-sale"]')?.checked) { b.disabled = false; flash = 'Tick the confirmation box first, then click Approve for sale again.'; flashAt = id; render(); return; }
+        await act(`/admin/sales/products/${id}/approve`, 'POST', { factsPriceStockConfirmed: true }, id);
       } else if (kind === 'withdraw') {
-        await act(`/admin/sales/products/${id}/withdraw`, 'POST');
+        await act(`/admin/sales/products/${id}/withdraw`, 'POST', undefined, id);
       } else if (kind === 'save-account') {
         const value = $<HTMLInputElement>(content!, `input[data-account="${id}"]`)?.value.trim() ?? '';
-        await act(`/payments/route/makers/${id}/account`, 'PUT', { razorpayAccountId: value });
+        await act(`/payments/route/makers/${id}/account`, 'PUT', { razorpayAccountId: value }, id);
       } else if (kind === 'run-payouts') {
         try {
           const r = await liveApi<{ routeEnabled: boolean; created: number; released: number; failed: number }>(await auth(), '/payments/route/run', { method: 'POST' });
