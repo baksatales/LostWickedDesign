@@ -8,7 +8,7 @@ import { canDeliver, stateFromPincode, type FinderAnswers, type NeedBy } from '.
 import type { DemoProduct } from '../catalog';
 import { requestOpenBea } from '../BeaPopover';
 import { sampleApi, submitSampleCorporateEnquiry } from '../sample-api';
-import { isLiveMode } from '../live';
+import { isLiveMode, isLiveSettled } from '../live';
 import { hydrateLiveShop } from './live-shop';
 
 /** POST a vendor application to Supabase. Called from hydrateSell. */
@@ -156,7 +156,9 @@ export function hydrateShop(ctx: Ctx) {
   // ?sort=new → newest, ?sort=best → editor (best-seller logic via editor sort)
   const rawSort = ctx.search.get('sort');
   const initialSort = rawSort === 'new' ? 'newest' : rawSort === 'best' ? 'editor' : 'editor';
-  const f: ShopFilters = { feel: initialFeel, price: 'any', maker: 'all', fast: false, sort: initialSort, q: ctx.search.get('q') ?? '', wishlistOnly: ctx.search.get('wishlist') === '1' };
+  const makerParam = ctx.search.get('maker');
+  const initialMaker = makerParam ? (getState().makers.find(m => m.slug === makerParam || m.id === makerParam)?.brand ?? 'all') : 'all';
+  const f: ShopFilters = { feel: initialFeel, price: 'any', maker: initialMaker, fast: false, sort: initialSort, q: ctx.search.get('q') ?? '', wishlistOnly: ctx.search.get('wishlist') === '1' };
   let showAll = false;
 
   const buildCard = (p: DemoProduct) => {
@@ -213,6 +215,7 @@ export function hydrateShop(ctx: Ctx) {
   };
   pills.forEach((b, i) => { tid(b, `button-feel-${SHOP_FEELS[i]?.feel}`); on(ctx, b, 'click', () => { f.feel = SHOP_FEELS[i].feel; render(); }); });
   on(ctx, priceSel, 'change', () => { f.price = priceSel!.value as PriceBand; render(); });
+  if (makerSel && f.maker !== 'all') makerSel.value = f.maker;
   on(ctx, makerSel, 'change', () => { f.maker = makerSel!.value; render(); });
   on(ctx, sortSel, 'change', () => { f.sort = sortSel!.value as ShopSort; render(); });
   on(ctx, fast, 'change', () => { f.fast = !!fast?.checked; render(); });
@@ -226,9 +229,13 @@ export function hydrateShop(ctx: Ctx) {
 export function hydrateProduct(ctx: Ctx) {
   const { root } = ctx;
   const s0 = getState();
-  const found = productBySlug(s0, ctx.params.slug ?? 'blue-lotus-pond') ?? productBySlug(s0, 'blue-lotus-pond');
+  const exact = productBySlug(s0, ctx.params.slug ?? 'blue-lotus-pond');
+  // Opened directly (refresh, shared link): the real catalogue may still be
+  // loading. Keep the page blank until it has; the page then re-opens itself.
+  if (!exact && !isLiveSettled()) { root.style.visibility = 'hidden'; ctx.cleanups.push(() => { root.style.visibility = ''; }); return; }
+  const found = exact ?? (isLiveMode() ? undefined : productBySlug(s0, 'blue-lotus-pond'));
   const foundMaker = found ? makerById(s0, found.makerId) : undefined;
-  // In live mode the sample fallback product does not exist: send shoppers to the shop.
+  // A product that isn't on sale (or doesn't exist): send shoppers to the shop.
   if (!found || !foundMaker) { ctx.navigate('/shop'); return; }
   const p = found, m = foundMaker;
   const isSource = p.id === 't-bluelotus';
@@ -638,6 +645,13 @@ export function hydrateAcademy(ctx: Ctx) {
 /* ------------------------------------------------------------------ Maker story page */
 export function hydrateMakerStory(ctx: Ctx) {
   const s = getState();
+  // "Shop <maker>" / "See all": the shop filtered to this maker.
+  const makerSlug = ctx.params.slug ?? (ctx.path.match(/^\/makers\/([^/]+)/)?.[1] ?? '');
+  const shopTo = makerSlug ? `/shop?maker=${encodeURIComponent(makerSlug)}` : '/shop';
+  $$<HTMLAnchorElement>(ctx.root, 'a[href*="shop?maker="]').forEach(a => {
+    a.setAttribute('href', `${import.meta.env.BASE_URL.replace(/\/$/, '')}${shopTo}`);
+    a.setAttribute('data-route', shopTo);
+  });
   $$<HTMLAnchorElement>(ctx.root, 'a[data-route^="/product/"]').forEach(a => {
     const name = $(a, 'img')?.getAttribute('alt') || norm(a.textContent);
     const p = productByName(s, name ?? '') ?? s.products.find(x => norm(a.textContent).includes(x.name));

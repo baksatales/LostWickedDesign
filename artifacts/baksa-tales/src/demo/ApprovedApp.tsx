@@ -17,7 +17,7 @@ import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdmin
 import InformationDialog, { openDemoInformation } from './InformationDialog';
 import StudioRoute from '../home-studio/StudioRoute';
 import SampleNote from './SampleNote';
-import { initLiveMode, isLiveMode, subscribeLive } from './live';
+import { initLiveMode, isLiveMode, isLiveSettled, subscribeLive } from './live';
 import { SampleBlog } from './SampleBlog';
 import BaksaApp from '../pages/BaksaApp';
 import { BeaWidget } from './BeaPopover';
@@ -182,6 +182,8 @@ function resolve(path: string): RouteDef | null {
     '/dil-se-duniya-tak': { tpl: 'DilSeDuniyaTak', kind: 'none' },
     '/kala-samagam': { tpl: 'KalaSamagam', kind: 'none' },
     '/makers': { tpl: 'Makers', kind: 'store' },
+    // Old wishlist address: the wishlist is the shop's saved view.
+    '/wishlist': { tpl: 'Shop', kind: 'store', hydrate: c => { c.navigate('/shop?wishlist=1'); } },
     '/design': { tpl: 'index', kind: 'none' },
     '/design/header': { tpl: 'Header', kind: 'store' },
     '/design/footer': { tpl: 'Footer', kind: 'store' },
@@ -209,7 +211,7 @@ const HASH_MAP: Record<string, string> = {
   wishlist: '/shop?wishlist=1', studio: '/maker', sell: '/sell', corporate: '/corporate',
   boxes: '/corporate', weddings: '/corporate', academy: '/academy', 'buzz-lab': '/buzz-lab',
   journal: '/journal', class: '/academy', brief: '/corporate#brief',
-  finder: '/bea', results: '/results', checkout: '/checkout', 'sign-in': '/sign-in', search: '/search',
+  finder: '/bea', bea: '/bea', results: '/results', checkout: '/checkout', 'sign-in': '/sign-in', search: '/search',
 };
 
 const STARTER_SITE_DOCUMENT = starterDocument();
@@ -734,6 +736,12 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     } catch (e) { console.error('hydrate failed', route.tpl, e); }
     // Placeholder "/shop/[product]" card links → the real product (or the shop).
     try { wireProductCardLinks(root); } catch (e) { console.error('product links failed', e); }
+    // Designed pages with fixed content have nothing more to load: drop their
+    // "Show more" buttons (the Shop wires its own).
+    if (route.tpl !== 'Shop') root.querySelectorAll<HTMLAnchorElement>('a[href="#more"]').forEach(a => {
+      const wrap = a.parentElement;
+      if (wrap && wrap !== root && wrap.children.length === 1) wrap.remove(); else a.remove();
+    });
     const sourceTitle = rawTemplate(route.tpl).match(/<title>([\s\S]*?)<\/title>/i)?.[1];
     const parsedTitle = sourceTitle ? new DOMParser().parseFromString(sourceTitle, 'text/html').body.textContent || 'Baksa Tales' : 'Baksa Tales';
     document.title = route.tpl === 'Finder' ? 'Bea · Gifting Concierge' : route.tpl === 'Results' ? "Bea's Gift Picks" : parsedTitle;
@@ -1033,7 +1041,7 @@ function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navi
           <span className="dd"><a href="#">Our World<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp"><p className="ddh">Our World</p><a href="/journal" className="ddl" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a><a href="/dil-se-duniya-tak" className="ddl" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/kala-samagam" className="ddl" onClick={e=>nav(e,'/kala-samagam',navigate)}>Kala Sam&#257;gam</a><a href="/buzz-lab" className="ddl" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/about" className="ddl" onClick={e=>nav(e,'/about',navigate)}>About us</a></div></span>
         </nav>
         <div className="bk-actions">
-          <a className="bk-iconbtn" href="/wishlist" onClick={e=>nav(e,'/wishlist',navigate)} aria-label="Wishlist"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></a>
+          <a className="bk-iconbtn" href="/shop?wishlist=1" onClick={e=>nav(e,'/shop?wishlist=1',navigate)} aria-label="Wishlist"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></a>
           <ShopperAccountEntry navigate={navigate} />
           <button className="bk-iconbtn bk-mobile-menu" onClick={()=>setMenu(!menu)} aria-label={menu?'Close menu':'Open menu'}>{menu?<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>:<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>}</button>
         </div>
@@ -1099,7 +1107,7 @@ function PublicFooter({ navigate }: { navigate: (path: string) => void; siteDocu
         <p className="bk-footsub">A curated world of handmade discoveries, thoughtful gifting and independent Indian makers.</p>
       </div>
       <div className="bk-footgrid">
-        <div><p className="bk-foothead">Shop</p><div className="bk-footlinks"><a href="/shop" className="bk-fl" onClick={e=>nav(e,'/shop',navigate)}>The Baksa Edit</a><a href="/shop?sort=new" className="bk-fl" onClick={e=>nav(e,'/shop?sort=new',navigate)}>New arrivals</a><a href="/shop?sort=best" className="bk-fl" onClick={e=>nav(e,'/shop?sort=best',navigate)}>Best sellers</a><a href="/shop#moods" className="bk-fl" onClick={e=>nav(e,'/shop',navigate)}>Shop by mood</a><a href="/wishlist" className="bk-fl" onClick={e=>nav(e,'/wishlist',navigate)}>Wishlist</a></div></div>
+        <div><p className="bk-foothead">Shop</p><div className="bk-footlinks"><a href="/shop" className="bk-fl" onClick={e=>nav(e,'/shop',navigate)}>The Baksa Edit</a><a href="/shop?sort=new" className="bk-fl" onClick={e=>nav(e,'/shop?sort=new',navigate)}>New arrivals</a><a href="/shop?sort=best" className="bk-fl" onClick={e=>nav(e,'/shop?sort=best',navigate)}>Best sellers</a><a href="/shop#moods" className="bk-fl" onClick={e=>nav(e,'/shop',navigate)}>Shop by mood</a><a href="/shop?wishlist=1" className="bk-fl" onClick={e=>nav(e,'/shop?wishlist=1',navigate)}>Wishlist</a></div></div>
         <div><p className="bk-foothead">Gifting</p><div className="bk-footlinks"><a href="/gifting-studio" className="bk-fl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio</a><a href="/the-gifting-edit" className="bk-fl" onClick={e=>nav(e,'/the-gifting-edit',navigate)}>The Gifting Edit</a><a href="/gifting-studio" className="bk-fl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Keepsake boxes</a><a href="/account" className="bk-fl" onClick={e=>nav(e,'/account',navigate)}>Gift reminders</a></div></div>
         <div><p className="bk-foothead">Makers</p><div className="bk-footlinks"><a href="/makers" className="bk-fl" onClick={e=>nav(e,'/makers',navigate)}>Meet the makers</a><a href="/sell" className="bk-fl" onClick={e=>nav(e,'/sell',navigate)}>Sell with Baksa</a><a href="/maker/sign-in" className="bk-fl" onClick={e=>nav(e,'/maker/sign-in',navigate)}>Maker sign in</a></div></div>
         <div><p className="bk-foothead">Our world</p><div className="bk-footlinks"><a href="/about" className="bk-fl" onClick={e=>nav(e,'/about',navigate)}>About us</a><a href="/dil-se-duniya-tak" className="bk-fl" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/kala-samagam" className="bk-fl" onClick={e=>nav(e,'/kala-samagam',navigate)}>Kala Sam&#257;gam</a><a href="/buzz-lab" className="bk-fl" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/journal" className="bk-fl" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a></div></div>
@@ -1123,6 +1131,7 @@ function ApprovedRoutes() {
   const search = useSearch();
   // Real catalogue and checkout only once the server reports sales enabled.
   const live = useSyncExternalStore(subscribeLive, isLiveMode);
+  const liveSettled = useSyncExternalStore(subscribeLive, isLiveSettled);
   useEffect(() => { void initLiveMode(); }, []);
   const siteQuery = useGetSite();
   const [localSiteDocument, setLocalSiteDocument] = useState(readLocalSitePreview);
@@ -1198,7 +1207,7 @@ function ApprovedRoutes() {
   return (
     <div className="bt-site-theme" style={publicTheme} {...siteThemeAttributes(siteDocument, siteSettingsActive)}>
       {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
-      <TemplatePage key={`${pageLocation}:${live ? 'live' : 'sample'}`} path={pageLocation} search={directBea ? '' : search} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
+      <TemplatePage key={`${pageLocation}:${live ? 'live' : 'sample'}${!liveSettled && pageLocation.startsWith('/product/') ? ':pending' : ''}`} path={pageLocation} search={directBea ? '' : search} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
       {!pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <BagDrawer />}
       {!pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <BeaWidget autoOpenKey={autoOpenKey} autoOpenDetail={autoOpenDetail} />}
       <InformationDialog />
