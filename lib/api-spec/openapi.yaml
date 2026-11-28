@@ -138,6 +138,72 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SalesAddress" }
+  /admin/sales:
+    get:
+      operationId: getAdminSales
+      responses:
+        "200":
+          description: Admin-only overview of sale approvals, policy, payout accounts, payouts and recent payments.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSalesOverview" }
+  /admin/sales/policy:
+    put:
+      operationId: setAdminSalesPolicy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminSalesPolicyInput" }
+      responses:
+        "200":
+          description: Saved; rates apply to future sales only.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+  /admin/sales/products/{id}/approve:
+    post:
+      operationId: approveProductForSale
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminSaleApprovalInput" }
+      responses:
+        "200":
+          description: Product approved for sale at its current facts, price and photos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+  /admin/sales/products/{id}/review:
+    post:
+      operationId: reviewProductListing
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminListingReviewInput" }
+      responses:
+        "200":
+          description: Listing approved (all five checks) or sent back to the maker with a note.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+  /admin/sales/products/{id}/withdraw:
+    post:
+      operationId: withdrawProductFromSale
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Product taken off sale; the listing itself is unchanged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
   /sales/operator/orders:
     get:
       operationId: getSalesOrders
@@ -1210,6 +1276,63 @@ components:
       required: [addresses]
       properties:
         addresses: { type: array, items: { $ref: "#/components/schemas/SalesAddress" } }
+    AdminSalesOverview:
+      type: object
+      required: [setup, policy, rates, products, makers, payouts, payoutIssues, payments]
+      properties:
+        setup:
+          type: object
+          required: [paymentsConfigured, provider, routeEnabled, schedulerConfigured, checkoutEnabled, blockers]
+          properties:
+            paymentsConfigured: { type: boolean }
+            provider: { type: string }
+            routeEnabled: { type: boolean }
+            schedulerConfigured: { type: boolean }
+            checkoutEnabled: { type: boolean }
+            blockers: { type: array, items: { type: string } }
+        policy: { type: object, additionalProperties: true }
+        rates: { type: object, additionalProperties: true }
+        products: { type: array, items: { type: object, additionalProperties: true } }
+        makers: { type: array, items: { type: object, additionalProperties: true } }
+        payouts: { type: object, additionalProperties: true }
+        payoutIssues: { type: array, items: { type: object, additionalProperties: true } }
+        payments: { type: array, items: { type: object, additionalProperties: true } }
+    AdminSalesPolicyInput:
+      type: object
+      additionalProperties: false
+      required: [shippingFeePaise, freeShippingOverPaise, reservationsEnabled, commissionPct, commissionGstPct, tcsPct, paymentFeePct, returnWindowDays]
+      properties:
+        shippingFeePaise: { type: integer, minimum: 0, maximum: 100000 }
+        freeShippingOverPaise: { type: integer, minimum: 0, maximum: 10000000 }
+        reservationsEnabled: { type: boolean }
+        commissionPct: { type: number, minimum: 0, maximum: 60 }
+        commissionGstPct: { type: number, minimum: 0, maximum: 28 }
+        tcsPct: { type: number, minimum: 0, maximum: 5 }
+        paymentFeePct: { type: number, minimum: 0, maximum: 5 }
+        returnWindowDays: { type: integer, minimum: 0, maximum: 60 }
+    AdminListingReviewInput:
+      type: object
+      additionalProperties: false
+      required: [decision, gates]
+      properties:
+        decision: { type: string, enum: [approved, changes] }
+        gates:
+          type: object
+          additionalProperties: false
+          required: [handmade, material, photos, price, story]
+          properties:
+            handmade: { type: boolean }
+            material: { type: boolean }
+            photos: { type: boolean }
+            price: { type: boolean }
+            story: { type: boolean }
+        note: { type: string, maxLength: 1000 }
+    AdminSaleApprovalInput:
+      type: object
+      additionalProperties: false
+      required: [factsPriceStockConfirmed]
+      properties:
+        factsPriceStockConfirmed: { type: boolean, enum: [true] }
     SalesUnavailable:
       type: object
       required: [error]

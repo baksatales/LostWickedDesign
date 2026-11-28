@@ -216,6 +216,115 @@ export const AddSalesAddressResponse = zod.object({
 })
 
 
+export const GetAdminSalesResponse = zod.object({
+  "setup": zod.object({
+  "paymentsConfigured": zod.boolean(),
+  "provider": zod.string(),
+  "routeEnabled": zod.boolean(),
+  "schedulerConfigured": zod.boolean(),
+  "checkoutEnabled": zod.boolean(),
+  "blockers": zod.array(zod.string())
+}),
+  "policy": zod.record(zod.string(), zod.unknown()),
+  "rates": zod.record(zod.string(), zod.unknown()),
+  "products": zod.array(zod.record(zod.string(), zod.unknown())),
+  "makers": zod.array(zod.record(zod.string(), zod.unknown())),
+  "payouts": zod.record(zod.string(), zod.unknown()),
+  "payoutIssues": zod.array(zod.record(zod.string(), zod.unknown())),
+  "payments": zod.array(zod.record(zod.string(), zod.unknown()))
+})
+
+
+export const setAdminSalesPolicyBodyShippingFeePaiseMin = 0;
+export const setAdminSalesPolicyBodyShippingFeePaiseMax = 100000;
+
+export const setAdminSalesPolicyBodyFreeShippingOverPaiseMin = 0;
+export const setAdminSalesPolicyBodyFreeShippingOverPaiseMax = 10000000;
+
+export const setAdminSalesPolicyBodyCommissionPctMin = 0;
+export const setAdminSalesPolicyBodyCommissionPctMax = 60;
+
+export const setAdminSalesPolicyBodyCommissionGstPctMin = 0;
+export const setAdminSalesPolicyBodyCommissionGstPctMax = 28;
+
+export const setAdminSalesPolicyBodyTcsPctMin = 0;
+export const setAdminSalesPolicyBodyTcsPctMax = 5;
+
+export const setAdminSalesPolicyBodyPaymentFeePctMin = 0;
+export const setAdminSalesPolicyBodyPaymentFeePctMax = 5;
+
+export const setAdminSalesPolicyBodyReturnWindowDaysMin = 0;
+export const setAdminSalesPolicyBodyReturnWindowDaysMax = 60;
+
+
+
+export const SetAdminSalesPolicyBody = zod.object({
+  "shippingFeePaise": zod.number().int().min(setAdminSalesPolicyBodyShippingFeePaiseMin).max(setAdminSalesPolicyBodyShippingFeePaiseMax),
+  "freeShippingOverPaise": zod.number().int().min(setAdminSalesPolicyBodyFreeShippingOverPaiseMin).max(setAdminSalesPolicyBodyFreeShippingOverPaiseMax),
+  "reservationsEnabled": zod.boolean(),
+  "commissionPct": zod.number().min(setAdminSalesPolicyBodyCommissionPctMin).max(setAdminSalesPolicyBodyCommissionPctMax),
+  "commissionGstPct": zod.number().min(setAdminSalesPolicyBodyCommissionGstPctMin).max(setAdminSalesPolicyBodyCommissionGstPctMax),
+  "tcsPct": zod.number().min(setAdminSalesPolicyBodyTcsPctMin).max(setAdminSalesPolicyBodyTcsPctMax),
+  "paymentFeePct": zod.number().min(setAdminSalesPolicyBodyPaymentFeePctMin).max(setAdminSalesPolicyBodyPaymentFeePctMax),
+  "returnWindowDays": zod.number().int().min(setAdminSalesPolicyBodyReturnWindowDaysMin).max(setAdminSalesPolicyBodyReturnWindowDaysMax)
+})
+
+export const SetAdminSalesPolicyResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
+
+
+export const ApproveProductForSaleParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ApproveProductForSaleBody = zod.object({
+  "factsPriceStockConfirmed": zod.literal(true)
+})
+
+export const ApproveProductForSaleResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
+
+
+export const ReviewProductListingParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const reviewProductListingBodyNoteMax = 1000;
+
+
+
+export const ReviewProductListingBody = zod.object({
+  "decision": zod.enum(['approved', 'changes']),
+  "gates": zod.object({
+  "handmade": zod.boolean(),
+  "material": zod.boolean(),
+  "photos": zod.boolean(),
+  "price": zod.boolean(),
+  "story": zod.boolean()
+}),
+  "note": zod.string().max(reviewProductListingBodyNoteMax).optional()
+})
+
+export const ReviewProductListingResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
+
+
+export const WithdrawProductFromSaleParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const WithdrawProductFromSaleResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
+
+
 export const GetSalesOrdersResponse = zod.object({
   "environment": zod.enum(['development']),
   "orders": zod.array(zod.object({

@@ -171,6 +171,106 @@ export interface SalesAddresses {
   addresses: SalesAddress[];
 }
 
+export type AdminSalesOverviewSetup = {
+  paymentsConfigured: boolean;
+  provider: string;
+  routeEnabled: boolean;
+  schedulerConfigured: boolean;
+  checkoutEnabled: boolean;
+  blockers: string[];
+};
+
+export type AdminSalesOverviewPolicy = { [key: string]: unknown };
+
+export type AdminSalesOverviewRates = { [key: string]: unknown };
+
+export type AdminSalesOverviewProductsItem = { [key: string]: unknown };
+
+export type AdminSalesOverviewMakersItem = { [key: string]: unknown };
+
+export type AdminSalesOverviewPayouts = { [key: string]: unknown };
+
+export type AdminSalesOverviewPayoutIssuesItem = { [key: string]: unknown };
+
+export type AdminSalesOverviewPaymentsItem = { [key: string]: unknown };
+
+export interface AdminSalesOverview {
+  setup: AdminSalesOverviewSetup;
+  policy: AdminSalesOverviewPolicy;
+  rates: AdminSalesOverviewRates;
+  products: AdminSalesOverviewProductsItem[];
+  makers: AdminSalesOverviewMakersItem[];
+  payouts: AdminSalesOverviewPayouts;
+  payoutIssues: AdminSalesOverviewPayoutIssuesItem[];
+  payments: AdminSalesOverviewPaymentsItem[];
+}
+
+export interface AdminSalesPolicyInput {
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  shippingFeePaise: number;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  freeShippingOverPaise: number;
+  reservationsEnabled: boolean;
+  /**
+     * @minimum 0
+     * @maximum 60
+     */
+  commissionPct: number;
+  /**
+     * @minimum 0
+     * @maximum 28
+     */
+  commissionGstPct: number;
+  /**
+     * @minimum 0
+     * @maximum 5
+     */
+  tcsPct: number;
+  /**
+     * @minimum 0
+     * @maximum 5
+     */
+  paymentFeePct: number;
+  /**
+     * @minimum 0
+     * @maximum 60
+     */
+  returnWindowDays: number;
+}
+
+export type AdminListingReviewInputDecision = typeof AdminListingReviewInputDecision[keyof typeof AdminListingReviewInputDecision];
+
+
+export const AdminListingReviewInputDecision = {
+  approved: 'approved',
+  changes: 'changes',
+} as const;
+
+export type AdminListingReviewInputGates = {
+  handmade: boolean;
+  material: boolean;
+  photos: boolean;
+  price: boolean;
+  story: boolean;
+};
+
+export interface AdminListingReviewInput {
+  decision: AdminListingReviewInputDecision;
+  gates: AdminListingReviewInputGates;
+  /** @maxLength 1000 */
+  note?: string;
+}
+
+export interface AdminSaleApprovalInput {
+  factsPriceStockConfirmed: true;
+}
+
 export interface SalesUnavailable {
   error: string;
 }

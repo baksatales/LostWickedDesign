@@ -9,6 +9,7 @@ import { hydrateChrome, setPortalUser } from './chrome';
 import { bagCount, bagLines, bagTotals, formatINR, getState, imgUrl, isBagOpen, normalisePhone, setBagOpen, setBagQty, subscribe, subscribeBag, update } from './store';
 import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMakerStory, hydrateProduct, hydrateResults, hydrateSearch, hydrateShop, hydrateSell } from './pages/storefront';
 import { hydrateCheckout } from './pages/checkout';
+import { hydrateAdminSales } from './pages/admin-sales';
 import { hydrateMakerAddProduct, hydrateMakerBuzzLab, hydrateMakerEarnings, hydrateMakerGrowth, hydrateMakerHome, hydrateMakerInsights, hydrateMakerMessages, hydrateMakerOpportunities, hydrateMakerOrders, hydrateMakerPageEditor, hydrateMakerProducts, hydrateMakerSettings } from './pages/maker';
 import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdminCustomers, hydrateAdminDev, hydrateAdminEnquiries, hydrateAdminJournalCategories, hydrateAdminJournalEditor, hydrateAdminLaunch, hydrateAdminMakers, hydrateAdminMedia, hydrateAdminOrders, hydrateAdminOverview, hydrateAdminPayouts, hydrateAdminProducts, hydrateAdminReviews, hydrateAdminSettings, hydrateAdminTabs, hydrateAdminTeam, hydrateAdminVendorApplications } from './pages/admin';
 import InformationDialog, { openDemoInformation } from './InformationDialog';
@@ -118,6 +119,7 @@ function resolve(path: string): RouteDef | null {
     '/admin/analytics': { tpl: 'AdminAnalytics', kind: 'admin', hydrate: hydrateAdminTabs },
     '/admin/bea': { tpl: 'AdminBea', kind: 'admin', hydrate: hydrateAdminBea },
     '/admin/launch': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminLaunch },
+    '/admin/sales': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminSales },
     '/admin/team': { tpl: 'AdminTeam', kind: 'admin', hydrate: c => hydrateAdminTeam(c) },
     '/admin/dev': { tpl: 'AdminDevRequests', kind: 'admin', hydrate: hydrateAdminDev },
     '/admin/settings': { tpl: 'AdminSettings', kind: 'admin', hydrate: c => hydrateAdminSettings(c) },

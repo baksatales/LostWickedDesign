@@ -9,6 +9,7 @@ import sampleAccountsRouter from "./sample-accounts";
 import salesRouter from "./sales";
 import beaChatRouter from "./bea-chat";
 import payoutsRouter from "./payouts";
+import adminSalesRouter from "./admin-sales";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(sampleAccountsRouter);
 router.use(salesRouter);
 router.use(beaChatRouter);
 router.use(payoutsRouter);
+router.use(adminSalesRouter);
 
 export default router;

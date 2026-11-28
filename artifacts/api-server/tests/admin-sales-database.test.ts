@@ -1,0 +1,164 @@
+// Migration 012 (admin sales tools) on real PostgreSQL semantics in isolated WASM.
+// Never reads remote credentials or data.
+import { PGlite } from "@electric-sql/pglite";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { beforeAll, afterAll, beforeEach, afterEach, expect, it } from "vitest";
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const PRODUCT = id(30);
+let db: PGlite;
+
+const as = async (who: number | "service" | "anon") => {
+  await db.exec("reset role");
+  if (who === "service") { await db.exec("select set_config('request.jwt.claim.sub','',false); set role service_role"); return; }
+  if (who === "anon") { await db.exec("select set_config('request.jwt.claim.sub','',false); set role anon"); return; }
+  await db.exec(`select set_config('request.jwt.claim.sub','${id(who)}',false); set role authenticated`);
+};
+async function fails(sql: string, params: unknown[] = [], code?: string) {
+  await db.exec("savepoint expected_failure");
+  try {
+    const check = expect(db.query(sql, params));
+    if (code) await check.rejects.toMatchObject({ code }); else await check.rejects.toThrow();
+  } finally { await db.exec("rollback to savepoint expected_failure"); }
+}
+const one = async <T>(sql: string, params: unknown[] = []) => (await db.query<{ r: T }>(sql, params)).rows[0]!.r;
+async function reserve(quantity: number, buyer = 3, key = id(100 + buyer)) {
+  await as(buyer);
+  return one<{ checkoutId: string }>("select baksa_sales_reserve($1::jsonb,$2,$3,'') r",
+    [JSON.stringify([{ productId: PRODUCT, quantity }]), id(buyer + 40), key]);
+}
+const stock = async () => {
+  await db.exec("reset role");
+  return (await db.query<{ stock: number }>("select stock from products where id=$1", [PRODUCT])).rows[0]!.stock;
+};
+const checkout = async (cid: string) => {
+  await db.exec("reset role");
+  return (await db.query<{ payment_status: string; provider_ref: string | null; payment_method: string }>(
+    "select payment_status, provider_ref, payment_method from checkouts where id=$1", [cid])).rows[0]!;
+};
+async function bound(quantity = 2, buyer = 3, order = "order_Fixture0001") {
+  const { checkoutId } = await reserve(quantity, buyer);
+  await as("service");
+  const prep = await one<{ totalPaise: number }>("select baksa_payment_prepare($1,$2) r", [checkoutId, id(buyer)]);
+  await one("select baksa_payment_bind($1,$2,$3,$4) r", [checkoutId, id(buyer), order, prep.totalPaise]);
+  return { checkoutId, total: prep.totalPaise, order };
+}
+const confirm = (order: string, payment: string, amount: number, currency = "INR", method: string | null = "upi") =>
+  one<{ state: string; checkoutId: string }>("select baksa_payment_confirm($1,$2,$3,$4,$5) r", [order, payment, amount, currency, method]);
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create schema auth;
+    create table auth.users(id uuid primary key,phone text,email text,email_confirmed_at timestamptz,
+      phone_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}'::jsonb);
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    grant usage on schema auth,public to anon,authenticated,service_role;
+    grant execute on function auth.uid() to anon,authenticated,service_role;
+  `);
+  for (const name of ["001_schema", "002_security", "003_logic"]) {
+    await db.exec((await readFile(`${root}/reference/baksa-kit/supabase/migrations/${name}.sql`, "utf8"))
+      .replace("create extension if not exists pgcrypto;", ""));
+  }
+  await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
+  for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales"]) {
+    await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
+  }
+  await db.exec(`
+    insert into auth.users(id,email,email_confirmed_at) values
+      ('${id(1)}','operator@example.invalid',now()),('${id(2)}','maker@example.invalid',now()),
+      ('${id(3)}','buyer@example.invalid',now()),('${id(4)}','other@example.invalid',now());
+    insert into user_roles values('${id(1)}','admin'),('${id(2)}','maker');
+    insert into settings(id) values(true);
+    insert into makers(id,owner_user_id,brand,craft,published,gst_registered,state)
+      values('${id(20)}','${id(2)}','Fixture maker','Craft',true,true,'Delhi');
+    insert into products(id,maker_id,name,slug,price_paise,stock,status,material,story,maker_verified)
+      values('${PRODUCT}','${id(20)}','Fixture object','fixture-object',10000,5,'live','Verified material','Verified story',true);
+    insert into product_images(product_id,url) values('${PRODUCT}','https://example.invalid/fixture.jpg');
+    insert into product_reviews(product_id,reviewer,decision,gate1_handmade,gate1_material,gate2_photos,gate2_price,gate2_story)
+      values('${PRODUCT}','${id(1)}','approved',true,true,true,true,true);
+    insert into addresses(id,user_id,full_name,phone,house,road,pincode,state) values
+      ('${id(43)}','${id(3)}','Buyer fixture','9876543210','1','Test road','110001','Delhi'),
+      ('${id(44)}','${id(4)}','Other fixture','9876543210','2','Other road','110001','Delhi');
+    update baksa_sales_policy set reservations_enabled=true, shipping_fee_paise=9900, free_shipping_over_paise=250000;
+  `);
+  await as(1);
+  await db.query("select baksa_sales_approve_listing($1,true)", [PRODUCT]);
+  await db.exec("reset role");
+}, 60_000);
+beforeEach(async () => { await db.exec("reset role; begin;"); });
+afterEach(async () => { await db.exec("rollback; reset role;"); });
+afterAll(async () => { await db?.close(); });
+
+const overview = () => one<{
+  policy: Record<string, unknown>; rates: Record<string, number>; products: Record<string, unknown>[];
+  makers: Record<string, unknown>[]; payouts: Record<string, { count: number; amountPaise: number }>; payments: Record<string, unknown>[];
+}>("select baksa_admin_sales_overview() r");
+const setPolicy = (args: unknown[]) => db.query("select baksa_admin_set_sales_policy($1,$2,$3,$4,$5,$6,$7,$8)", args);
+const OK_POLICY = [9900, 250000, true, 20, 18, 0.5, 2, 7];
+
+it("keeps every admin sales tool away from makers, buyers and anonymous visitors", async () => {
+  for (const who of [2, 3, "anon"] as const) {
+    await as(who);
+    await fails("select baksa_admin_sales_overview()", [], "42501");
+    await fails("select baksa_admin_set_sales_policy(0,0,true,1,1,0,0,1)", [], "42501");
+    await fails("select baksa_admin_withdraw_sale($1)", [PRODUCT], "42501");
+  }
+});
+
+it("shows the operator what is on sale, payout accounts masked, and payments without buyer details", async () => {
+  await as(1);
+  await db.query("select baksa_set_maker_payout_account($1,'acc_Fixture1234')", [id(20)]);
+  let o = await overview();
+  expect(o.policy).toEqual({ reservationsEnabled: true, shippingFeePaise: 9900, freeShippingOverPaise: 250000 });
+  expect(o.products).toEqual([expect.objectContaining({ id: PRODUCT, sale: "approved", reviewed: true, photos: 1, makerReady: true, stock: 5 })]);
+  expect(o.makers).toEqual([expect.objectContaining({ brand: "Fixture maker", payoutAccount: "acc_…1234", waitingManual: 0 })]);
+  const { total, order } = await bound(1);
+  await as("service"); await confirm(order, "pay_Fixture0001", total);
+  await as(1);
+  o = await overview();
+  expect(o.payments).toEqual([expect.objectContaining({ totalPaise: total, status: "paid", provider: "paid", refundedPaise: 0 })]);
+  expect(JSON.stringify(o.payments)).not.toMatch(/buyer@|Buyer fixture|9876543210/);
+  expect(o.products[0]).toMatchObject({ sale: "approved" }); // selling stock does not need re-approval
+  await db.exec("reset role");
+  await db.query("update products set price_paise = 12000 where id = $1", [PRODUCT]);
+  await as(1);
+  expect((await overview()).products[0]).toMatchObject({ sale: "changed" }); // a price change must be re-confirmed
+});
+
+it("updates shipping, reservations and money rates only within safe ranges", async () => {
+  await as(1);
+  await setPolicy([14900, 300000, false, 18, 18, 1, 0, 10]);
+  const o = await overview();
+  expect(o.policy).toEqual({ reservationsEnabled: false, shippingFeePaise: 14900, freeShippingOverPaise: 300000 });
+  expect(o.rates).toEqual({ commissionPct: 18, commissionGstPct: 18, tcsPct: 1, paymentFeePct: 0, returnWindowDays: 10 });
+  for (const bad of [[-1, 0, true, 20, 18, 0.5, 2, 7], [9900, 250000, true, 90, 18, 0.5, 2, 7], [9900, 250000, null, 20, 18, 0.5, 2, 7], [9900, 250000, true, 20, 18, 0.5, 2, 99]]) {
+    await fails("select baksa_admin_set_sales_policy($1,$2,$3,$4,$5,$6,$7,$8)", bad, "22023");
+  }
+  await setPolicy(OK_POLICY);
+});
+
+it("takes a product off sale without touching the listing", async () => {
+  await as(1);
+  await db.query("select baksa_admin_withdraw_sale($1)", [PRODUCT]);
+  expect((await overview()).products[0]).toMatchObject({ sale: "none", status: "live" });
+  expect(await one<{ approvedProducts: number }>("select baksa_sales_readiness() r")).toMatchObject({ approvedProducts: 0 });
+});
+
+it("supports the two-step path: review with five checks, then approve for sale", async () => {
+  const fresh = id(31);
+  await db.exec("reset role");
+  await db.exec(`insert into products(id,maker_id,name,slug,price_paise,stock,status,material,story,maker_verified)
+      values('${fresh}','${id(20)}','Fresh object','fresh-object',20000,3,'review','Verified','Verified story',true);
+    insert into product_images(product_id,url) values('${fresh}','https://example.invalid/fresh.jpg');`);
+  await as(1);
+  await fails("select baksa_sales_approve_listing($1,true)", [fresh]);       // not reviewed yet
+  await db.query(`select review_product($1,'approved','{"gate1_handmade":true,"gate1_material":true,"gate2_photos":true,"gate2_price":true,"gate2_story":true}')`, [fresh]);
+  await db.query("select baksa_sales_approve_listing($1,true)", [fresh]);
+  expect((await overview()).products.find(p => p.id === fresh)).toMatchObject({ status: "live", reviewed: true, sale: "approved" });
+});

@@ -138,6 +138,7 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
         link.setAttribute('data-route', route);
         nav.appendChild(link);
       };
+      addLink('Sales & payments', '/admin/sales');
       addLink('Coupons', '/admin/coupons');
       addLink('Blog', '/admin/blog');
       // Clear all sample data for real users on every admin page

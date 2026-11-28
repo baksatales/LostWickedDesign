@@ -59,7 +59,8 @@ function providerError(error: unknown): never {
   }
   throw error;
 }
-router.get("/sales/readiness", async (_req, res): Promise<void> => {
+/** Shared by the public readiness check and the admin Sales & payments screen. */
+export async function salesReadinessReport() {
   const developmentAuthorized = salesDevelopmentAuthorized();
   const payments = paymentsConfig();
   let schemaReady = false, approvedProducts = 0, reservationsEnabled = false, shippingConfigured = false;
@@ -86,10 +87,13 @@ router.get("/sales/readiness", async (_req, res): Promise<void> => {
   if (!payments) blockers.push("Add the Razorpay key id, key secret, webhook secret and the server-only Supabase service key.");
   const checkoutEnabled = developmentAuthorized && schemaReady && approvedProducts > 0 && reservationsEnabled
     && shippingConfigured && !!payments;
-  res.json(GetSalesReadinessResponse.parse({
+  return {
     checkoutEnabled, developmentAuthorized, schemaReady, approvedProducts,
     provider: payments ? `razorpay_${payments.mode}` : "not_connected", blockers,
-  }));
+  };
+}
+router.get("/sales/readiness", async (_req, res): Promise<void> => {
+  res.json(GetSalesReadinessResponse.parse(await salesReadinessReport()));
 });
 router.post("/sales/quote", writes, async (req, res): Promise<void> => {
   const { db } = await salesIdentity(req);

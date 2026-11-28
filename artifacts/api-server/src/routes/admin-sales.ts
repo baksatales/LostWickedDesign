@@ -1,0 +1,102 @@
+import { Router, type IRouter, type Request } from "express";
+import { rateLimit } from "express-rate-limit";
+import {
+  GetAdminSalesResponse, SetAdminSalesPolicyBody, SetAdminSalesPolicyResponse,
+  ApproveProductForSaleBody, ApproveProductForSaleParams, ApproveProductForSaleResponse,
+  WithdrawProductFromSaleParams, WithdrawProductFromSaleResponse,
+  ReviewProductListingBody, ReviewProductListingParams, ReviewProductListingResponse,
+} from "@workspace/api-zod";
+import { identity, HttpError } from "../lib/supabase";
+import { routeEnabled } from "../lib/razorpay";
+import { salesReadinessReport } from "./sales";
+
+/** Admin "Sales & payments" endpoints. The database functions check is_admin()
+ * themselves; the role check here only gives a clearer message sooner. */
+const router: IRouter = Router();
+router.use("/admin/sales", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+const writes = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false,
+  message: { error: "Please wait a moment before trying again." } });
+
+async function admin(req: Request) {
+  const who = await identity(req);
+  if (!who.roles.includes("admin")) throw new HttpError(403, "Only the verified Baksa operator can use this screen.");
+  return who;
+}
+function dbError(error: { code?: string; message?: string } | null, fallback: string): void {
+  if (!error) return;
+  if (error.code === "42501") throw new HttpError(403, "Only the verified Baksa operator can do this.");
+  if (error.code === "22023") throw new HttpError(400, "One of the values is outside the allowed range.");
+  if (error.code === "P0001" && error.message) throw new HttpError(409, error.message); // a business rule explains itself
+  throw new HttpError(502, fallback);
+}
+
+router.get("/admin/sales", async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const [overview, readiness] = await Promise.all([db.rpc("baksa_admin_sales_overview"), salesReadinessReport()]);
+  dbError(overview.error, "The sales overview could not be loaded. Has script 012 been run in Supabase?");
+  const cron = (process.env["ROUTE_CRON_SECRET"] ?? "").trim().length >= 24;
+  res.json(GetAdminSalesResponse.parse({
+    ...overview.data,
+    setup: {
+      paymentsConfigured: readiness.provider !== "not_connected", provider: readiness.provider,
+      routeEnabled: routeEnabled(), schedulerConfigured: cron, checkoutEnabled: readiness.checkoutEnabled,
+      blockers: readiness.blockers,
+    },
+  }));
+});
+
+router.put("/admin/sales/policy", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const parsed = SetAdminSalesPolicyBody.safeParse(req.body);
+  const keys = ["shippingFeePaise", "freeShippingOverPaise", "reservationsEnabled", "commissionPct", "commissionGstPct", "tcsPct", "paymentFeePct", "returnWindowDays"];
+  if (!parsed.success || Object.keys(req.body).some(k => !keys.includes(k))) throw new HttpError(400, "Check the shipping amounts and rates.");
+  const v = parsed.data;
+  const result = await db.rpc("baksa_admin_set_sales_policy", {
+    _shipping_fee_paise: v.shippingFeePaise, _free_over_paise: v.freeShippingOverPaise, _reservations: v.reservationsEnabled,
+    _commission_pct: v.commissionPct, _commission_gst_pct: v.commissionGstPct, _tcs_pct: v.tcsPct,
+    _payment_fee_pct: v.paymentFeePct, _return_window_days: v.returnWindowDays,
+  });
+  dbError(result.error, "The settings could not be saved. Nothing was changed.");
+  res.json(SetAdminSalesPolicyResponse.parse({ id: "policy", message: "Saved. New rates apply to future sales; earlier orders keep their original split." }));
+});
+
+router.post("/admin/sales/products/:id/approve", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const params = ApproveProductForSaleParams.safeParse(req.params);
+  const body = ApproveProductForSaleBody.safeParse(req.body);
+  if (!params.success || !body.success || Object.keys(req.body).some(k => k !== "factsPriceStockConfirmed")) {
+    throw new HttpError(400, "Tick the confirmation that the facts, price and stock are real.");
+  }
+  const result = await db.rpc("baksa_sales_approve_listing", { _product: params.data.id, _facts_price_stock_confirmed: true });
+  dbError(result.error, "The approval could not be saved. Nothing was changed.");
+  res.json(ApproveProductForSaleResponse.parse({ id: params.data.id, message: "Approved for sale at its current facts, price and photos." }));
+});
+
+// The five BT Verified checks. Approval needs all five; changes need a note for the maker.
+router.post("/admin/sales/products/:id/review", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const params = ReviewProductListingParams.safeParse(req.params);
+  const body = ReviewProductListingBody.safeParse(req.body);
+  if (!params.success || !body.success || Object.keys(req.body).some(k => !["decision", "gates", "note"].includes(k))) {
+    throw new HttpError(400, "Choose approve or ask for changes, with the five checks.");
+  }
+  const { decision, gates, note } = body.data;
+  if (decision === "approved" && !Object.values(gates).every(Boolean)) throw new HttpError(400, "All five checks must pass before a listing goes live.");
+  if (decision === "changes" && !note?.trim()) throw new HttpError(400, "Tell the maker what to change.");
+  const result = await db.rpc("review_product", {
+    _product: params.data.id, _decision: decision, _note: note?.trim() || null,
+    _gates: { gate1_handmade: gates.handmade, gate1_material: gates.material, gate2_photos: gates.photos, gate2_price: gates.price, gate2_story: gates.story },
+  });
+  dbError(result.error, "The review could not be saved. Nothing was changed.");
+  res.json(ReviewProductListingResponse.parse({ id: params.data.id, message: decision === "approved"
+    ? "Listing approved and live. Next, approve it for sale." : "Sent back to the maker with your note." }));
+});
+router.post("/admin/sales/products/:id/withdraw", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const params = WithdrawProductFromSaleParams.safeParse(req.params);
+  if (!params.success) throw new HttpError(400, "Check the product reference.");
+  const result = await db.rpc("baksa_admin_withdraw_sale", { _product: params.data.id });
+  dbError(result.error, "The product could not be taken off sale. Nothing was changed.");
+  res.json(WithdrawProductFromSaleResponse.parse({ id: params.data.id, message: "Taken off sale. The listing itself is unchanged." }));
+});
+export default router;
