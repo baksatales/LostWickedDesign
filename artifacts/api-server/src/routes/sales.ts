@@ -6,7 +6,9 @@ import {
   StartSalesCheckoutBody, StartSalesCheckoutResponse, GetSalesCheckoutParams, GetSalesCheckoutResponse,
   VerifySalesPaymentParams, VerifySalesPaymentBody, VerifySalesPaymentResponse,
   CancelSalesCheckoutParams, CancelSalesCheckoutResponse,
+  GetSalesAddressesResponse, AddSalesAddressBody, AddSalesAddressResponse,
 } from "@workspace/api-zod";
+import { stateFromPincode } from "../lib/domain";
 import {
   identity, safeConnection, salesDevelopmentAuthorized, serviceConfigured, serviceConnection, HttpError,
 } from "../lib/supabase";
@@ -218,5 +220,34 @@ router.patch("/sales/operator/orders/:id", writes, async (req, res): Promise<voi
   });
   rpcError(result.error);
   res.json({ id: params.data.id, message: "Order fulfilment and its audit event were saved. No courier booking, payment, refund or payout was initiated." });
+});
+// ---------- saved delivery addresses (the buyer's own, via row-level security) ----------
+const ADDRESS_FIELDS = "id,full_name,phone,house,road,pincode,city,state,is_default";
+const toAddress = (a: Record<string, unknown>) => ({
+  id: String(a.id), fullName: String(a.full_name), phone: String(a.phone), house: String(a.house), road: String(a.road),
+  pincode: String(a.pincode), city: String(a.city ?? ""), state: String(a.state), isDefault: Boolean(a.is_default),
+});
+router.get("/sales/addresses", async (req, res): Promise<void> => {
+  const { db, user } = await salesIdentity(req);
+  const result = await db.from("addresses").select(ADDRESS_FIELDS).eq("user_id", user.id)
+    .order("is_default", { ascending: false }).order("created_at", { ascending: false }).limit(20);
+  if (result.error) throw new HttpError(502, "Your saved addresses could not be loaded. Please try again.");
+  res.json(GetSalesAddressesResponse.parse({ addresses: (result.data ?? []).map(toAddress) }));
+});
+router.post("/sales/addresses", writes, async (req, res): Promise<void> => {
+  const { db, user } = await salesIdentity(req);
+  const parsed = AddSalesAddressBody.safeParse(req.body);
+  if (!parsed.success || Object.keys(req.body).some(k => !["fullName", "phone", "house", "road", "pincode", "city"].includes(k))) {
+    throw new HttpError(400, "Check the name, 10-digit mobile number, house, road and 6-digit PIN code.");
+  }
+  const a = parsed.data;
+  const state = stateFromPincode(a.pincode);
+  if (!state) throw new HttpError(400, "We could not find the state for this PIN code. Please check it.");
+  const result = await db.from("addresses").insert({
+    user_id: user.id, full_name: a.fullName.trim(), phone: a.phone, house: a.house.trim(), road: a.road.trim(),
+    pincode: a.pincode, city: a.city?.trim() || null, state, is_default: true,
+  }).select(ADDRESS_FIELDS).single();
+  if (result.error || !result.data) throw new HttpError(502, "The address could not be saved. Please try again.");
+  res.json(AddSalesAddressResponse.parse(toAddress(result.data)));
 });
 export default router;

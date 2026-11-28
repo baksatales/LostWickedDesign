@@ -14,6 +14,7 @@ import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdmin
 import InformationDialog, { openDemoInformation } from './InformationDialog';
 import StudioRoute from '../home-studio/StudioRoute';
 import SampleNote from './SampleNote';
+import { initLiveMode, isLiveMode, subscribeLive } from './live';
 import { SampleBlog } from './SampleBlog';
 import BaksaApp from '../pages/BaksaApp';
 import { BeaWidget } from './BeaPopover';
@@ -180,6 +181,9 @@ function resolve(path: string): RouteDef | null {
     '/design/maker-nav': { tpl: 'MakerNav', kind: 'maker' },
     '/design/admin-nav': { tpl: 'AdminNav', kind: 'admin' },
   };
+  // Live mode: the working checkout (real accounts + Razorpay). The 4-step
+  // Checkout1-4 designs remain static mock-ups in sample mode.
+  if (p === '/checkout' && isLiveMode()) return { tpl: 'CheckoutLive', kind: 'none', hydrate: hydrateCheckout };
   if (fixed[p]) return fixed[p];
   const m = p.match(/^\/product\/([^/]+)$/);
   if (m) return { tpl: 'Product', kind: 'store', hydrate: hydrateProduct, params: { slug: decodeURIComponent(m[1]) } };
@@ -1106,6 +1110,9 @@ function PublicFooter({ navigate }: { navigate: (path: string) => void; siteDocu
 function ApprovedRoutes() {
   const [location, navigate] = useLocation();
   const search = useSearch();
+  // Real catalogue and checkout only once the server reports sales enabled.
+  const live = useSyncExternalStore(subscribeLive, isLiveMode);
+  useEffect(() => { void initLiveMode(); }, []);
   const siteQuery = useGetSite();
   const [localSiteDocument, setLocalSiteDocument] = useState(readLocalSitePreview);
   useEffect(() => {
@@ -1172,7 +1179,7 @@ function ApprovedRoutes() {
         <BagDrawer />
         <BeaWidget />
         <InformationDialog />
-        <SampleNote inline />
+        {!live && <SampleNote inline />}
         <PublicFooter navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
       </div>
     );
@@ -1180,12 +1187,12 @@ function ApprovedRoutes() {
   return (
     <div className="bt-site-theme" style={publicTheme} {...siteThemeAttributes(siteDocument, siteSettingsActive)}>
       {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
-      <TemplatePage key={pageLocation} path={pageLocation} search={directBea ? '' : search} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
+      <TemplatePage key={`${pageLocation}:${live ? 'live' : 'sample'}`} path={pageLocation} search={directBea ? '' : search} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
       {!pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <BagDrawer />}
       {!pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <BeaWidget autoOpenKey={autoOpenKey} autoOpenDetail={autoOpenDetail} />}
       <InformationDialog />
       <WelcomePopup location={location} />
-      {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <SampleNote inline />}
+      {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && !live && <SampleNote inline />}
       {pageLocation !== '/' && !pageLocation.startsWith('/design') && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <PublicFooter navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
     </div>
   );

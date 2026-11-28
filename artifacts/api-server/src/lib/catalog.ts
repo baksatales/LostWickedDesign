@@ -59,5 +59,9 @@ export function mapProduct(row: Record<string, unknown>, sample = false) {
     category: "Handmade", material: String(row.material ?? ""), description: String(row.story ?? ""),
     dispatchDays: Number(row.dispatch_days), stock: Number(row.stock), sample,
     status: String(row.status), reviewNote: String(row.review_note ?? ""),
+    ...(row.made_to_order === undefined ? {} : { madeToOrder: Boolean(row.made_to_order) }),
+    ...(Array.isArray(row.feels) ? { feels: (row.feels as unknown[]).map(String) } : {}),
+    ...(Array.isArray(row.occasions) ? { occasions: (row.occasions as unknown[]).map(String) } : {}),
+    ...(Array.isArray(row.recipients) ? { recipients: (row.recipients as unknown[]).map(String) } : {}),
   };
 }

@@ -131,6 +131,46 @@ export interface MakerPayoutAccountInput {
   razorpayAccountId: string;
 }
 
+export interface SalesAddressInput {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  fullName: string;
+  /** @pattern ^[6-9][0-9]{9}$ */
+  phone: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  house: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  road: string;
+  /** @pattern ^[1-9][0-9]{5}$ */
+  pincode: string;
+  /** @maxLength 80 */
+  city?: string;
+}
+
+export interface SalesAddress {
+  id: string;
+  fullName: string;
+  phone: string;
+  house: string;
+  road: string;
+  pincode: string;
+  city: string;
+  state: string;
+  isDefault: boolean;
+}
+
+export interface SalesAddresses {
+  addresses: SalesAddress[];
+}
+
 export interface SalesUnavailable {
   error: string;
 }
@@ -697,6 +737,10 @@ export interface Product {
   sample: boolean;
   status?: string;
   reviewNote?: string;
+  madeToOrder?: boolean;
+  feels?: string[];
+  occasions?: string[];
+  recipients?: string[];
 }
 
 export interface Catalog {

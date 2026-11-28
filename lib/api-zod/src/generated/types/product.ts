@@ -21,4 +21,8 @@ export interface Product {
   sample: boolean;
   status?: string;
   reviewNote?: string;
+  madeToOrder?: boolean;
+  feels?: string[];
+  occasions?: string[];
+  recipients?: string[];
 }

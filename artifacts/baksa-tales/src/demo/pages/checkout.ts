@@ -5,12 +5,16 @@ import {
 } from '../store';
 import { stateFromPincode } from '../domain';
 import { SAMPLE_SESSION_KEY } from '../SampleAccount';
+import { isLiveMode } from '../live';
+import { hydrateLiveCheckout } from './live-checkout';
 
 interface SampleSessionResponse { token: string; role: string; displayName: string }
 interface SampleCheckoutResponse { sample: true; orderId: string; reference: string; itemsPaise: number; discountPaise: number; couponCode: string | null; shippingPaise: number; totalPaise: number; message: string }
 const CHECKOUT_KEY = 'baksa-sample-checkout-idempotency';
 
 export function hydrateCheckout(ctx: Ctx) {
+  // Real accounts, stock and Razorpay once sales are enabled; sample flow otherwise.
+  if (isLiveMode()) { hydrateLiveCheckout(ctx); return; }
   const { root } = ctx;
   const h1 = $(root, 'section h1'); const panel = h1?.parentElement as HTMLElement | null;
   const aside = $(root, 'aside[aria-label="Order summary"]');

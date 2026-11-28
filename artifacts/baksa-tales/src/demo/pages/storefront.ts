@@ -8,6 +8,8 @@ import { canDeliver, stateFromPincode, type FinderAnswers, type NeedBy } from '.
 import type { DemoProduct } from '../catalog';
 import { requestOpenBea } from '../BeaPopover';
 import { sampleApi, submitSampleCorporateEnquiry } from '../sample-api';
+import { isLiveMode } from '../live';
+import { hydrateLiveShop } from './live-shop';
 
 /** POST a vendor application to Supabase. Called from hydrateSell. */
 async function submitVendorApplication(supabaseUrl: string, anonKey: string, sessionToken: string, fields: {
@@ -81,6 +83,7 @@ export function hydrateMain(ctx: Ctx) {
 
 /* ------------------------------------------------------------------ Shop */
 export function hydrateShop(ctx: Ctx) {
+  if (isLiveMode()) { hydrateLiveShop(ctx); return; }
   const { root } = ctx;
   const filters = $(root, 'section[aria-label="Filters"]');
   if (!filters) return;
@@ -223,8 +226,11 @@ export function hydrateShop(ctx: Ctx) {
 export function hydrateProduct(ctx: Ctx) {
   const { root } = ctx;
   const s0 = getState();
-  const p = productBySlug(s0, ctx.params.slug ?? 'blue-lotus-pond') ?? productBySlug(s0, 'blue-lotus-pond')!;
-  const m = makerById(s0, p.makerId)!;
+  const found = productBySlug(s0, ctx.params.slug ?? 'blue-lotus-pond') ?? productBySlug(s0, 'blue-lotus-pond');
+  const foundMaker = found ? makerById(s0, found.makerId) : undefined;
+  // In live mode the sample fallback product does not exist: send shoppers to the shop.
+  if (!found || !foundMaker) { ctx.navigate('/shop'); return; }
+  const p = found, m = foundMaker;
   const isSource = p.id === 't-bluelotus';
   const mainImg = $<HTMLImageElement>(root, 'section img');
   const thumbs = $$<HTMLButtonElement>(root, 'button[aria-label^="Photo "]');
@@ -281,7 +287,7 @@ export function hydrateProduct(ctx: Ctx) {
   const minus = $<HTMLButtonElement>(root, 'button[aria-label="One fewer"]');
   const plus = $<HTMLButtonElement>(root, 'button[aria-label="One more"]');
   const qtySpan = minus?.nextElementSibling as HTMLElement | null;
-  const addLink = byText<HTMLAnchorElement>(root, 'a', /^Add to bag, /);
+  const addLink = byText<HTMLAnchorElement>(root, 'a', /^Add to bag(,|$)/);
   const wishBtn = $<HTMLButtonElement>(root, 'button[aria-label="Save to wishlist"]');
   tid(minus, 'button-qty-minus'); tid(plus, 'button-qty-plus'); tid(qtySpan, 'text-qty'); tid(addLink, 'button-add-to-bag'); tid(wishBtn, 'button-save-wishlist');
   let qty = 1;

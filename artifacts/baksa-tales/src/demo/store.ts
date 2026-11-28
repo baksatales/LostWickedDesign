@@ -86,7 +86,9 @@ export const makerByBrand = (s: DemoState, brand: string) => s.makers.find(m => 
 export const productByName = (s: DemoState, name: string) => s.products.find(p => p.name.toLowerCase() === name.trim().toLowerCase());
 export const makerMap = (s: DemoState) => new Map<string, Maker>(s.makers.map(m => [m.id, m]));
 export const liveProducts = (s: DemoState) => s.products.filter(p => p.status === 'live' && makerById(s, p.makerId)?.published);
-export const imgUrl = (key: string) => `${import.meta.env.BASE_URL}approved/images/${key}.webp`;
+// Sample images are keys into the approved image set; live products carry full URLs.
+export const imgUrl = (key: string) => /^(https?:)?\/\//i.test(key) || key.startsWith('/')
+  ? key : `${import.meta.env.BASE_URL}approved/images/${key}.webp`;
 export { slugify };
 
 /* ---------------- bag and wishlist ---------------- */
@@ -494,9 +496,29 @@ function load(): DemoState {
   return createSeedState();
 }
 export function getState(): DemoState { if (!current) current = load(); return current; }
+/* Live mode (real catalogue): only the bag and wishlist are remembered, under a
+   separate key, so real products never leak into the sample data. */
+export const LIVE_KEY = 'baksa-live-bag-v1';
+let liveCatalog = false;
+export function setLiveCatalog(next: DemoState) {
+  liveCatalog = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(LIVE_KEY) ?? 'null') as { bag?: BagLine[]; wishlist?: string[] } | null;
+    if (saved) {
+      const ids = new Set(next.products.map(p => p.id));
+      next = { ...next,
+        bag: (saved.bag ?? []).filter(l => l.kind === 'product' && ids.has(l.id))
+          .map(l => ({ ...l, qty: Math.max(1, Math.min(l.qty, maxQty(next, l.id) || 1)) })),
+        wishlist: (saved.wishlist ?? []).filter(id => ids.has(id)) };
+    }
+  } catch { /* ignore unreadable storage */ }
+  setState(next);
+}
 export function setState(next: DemoState) {
   current = next;
-  if (!hasSupabaseSession()) {
+  if (liveCatalog) {
+    try { localStorage.setItem(LIVE_KEY, JSON.stringify({ bag: next.bag, wishlist: next.wishlist })); } catch { /* ignore */ }
+  } else if (!hasSupabaseSession()) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
   }
   listeners.forEach(l => l());

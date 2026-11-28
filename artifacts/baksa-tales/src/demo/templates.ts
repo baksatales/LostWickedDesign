@@ -12,7 +12,7 @@ export type TemplateName =
   | 'Faqs' | 'Contact' | 'TrackOrder' | 'Shipping' | 'Returns' | 'Terms' | 'Privacy' | 'Cookies' | 'Disclaimer'
   | 'MoodExplorer' | 'MoodHeartGiver' | 'MoodShowstopper' | 'MoodSoulSoother' | 'MoodThoughtfulPlanner'
   | 'GiftingStudio' | 'TheGiftingEdit' | 'DilSeDuniyaTak' | 'KalaSamagam' | 'Makers' | 'BuzzLabClass'
-  | 'Checkout1' | 'Checkout2' | 'Checkout3' | 'Checkout4' | 'SignIn' | 'Search'
+  | 'Checkout1' | 'Checkout2' | 'Checkout3' | 'Checkout4' | 'CheckoutLive' | 'SignIn' | 'Search'
   | 'MakerHome' | 'MakerOrders' | 'MakerProducts' | 'MakerAddProduct' | 'MakerEarnings' | 'MakerGrowth' | 'MakerOpportunities' | 'MakerSettings'
   | 'MakerInsights' | 'MakerBuzzLab' | 'MakerMessages' | 'MakerPageEditor' | 'MakerSignIn' | 'MakerWelcome' | 'MakerMobile'
   | 'AdminOverview' | 'AdminReviews' | 'AdminOrders' | 'AdminEnquiries' | 'AdminAcademy'
@@ -41,7 +41,7 @@ export const PAGE_ROUTES: Record<TemplateName, string> = {
   GiftingStudio: '/gifting-studio', TheGiftingEdit: '/the-gifting-edit',
   DilSeDuniyaTak: '/dil-se-duniya-tak', KalaSamagam: '/kala-samagam',
   Makers: '/makers', BuzzLabClass: '/buzz-lab/class',
-  Checkout1: '/checkout', Checkout2: '/checkout/gift-touches', Checkout3: '/checkout/payment', Checkout4: '/checkout/thank-you',
+  CheckoutLive: '/checkout', Checkout1: '/checkout', Checkout2: '/checkout/gift-touches', Checkout3: '/checkout/payment', Checkout4: '/checkout/thank-you',
   SignIn: '/sign-in', Search: '/search',
   MakerHome: '/maker', MakerOrders: '/maker/orders', MakerProducts: '/maker/products', MakerAddProduct: '/maker/products/new',
   MakerEarnings: '/maker/earnings', MakerGrowth: '/maker/growth', MakerOpportunities: '/maker/opportunities', MakerSettings: '/maker/settings',

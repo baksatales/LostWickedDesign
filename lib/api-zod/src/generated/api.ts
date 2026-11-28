@@ -166,6 +166,56 @@ export const SetMakerPayoutAccountResponse = zod.object({
 })
 
 
+export const GetSalesAddressesResponse = zod.object({
+  "addresses": zod.array(zod.object({
+  "id": zod.string(),
+  "fullName": zod.string(),
+  "phone": zod.string(),
+  "house": zod.string(),
+  "road": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "isDefault": zod.boolean()
+}))
+})
+
+
+export const addSalesAddressBodyFullNameMin = 2;
+export const addSalesAddressBodyFullNameMax = 80;
+
+export const addSalesAddressBodyPhoneRegExp = new RegExp('^[6-9][0-9]{9}$');
+export const addSalesAddressBodyHouseMax = 120;
+
+export const addSalesAddressBodyRoadMax = 160;
+
+export const addSalesAddressBodyPincodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+export const addSalesAddressBodyCityMax = 80;
+
+
+
+export const AddSalesAddressBody = zod.object({
+  "fullName": zod.string().min(addSalesAddressBodyFullNameMin).max(addSalesAddressBodyFullNameMax),
+  "phone": zod.string().regex(addSalesAddressBodyPhoneRegExp),
+  "house": zod.string().min(1).max(addSalesAddressBodyHouseMax),
+  "road": zod.string().min(1).max(addSalesAddressBodyRoadMax),
+  "pincode": zod.string().regex(addSalesAddressBodyPincodeRegExp),
+  "city": zod.string().max(addSalesAddressBodyCityMax).optional()
+})
+
+export const AddSalesAddressResponse = zod.object({
+  "id": zod.string(),
+  "fullName": zod.string(),
+  "phone": zod.string(),
+  "house": zod.string(),
+  "road": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "isDefault": zod.boolean()
+})
+
+
 export const GetSalesOrdersResponse = zod.object({
   "environment": zod.enum(['development']),
   "orders": zod.array(zod.object({
@@ -1945,7 +1995,11 @@ export const GetCatalogResponse = zod.object({
   "stock": zod.number().int(),
   "sample": zod.boolean(),
   "status": zod.string().optional(),
-  "reviewNote": zod.string().optional()
+  "reviewNote": zod.string().optional(),
+  "madeToOrder": zod.boolean().optional(),
+  "feels": zod.array(zod.string()).optional(),
+  "occasions": zod.array(zod.string()).optional(),
+  "recipients": zod.array(zod.string()).optional()
 })),
   "makers": zod.array(zod.object({
   "id": zod.string(),
@@ -2005,7 +2059,11 @@ export const FindGiftsResponse = zod.object({
   "stock": zod.number().int(),
   "sample": zod.boolean(),
   "status": zod.string().optional(),
-  "reviewNote": zod.string().optional()
+  "reviewNote": zod.string().optional(),
+  "madeToOrder": zod.boolean().optional(),
+  "feels": zod.array(zod.string()).optional(),
+  "occasions": zod.array(zod.string()).optional(),
+  "recipients": zod.array(zod.string()).optional()
 }),
   "reason": zod.string()
 })),
@@ -2140,7 +2198,11 @@ export const GetWorkspaceResponse = zod.object({
   "stock": zod.number().int(),
   "sample": zod.boolean(),
   "status": zod.string().optional(),
-  "reviewNote": zod.string().optional()
+  "reviewNote": zod.string().optional(),
+  "madeToOrder": zod.boolean().optional(),
+  "feels": zod.array(zod.string()).optional(),
+  "occasions": zod.array(zod.string()).optional(),
+  "recipients": zod.array(zod.string()).optional()
 })),
   "ordersCount": zod.number().int(),
   "applicationsCount": zod.number().int(),
