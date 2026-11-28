@@ -11,6 +11,7 @@ import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMa
 import { hydrateCheckout } from './pages/checkout';
 import { hydrateAdminSales } from './pages/admin-sales';
 import { hydrateAdminOrdersLive } from './pages/admin-orders';
+import { wireProductCardLinks } from './product-links';
 import { hydrateMakerAddProduct, hydrateMakerBuzzLab, hydrateMakerEarnings, hydrateMakerGrowth, hydrateMakerHome, hydrateMakerInsights, hydrateMakerMessages, hydrateMakerOpportunities, hydrateMakerOrders, hydrateMakerPageEditor, hydrateMakerProducts, hydrateMakerSettings } from './pages/maker';
 import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdminCustomers, hydrateAdminDev, hydrateAdminEnquiries, hydrateAdminJournalCategories, hydrateAdminJournalEditor, hydrateAdminLaunch, hydrateAdminMakers, hydrateAdminMedia, hydrateAdminOrders, hydrateAdminOverview, hydrateAdminPayouts, hydrateAdminProducts, hydrateAdminReviews, hydrateAdminSettings, hydrateAdminTabs, hydrateAdminTeam, hydrateAdminVendorApplications } from './pages/admin';
 import InformationDialog, { openDemoInformation } from './InformationDialog';
@@ -60,6 +61,9 @@ interface RouteDef { tpl: TemplateName; kind: Kind; hydrate?: (c: Ctx) => void; 
 interface RouteDef { tpl: TemplateName; kind: Kind; hydrate?: (c: Ctx) => void; params?: Record<string, string> }
 
 interface RouteDef { tpl: TemplateName; kind: Kind; hydrate?: (c: Ctx) => void; params?: Record<string, string> }
+
+/** The private maker portal (/maker, /maker/...), not the public /makers pages. */
+const isMakerPortal = (p: string) => p === '/maker' || p.startsWith('/maker/');
 
 function resolve(path: string): RouteDef | null {
   const p = path.replace(/\/+$/, '') || '/';
@@ -188,7 +192,7 @@ function resolve(path: string): RouteDef | null {
   // Checkout1-4 designs remain static mock-ups in sample mode.
   if (p === '/checkout' && isLiveMode()) return { tpl: 'CheckoutLive', kind: 'none', hydrate: hydrateCheckout };
   if (fixed[p]) return fixed[p];
-  const m = p.match(/^\/product\/([^/]+)$/);
+  const m = p.match(/^\/(?:product|shop)\/([^/]+)$/);
   if (m) return { tpl: 'Product', kind: 'store', hydrate: hydrateProduct, params: { slug: decodeURIComponent(m[1]) } };
   const mk = p.match(/^\/makers\/([^/]+)$/);
   if (mk) return { tpl: 'Maker', kind: 'store', hydrate: hydrateMakerStory, params: { slug: decodeURIComponent(mk[1]) } };
@@ -642,7 +646,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       if (!hasSession) { navRef.current('/admin/sign-in'); return; }
     }
     // Guard all maker routes (except sign-in and welcome) behind a session check.
-    const isMakerRoute = path.startsWith('/maker') && path !== '/maker/sign-in' && path !== '/maker/welcome';
+    const isMakerRoute = isMakerPortal(path) && path !== '/maker/sign-in' && path !== '/maker/welcome';
     if (isMakerRoute) {
       const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
       let hasSession = false;
@@ -659,7 +663,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     root.innerHTML = '';
     Array.from(parsed.body.childNodes).forEach(n => root.appendChild(n));
     const normPath = path.replace(/\/+$/, '') || '/';
-    const isPortal = path.startsWith('/admin') || path.startsWith('/maker') || path.startsWith('/studio');
+    const isPortal = path.startsWith('/admin') || isMakerPortal(path) || path.startsWith('/studio');
     if (!path.startsWith('/design') && normPath !== '/' && !isPortal) {
       root.querySelectorAll('footer').forEach(footer => footer.remove());
       root.querySelectorAll('header').forEach(header => header.remove());
@@ -728,6 +732,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         route.hydrate?.(ctx);
       }
     } catch (e) { console.error('hydrate failed', route.tpl, e); }
+    // Placeholder "/shop/[product]" card links → the real product (or the shop).
+    try { wireProductCardLinks(root); } catch (e) { console.error('product links failed', e); }
     const sourceTitle = rawTemplate(route.tpl).match(/<title>([\s\S]*?)<\/title>/i)?.[1];
     const parsedTitle = sourceTitle ? new DOMParser().parseFromString(sourceTitle, 'text/html').body.textContent || 'Baksa Tales' : 'Baksa Tales';
     document.title = route.tpl === 'Finder' ? 'Bea · Gifting Concierge' : route.tpl === 'Results' ? "Bea's Gift Picks" : parsedTitle;
@@ -1191,14 +1197,14 @@ function ApprovedRoutes() {
   }
   return (
     <div className="bt-site-theme" style={publicTheme} {...siteThemeAttributes(siteDocument, siteSettingsActive)}>
-      {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
+      {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
       <TemplatePage key={`${pageLocation}:${live ? 'live' : 'sample'}`} path={pageLocation} search={directBea ? '' : search} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
-      {!pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <BagDrawer />}
-      {!pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <BeaWidget autoOpenKey={autoOpenKey} autoOpenDetail={autoOpenDetail} />}
+      {!pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <BagDrawer />}
+      {!pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <BeaWidget autoOpenKey={autoOpenKey} autoOpenDetail={autoOpenDetail} />}
       <InformationDialog />
       <WelcomePopup location={location} />
-      {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && !live && <SampleNote inline />}
-      {pageLocation !== '/' && !pageLocation.startsWith('/design') && !pageLocation.startsWith('/admin') && !pageLocation.startsWith('/maker') && !pageLocation.startsWith('/studio') && <PublicFooter navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
+      {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && !live && <SampleNote inline />}
+      {pageLocation !== '/' && !pageLocation.startsWith('/design') && !pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <PublicFooter navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
     </div>
   );
 }
