@@ -43,8 +43,12 @@ import type {
   Receipt,
   ReviewInput,
   Runtime,
+  SalesCheckoutInput,
+  SalesCheckoutStart,
   SalesFulfilmentInput,
   SalesOrders,
+  SalesPaymentState,
+  SalesPaymentVerification,
   SalesQuote,
   SalesQuoteInput,
   SalesReadiness,
@@ -327,7 +331,7 @@ export const getStartSalesCheckoutUrl = () => {
   return `/api/sales/checkouts`
 }
 
-export const startSalesCheckout = async (salesQuoteInput: SalesQuoteInput, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+export const startSalesCheckout = async (salesCheckoutInput: SalesCheckoutInput, options?: Parameters<typeof customFetch>[1]): Promise<SalesCheckoutStart> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -343,12 +347,12 @@ export const startSalesCheckout = async (salesQuoteInput: SalesQuoteInput, optio
     }
     return headers;
   };
-return customFetch<unknown>(getStartSalesCheckoutUrl(),
+return customFetch<SalesCheckoutStart>(getStartSalesCheckoutUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(salesQuoteInput)
+    body: JSON.stringify(salesCheckoutInput)
   }
 );}
 
@@ -386,9 +390,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type StartSalesCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof startSalesCheckout>>>
-    export type StartSalesCheckoutMutationBody = BodyType<SalesQuoteInput>
+    export type StartSalesCheckoutMutationBody = BodyType<SalesCheckoutInput>
     export type StartSalesCheckoutMutationError = ErrorType<SalesUnavailable>
-    export type StartSalesCheckoutMutationVariables = {data: BodyType<SalesQuoteInput>}
+    export type StartSalesCheckoutMutationVariables = {data: BodyType<SalesCheckoutInput>}
 
     export const useStartSalesCheckout = <TError = ErrorType<SalesUnavailable>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startSalesCheckout>>, TError,StartSalesCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -399,6 +403,252 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getStartSalesCheckoutMutationOptions(options), queryClient);
+    }
+
+export const getGetSalesCheckoutUrl = (id: string,) => {
+
+
+
+
+  return `/api/sales/checkouts/${id}`
+}
+
+export const getSalesCheckout = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<SalesPaymentState> => {
+
+  return customFetch<SalesPaymentState>(getGetSalesCheckoutUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesCheckoutQueryKey = (id: string,) => {
+    return [
+    `/api/sales/checkouts/${id}`
+    ] as const;
+    }
+
+
+export const getGetSalesCheckoutQueryOptions = <TData = Awaited<ReturnType<typeof getSalesCheckout>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesCheckout>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesCheckoutQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesCheckout>>> = ({ signal }) => getSalesCheckout(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesCheckout>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesCheckoutQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesCheckout>>>
+export type GetSalesCheckoutQueryError = ErrorType<unknown>
+
+
+export function useGetSalesCheckout<TData = Awaited<ReturnType<typeof getSalesCheckout>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesCheckout>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesCheckout>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesCheckout>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesCheckout<TData = Awaited<ReturnType<typeof getSalesCheckout>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesCheckout>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesCheckout>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesCheckout>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesCheckout<TData = Awaited<ReturnType<typeof getSalesCheckout>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesCheckout>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetSalesCheckout<TData = Awaited<ReturnType<typeof getSalesCheckout>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesCheckout>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSalesCheckoutQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getVerifySalesPaymentUrl = (id: string,) => {
+
+
+
+
+  return `/api/sales/checkouts/${id}/verify`
+}
+
+export const verifySalesPayment = async (id: string,
+    salesPaymentVerification: SalesPaymentVerification, options?: Parameters<typeof customFetch>[1]): Promise<SalesPaymentState> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SalesPaymentState>(getVerifySalesPaymentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(salesPaymentVerification)
+  }
+);}
+
+
+
+
+
+export const getVerifySalesPaymentMutationKey = () => ['verifySalesPayment'] as const;
+
+export const getVerifySalesPaymentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifySalesPayment>>, TError,VerifySalesPaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifySalesPayment>>, TError,VerifySalesPaymentMutationVariables, TContext> => {
+
+const mutationKey = getVerifySalesPaymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifySalesPayment>>, VerifySalesPaymentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  verifySalesPayment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifySalesPaymentMutationResult = NonNullable<Awaited<ReturnType<typeof verifySalesPayment>>>
+    export type VerifySalesPaymentMutationBody = BodyType<SalesPaymentVerification>
+    export type VerifySalesPaymentMutationError = ErrorType<unknown>
+    export type VerifySalesPaymentMutationVariables = {id: string;data: BodyType<SalesPaymentVerification>}
+
+    export const useVerifySalesPayment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifySalesPayment>>, TError,VerifySalesPaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof verifySalesPayment>>,
+        TError,
+        VerifySalesPaymentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVerifySalesPaymentMutationOptions(options), queryClient);
+    }
+
+export const getCancelSalesCheckoutUrl = (id: string,) => {
+
+
+
+
+  return `/api/sales/checkouts/${id}/cancel`
+}
+
+export const cancelSalesCheckout = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Receipt> => {
+
+  return customFetch<Receipt>(getCancelSalesCheckoutUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelSalesCheckoutMutationKey = () => ['cancelSalesCheckout'] as const;
+
+export const getCancelSalesCheckoutMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSalesCheckout>>, TError,CancelSalesCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelSalesCheckout>>, TError,CancelSalesCheckoutMutationVariables, TContext> => {
+
+const mutationKey = getCancelSalesCheckoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelSalesCheckout>>, CancelSalesCheckoutMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  cancelSalesCheckout(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelSalesCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof cancelSalesCheckout>>>
+
+    export type CancelSalesCheckoutMutationError = ErrorType<unknown>
+    export type CancelSalesCheckoutMutationVariables = {id: string}
+
+    export const useCancelSalesCheckout = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSalesCheckout>>, TError,CancelSalesCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelSalesCheckout>>,
+        TError,
+        CancelSalesCheckoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelSalesCheckoutMutationOptions(options), queryClient);
     }
 
 export const getGetSalesOrdersUrl = () => {

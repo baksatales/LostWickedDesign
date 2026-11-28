@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
+import { razorpayWebhook } from "./routes/payments-webhook";
 import { logger } from "./lib/logger";
 import { HttpError } from "./lib/supabase";
 
@@ -35,6 +36,10 @@ const allowedOrigins = process.env["CORS_ORIGIN"]
   ? process.env["CORS_ORIGIN"].split(",").map(o => o.trim())
   : false;
 app.use(cors({ origin: allowedOrigins }));
+// Razorpay signs the exact raw bytes, so this route must see the body before JSON parsing.
+app.post("/api/payments/razorpay/webhook", express.raw({ type: () => true, limit: "1mb" }), (req, res, next) => {
+  razorpayWebhook(req, res).catch(next);
+});
 app.use(express.json({ limit: "220kb" }));
 app.use(express.urlencoded({ extended: true, limit: "100kb" }));
 

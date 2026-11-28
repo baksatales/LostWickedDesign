@@ -17,7 +17,7 @@ export const GetSalesReadinessResponse = zod.object({
   "developmentAuthorized": zod.boolean(),
   "schemaReady": zod.boolean(),
   "approvedProducts": zod.number().int().min(getSalesReadinessResponseApprovedProductsMin),
-  "provider": zod.enum(['not_connected']),
+  "provider": zod.enum(['not_connected', 'razorpay_test', 'razorpay_live']),
   "blockers": zod.array(zod.string())
 })
 
@@ -63,6 +63,8 @@ export const startSalesCheckoutBodyLinesItemQuantityMax = 50;
 
 export const startSalesCheckoutBodyLinesMax = 50;
 
+export const startSalesCheckoutBodyGiftNoteMax = 1000;
+
 
 
 export const StartSalesCheckoutBody = zod.object({
@@ -70,10 +72,65 @@ export const StartSalesCheckoutBody = zod.object({
   "lines": zod.array(zod.object({
   "productId": zod.string().uuid(),
   "quantity": zod.number().int().min(1).max(startSalesCheckoutBodyLinesItemQuantityMax)
-})).min(1).max(startSalesCheckoutBodyLinesMax)
+})).min(1).max(startSalesCheckoutBodyLinesMax),
+  "idempotencyKey": zod.string().uuid(),
+  "giftNote": zod.string().max(startSalesCheckoutBodyGiftNoteMax).optional()
 })
 
-export const StartSalesCheckoutResponse = zod.void()
+
+
+
+export const StartSalesCheckoutResponse = zod.object({
+  "checkoutId": zod.string(),
+  "razorpayOrderId": zod.string(),
+  "amountPaise": zod.number().int().min(1),
+  "currency": zod.enum(['INR']),
+  "keyId": zod.string(),
+  "expiresAt": zod.string()
+})
+
+
+export const GetSalesCheckoutParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetSalesCheckoutResponse = zod.object({
+  "checkoutId": zod.string(),
+  "paymentStatus": zod.enum(['pending', 'paid', 'failed', 'refunded', 'refund_pending']),
+  "message": zod.string()
+})
+
+
+export const VerifySalesPaymentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const verifySalesPaymentBodyRazorpayOrderIdRegExp = new RegExp('^order_[A-Za-z0-9]{6,40}$');
+export const verifySalesPaymentBodyRazorpayPaymentIdRegExp = new RegExp('^pay_[A-Za-z0-9]{6,40}$');
+export const verifySalesPaymentBodyRazorpaySignatureRegExp = new RegExp('^[0-9a-fA-F]{64}$');
+
+
+export const VerifySalesPaymentBody = zod.object({
+  "razorpayOrderId": zod.string().regex(verifySalesPaymentBodyRazorpayOrderIdRegExp),
+  "razorpayPaymentId": zod.string().regex(verifySalesPaymentBodyRazorpayPaymentIdRegExp),
+  "razorpaySignature": zod.string().regex(verifySalesPaymentBodyRazorpaySignatureRegExp)
+})
+
+export const VerifySalesPaymentResponse = zod.object({
+  "checkoutId": zod.string(),
+  "paymentStatus": zod.enum(['pending', 'paid', 'failed', 'refunded', 'refund_pending']),
+  "message": zod.string()
+})
+
+
+export const CancelSalesCheckoutParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const CancelSalesCheckoutResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
 
 
 export const GetSalesOrdersResponse = zod.object({

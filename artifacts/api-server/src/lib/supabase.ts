@@ -43,6 +43,27 @@ export function connection(token?: string): SupabaseClient {
     ...(token ? { global: { headers: { Authorization: `Bearer ${token}` } } } : {}),
   });
 }
+/** Server-only privileged key, used solely for signature-verified payment
+ * confirmation. It is never returned by any endpoint or sent to a browser. */
+function serviceKey(): string | null {
+  const key = (process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "").trim();
+  if (key.startsWith("sb_secret_")) return key;
+  if (key.split(".").length === 3) {
+    try {
+      const claims = JSON.parse(Buffer.from(key.split(".")[1]!, "base64url").toString("utf8")) as { role?: string };
+      if (claims.role === "service_role") return key;
+    } catch { /* invalid */ }
+  }
+  return null;
+}
+export function serviceConfigured(): boolean {
+  return !!serviceKey() && configuredValues().urlValid;
+}
+export function serviceConnection(): SupabaseClient {
+  const key = serviceKey(), { url, urlValid } = configuredValues();
+  if (!key || !urlValid) throw new HttpError(503, "Payments are not configured on the server. Nothing was charged or saved.");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
 export async function securityReady() {
   const { url, anon } = publicConfig();
   if (!url || !anon) return false;

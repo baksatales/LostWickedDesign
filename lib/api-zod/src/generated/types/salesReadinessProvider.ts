@@ -11,4 +11,6 @@ export type SalesReadinessProvider = typeof SalesReadinessProvider[keyof typeof 
 
 export const SalesReadinessProvider = {
   not_connected: 'not_connected',
+  razorpay_test: 'razorpay_test',
+  razorpay_live: 'razorpay_live',
 } as const;

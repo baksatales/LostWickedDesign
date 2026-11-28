@@ -10,6 +10,8 @@ export type SalesReadinessProvider = typeof SalesReadinessProvider[keyof typeof 
 
 export const SalesReadinessProvider = {
   not_connected: 'not_connected',
+  razorpay_test: 'razorpay_test',
+  razorpay_live: 'razorpay_live',
 } as const;
 
 export interface SalesReadiness {
@@ -57,6 +59,61 @@ export interface SalesQuote {
   /** @minimum 0 */
   totalPaise: number;
   lines: SalesQuoteLine[];
+}
+
+export interface SalesCheckoutInput {
+  addressId: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  lines: SalesLineInput[];
+  idempotencyKey: string;
+  /** @maxLength 1000 */
+  giftNote?: string;
+}
+
+export type SalesCheckoutStartCurrency = typeof SalesCheckoutStartCurrency[keyof typeof SalesCheckoutStartCurrency];
+
+
+export const SalesCheckoutStartCurrency = {
+  INR: 'INR',
+} as const;
+
+export interface SalesCheckoutStart {
+  checkoutId: string;
+  razorpayOrderId: string;
+  /** @minimum 1 */
+  amountPaise: number;
+  currency: SalesCheckoutStartCurrency;
+  keyId: string;
+  expiresAt: string;
+}
+
+export interface SalesPaymentVerification {
+  /** @pattern ^order_[A-Za-z0-9]{6,40}$ */
+  razorpayOrderId: string;
+  /** @pattern ^pay_[A-Za-z0-9]{6,40}$ */
+  razorpayPaymentId: string;
+  /** @pattern ^[0-9a-fA-F]{64}$ */
+  razorpaySignature: string;
+}
+
+export type SalesPaymentStatePaymentStatus = typeof SalesPaymentStatePaymentStatus[keyof typeof SalesPaymentStatePaymentStatus];
+
+
+export const SalesPaymentStatePaymentStatus = {
+  pending: 'pending',
+  paid: 'paid',
+  failed: 'failed',
+  refunded: 'refunded',
+  refund_pending: 'refund_pending',
+} as const;
+
+export interface SalesPaymentState {
+  checkoutId: string;
+  paymentStatus: SalesPaymentStatePaymentStatus;
+  message: string;
 }
 
 export interface SalesUnavailable {

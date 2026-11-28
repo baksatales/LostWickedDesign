@@ -51,7 +51,11 @@ it("never enables checkout from ready schema or client-supplied paid assertions"
   state.authorized = true;
   expect(await (await call("/readiness")).json()).toMatchObject({ checkoutEnabled: false, schemaReady: true });
   state.rpc.mockClear();
-  const result = await call("/checkouts", "POST", { ...quote, paid: true, totalPaise: 1 });
+  const key = "20000000-0000-4000-8000-000000000900";
+  // Browser payment/price assertions are rejected outright.
+  expect((await call("/checkouts", "POST", { ...quote, idempotencyKey: key, paid: true, totalPaise: 1 })).status).toBe(400);
+  // A valid request still creates nothing while Razorpay is not configured.
+  const result = await call("/checkouts", "POST", { ...quote, idempotencyKey: key });
   expect(result.status).toBe(503);
   expect((await result.json()).error).toContain("No reservation, order or charge");
   expect(state.rpc).not.toHaveBeenCalled();

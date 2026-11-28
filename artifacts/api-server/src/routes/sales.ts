@@ -3,8 +3,16 @@ import { rateLimit } from "express-rate-limit";
 import {
   GetSalesReadinessResponse, GetSalesOrdersResponse, QuoteSalesOrderBody,
   QuoteSalesOrderResponse, UpdateSalesOrderBody, UpdateSalesOrderParams,
+  StartSalesCheckoutBody, StartSalesCheckoutResponse, GetSalesCheckoutParams, GetSalesCheckoutResponse,
+  VerifySalesPaymentParams, VerifySalesPaymentBody, VerifySalesPaymentResponse,
+  CancelSalesCheckoutParams, CancelSalesCheckoutResponse,
 } from "@workspace/api-zod";
-import { identity, safeConnection, salesDevelopmentAuthorized, HttpError } from "../lib/supabase";
+import {
+  identity, safeConnection, salesDevelopmentAuthorized, serviceConfigured, serviceConnection, HttpError,
+} from "../lib/supabase";
+import { createOrder, razorpayConfig, verifyCheckoutSignature, RazorpayError, type RazorpayConfig } from "../lib/razorpay";
+import { settlePayment } from "../lib/payments";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 router.use("/sales", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
@@ -31,9 +39,28 @@ async function salesIdentity(req: Request, adminOnly = false) {
   if (adminOnly && !account.roles.includes("admin")) throw new HttpError(403, "Only the verified Baksa operator can access sales operations.");
   return account;
 }
+/** Razorpay keys and the server-only Supabase key, or null. */
+function paymentsConfig(): RazorpayConfig | null {
+  const cfg = razorpayConfig();
+  return cfg && serviceConfigured() ? cfg : null;
+}
+function paymentsRequired(): RazorpayConfig {
+  const cfg = paymentsConfig();
+  if (!cfg) throw new HttpError(503, "Payments are not configured yet. No reservation, order or charge was created.");
+  return cfg;
+}
+function providerError(error: unknown): never {
+  if (error instanceof HttpError) throw error;
+  if (error instanceof RazorpayError) {
+    logger.error({ status: error.status, code: error.code }, "Razorpay request failed");
+    throw new HttpError(502, "The payment service did not respond as expected. You have not been charged twice; please try again.");
+  }
+  throw error;
+}
 router.get("/sales/readiness", async (_req, res): Promise<void> => {
   const developmentAuthorized = salesDevelopmentAuthorized();
-  let schemaReady = false, approvedProducts = 0;
+  const payments = paymentsConfig();
+  let schemaReady = false, approvedProducts = 0, reservationsEnabled = false, shippingConfigured = false;
   const blockers: string[] = [];
   if (!developmentAuthorized) blockers.push("Confirm and authorize the exact development Supabase project. Connection settings alone are not authorization.");
   else {
@@ -44,17 +71,22 @@ router.get("/sales/readiness", async (_req, res): Promise<void> => {
       else {
         schemaReady = true;
         approvedProducts = Number(result.data.approvedProducts) || 0;
-        if (!result.data.shippingConfigured) blockers.push("Confirm shipping prices and the free-delivery threshold.");
+        reservationsEnabled = result.data.reservationsEnabled === true;
+        shippingConfigured = result.data.shippingConfigured === true;
+        if (!shippingConfigured) blockers.push("Confirm shipping prices and the free-delivery threshold.");
+        if (!reservationsEnabled) blockers.push("Enable stock reservations in the sales policy once testing is approved.");
         if (!approvedProducts) blockers.push("Approve real launch product facts, prices and inventory. Sample listings are not approved stock.");
       }
     } catch {
       blockers.push("The development database connection or security revision could not be verified.");
     }
   }
-  blockers.push("Select and connect the payment provider; verify its test checkout, signed notifications, failures and refunds.");
-  blockers.push("Verify the first operator account and the real buyer-to-fulfilment journey before launch.");
+  if (!payments) blockers.push("Add the Razorpay key id, key secret, webhook secret and the server-only Supabase service key.");
+  const checkoutEnabled = developmentAuthorized && schemaReady && approvedProducts > 0 && reservationsEnabled
+    && shippingConfigured && !!payments;
   res.json(GetSalesReadinessResponse.parse({
-    checkoutEnabled: false, developmentAuthorized, schemaReady, approvedProducts, provider: "not_connected", blockers,
+    checkoutEnabled, developmentAuthorized, schemaReady, approvedProducts,
+    provider: payments ? `razorpay_${payments.mode}` : "not_connected", blockers,
   }));
 });
 router.post("/sales/quote", writes, async (req, res): Promise<void> => {
@@ -69,10 +101,99 @@ router.post("/sales/quote", writes, async (req, res): Promise<void> => {
   rpcError(error);
   res.json(QuoteSalesOrderResponse.parse(data));
 });
+const CHECKOUT_KEYS = ["lines", "addressId", "idempotencyKey", "giftNote"];
+const paymentMessages: Record<string, string> = {
+  paid: "Payment received. Your order is confirmed.",
+  pending: "We are waiting for Razorpay to confirm your payment. Please do not pay again.",
+  failed: "The payment did not go through. You have not been charged.",
+  refunded: "This payment has been refunded.",
+  refund_pending: "We could not complete this order, so a full refund has been started. It usually reaches you in 5-7 working days.",
+};
+function paymentState(checkoutId: string, status: string, providerStatus?: string) {
+  const paymentStatus = status === "paid" ? "paid"
+    : status === "refunded" ? "refunded"
+    : providerStatus === "refund_required" ? "refund_pending"
+    : status === "failed" ? "failed" : "pending";
+  return { checkoutId, paymentStatus, message: paymentMessages[paymentStatus]! };
+}
+// Reserve stock (15 minutes) and bind one Razorpay order for the server-priced total.
 router.post("/sales/checkouts", writes, async (req, res): Promise<void> => {
-  await salesIdentity(req);
-  // Deliberately no reservation or insert: there is no selected payment adapter.
-  throw new HttpError(503, "Payment is not connected. No reservation, order or charge was created. A sample checkout is not a purchase.");
+  const { db, user } = await salesIdentity(req);
+  const parsed = StartSalesCheckoutBody.safeParse(req.body);
+  if (!parsed.success || Object.keys(req.body).some(key => !CHECKOUT_KEYS.includes(key)) ||
+    req.body.lines.some((line: Record<string, unknown>) => Object.keys(line).some(key => !["productId", "quantity"].includes(key)))) {
+    throw new HttpError(400, "Send only product references, whole quantities, your saved address and a request key.");
+  }
+  const cfg = paymentsRequired(); // before reserving, so stock is never held without a way to pay
+  const service = serviceConnection();
+  const reserved = await db.rpc("baksa_sales_reserve", {
+    _lines: parsed.data.lines, _address: parsed.data.addressId, _key: parsed.data.idempotencyKey, _gift_note: parsed.data.giftNote ?? "",
+  });
+  rpcError(reserved.error);
+  const checkoutId = String(reserved.data?.checkoutId ?? "");
+  if (reserved.data?.state !== "reserved" || reserved.data?.paymentStatus !== "pending") {
+    throw new HttpError(409, "This checkout has expired or is already settled. Please start again.");
+  }
+  const prepare = async () => {
+    const result = await service.rpc("baksa_payment_prepare", { _checkout: checkoutId, _user: user.id });
+    rpcError(result.error);
+    return result.data as { totalPaise: number; expiresAt: string; providerOrderId: string | null };
+  };
+  let prep = await prepare();
+  let orderId = prep.providerOrderId;
+  if (!orderId) {
+    const order = await createOrder(cfg, prep.totalPaise, checkoutId, { checkout_id: checkoutId }).catch(providerError);
+    if (order.amount !== prep.totalPaise || order.currency !== "INR") throw new HttpError(502, "The payment order did not match your total. Nothing was charged.");
+    const bind = await service.rpc("baksa_payment_bind", { _checkout: checkoutId, _user: user.id, _provider_order: order.id, _amount: prep.totalPaise });
+    if (bind.error?.code === "40001") { prep = await prepare(); orderId = prep.providerOrderId; } // a parallel request bound first
+    else { rpcError(bind.error); orderId = order.id; }
+  }
+  if (!orderId) throw new HttpError(409, "This checkout changed. Please start again.");
+  res.json(StartSalesCheckoutResponse.parse({
+    checkoutId, razorpayOrderId: orderId, amountPaise: prep.totalPaise, currency: "INR", keyId: cfg.keyId, expiresAt: prep.expiresAt,
+  }));
+});
+router.get("/sales/checkouts/:id", async (req, res): Promise<void> => {
+  const { user } = await salesIdentity(req);
+  const params = GetSalesCheckoutParams.safeParse(req.params);
+  if (!params.success) throw new HttpError(400, "Check the checkout reference.");
+  paymentsRequired();
+  const result = await serviceConnection().rpc("baksa_payment_status", { _checkout: params.data.id, _user: user.id });
+  rpcError(result.error);
+  res.json(GetSalesCheckoutResponse.parse(paymentState(params.data.id, result.data.paymentStatus, result.data.providerStatus)));
+});
+// Razorpay Checkout's success handler posts here. The signature proves the
+// order/payment pair; the payment itself is then re-read from Razorpay.
+router.post("/sales/checkouts/:id/verify", writes, async (req, res): Promise<void> => {
+  const { user } = await salesIdentity(req);
+  const params = VerifySalesPaymentParams.safeParse(req.params);
+  const body = VerifySalesPaymentBody.safeParse(req.body);
+  if (!params.success || !body.success || Object.keys(req.body).some(key =>
+    !["razorpayOrderId", "razorpayPaymentId", "razorpaySignature"].includes(key))) {
+    throw new HttpError(400, "The payment confirmation was incomplete. You have not been charged twice; please contact us if money left your account.");
+  }
+  const cfg = paymentsRequired();
+  const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = body.data;
+  if (!verifyCheckoutSignature(cfg, razorpayOrderId, razorpayPaymentId, razorpaySignature)) {
+    logger.warn({ checkoutId: params.data.id }, "Rejected checkout callback with an invalid signature");
+    throw new HttpError(400, "The payment could not be verified. If money left your account, it will be confirmed or refunded automatically.");
+  }
+  const service = serviceConnection();
+  const owned = await service.rpc("baksa_payment_status", { _checkout: params.data.id, _user: user.id });
+  rpcError(owned.error);
+  if (owned.data?.providerOrderId !== razorpayOrderId) throw new HttpError(400, "This payment does not belong to this checkout.");
+  await settlePayment(cfg, service, razorpayPaymentId).catch(providerError);
+  const after = await service.rpc("baksa_payment_status", { _checkout: params.data.id, _user: user.id });
+  rpcError(after.error);
+  res.json(VerifySalesPaymentResponse.parse(paymentState(params.data.id, after.data.paymentStatus, after.data.providerStatus)));
+});
+router.post("/sales/checkouts/:id/cancel", writes, async (req, res): Promise<void> => {
+  const { db } = await salesIdentity(req);
+  const params = CancelSalesCheckoutParams.safeParse(req.params);
+  if (!params.success) throw new HttpError(400, "Check the checkout reference.");
+  const result = await db.rpc("baksa_sales_cancel", { _checkout: params.data.id });
+  rpcError(result.error);
+  res.json(CancelSalesCheckoutResponse.parse({ id: params.data.id, message: "Checkout cancelled and the items released. Nothing was charged." }));
 });
 router.get("/sales/operator/orders", async (req, res): Promise<void> => {
   const { db } = await salesIdentity(req, true);

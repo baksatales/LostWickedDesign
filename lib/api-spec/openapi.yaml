@@ -41,13 +41,56 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/SalesQuoteInput" }
+            schema: { $ref: "#/components/schemas/SalesCheckoutInput" }
       responses:
+        "200":
+          description: Stock reserved for 15 minutes and a Razorpay order bound to the checkout. Nothing is charged yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesCheckoutStart" }
         "503":
-          description: Payment provider not selected; no order or charge created.
+          description: Payments are not configured; no reservation, order or charge created.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SalesUnavailable" }
+  /sales/checkouts/{id}:
+    get:
+      operationId: getSalesCheckout
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The signed-in buyer's own checkout payment state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesPaymentState" }
+  /sales/checkouts/{id}/verify:
+    post:
+      operationId: verifySalesPayment
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SalesPaymentVerification" }
+      responses:
+        "200":
+          description: Signature verified and the payment re-read from Razorpay before any state change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesPaymentState" }
+  /sales/checkouts/{id}/cancel:
+    post:
+      operationId: cancelSalesCheckout
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Unpaid reservation released.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
   /sales/operator/orders:
     get:
       operationId: getSalesOrders
@@ -1001,7 +1044,7 @@ components:
         developmentAuthorized: { type: boolean }
         schemaReady: { type: boolean }
         approvedProducts: { type: integer, minimum: 0 }
-        provider: { type: string, enum: [not_connected] }
+        provider: { type: string, enum: [not_connected, razorpay_test, razorpay_live] }
         blockers: { type: array, items: { type: string } }
     SalesQuoteInput:
       type: object
@@ -1039,6 +1082,44 @@ components:
         quantity: { type: integer }
         unitPricePaise: { type: integer }
         amountPaise: { type: integer }
+    SalesCheckoutInput:
+      type: object
+      required: [addressId, lines, idempotencyKey]
+      additionalProperties: false
+      properties:
+        addressId: { type: string, format: uuid }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: "#/components/schemas/SalesLineInput" }
+        idempotencyKey: { type: string, format: uuid }
+        giftNote: { type: string, maxLength: 1000 }
+    SalesCheckoutStart:
+      type: object
+      required: [checkoutId, razorpayOrderId, amountPaise, currency, keyId, expiresAt]
+      properties:
+        checkoutId: { type: string }
+        razorpayOrderId: { type: string }
+        amountPaise: { type: integer, minimum: 1 }
+        currency: { type: string, enum: [INR] }
+        keyId: { type: string }
+        expiresAt: { type: string }
+    SalesPaymentVerification:
+      type: object
+      required: [razorpayOrderId, razorpayPaymentId, razorpaySignature]
+      additionalProperties: false
+      properties:
+        razorpayOrderId: { type: string, pattern: "^order_[A-Za-z0-9]{6,40}$" }
+        razorpayPaymentId: { type: string, pattern: "^pay_[A-Za-z0-9]{6,40}$" }
+        razorpaySignature: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
+    SalesPaymentState:
+      type: object
+      required: [checkoutId, paymentStatus, message]
+      properties:
+        checkoutId: { type: string }
+        paymentStatus: { type: string, enum: [pending, paid, failed, refunded, refund_pending] }
+        message: { type: string }
     SalesUnavailable:
       type: object
       required: [error]
