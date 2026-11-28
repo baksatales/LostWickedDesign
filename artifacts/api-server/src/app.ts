@@ -1,4 +1,7 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
@@ -37,6 +40,16 @@ app.use(express.urlencoded({ extended: true, limit: "100kb" }));
 
 app.use("/api", router);
 app.use("/api", (_req, res) => { res.status(404).json({ error: "This action is not available." }); });
+
+// Single-app hosting (e.g. Hostinger): also serve the built storefront when it exists.
+// Override the location with STATIC_DIR; on Replit/Vercel the folder is absent and this is skipped.
+const staticDir = process.env["STATIC_DIR"]
+  ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../baksa-tales/dist/public");
+if (existsSync(path.join(staticDir, "index.html"))) {
+  app.use(express.static(staticDir, { index: false, maxAge: "1h" }));
+  app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => { res.sendFile(path.join(staticDir, "index.html")); });
+  logger.info("Serving storefront from built files");
+}
 app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof HttpError) { res.status(err.status).json({ error: err.message }); return; }
   if ("type" in err && err.type === "entity.too.large") {
