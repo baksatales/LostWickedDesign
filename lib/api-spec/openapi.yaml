@@ -147,6 +147,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminSalesOverview" }
+  /admin/orders:
+    get:
+      operationId: getAdminOrders
+      responses:
+        "200":
+          description: Admin-only. Every order (paid and unpaid) with maker, delivery, payment, payout and recent events.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOrders" }
+  /admin/orders/{id}:
+    patch:
+      operationId: updateAdminOrder
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SalesFulfilmentInput" }
+      responses:
+        "200":
+          description: Fulfilment step saved with an audit event. Delivered starts the return window before the maker payout is released.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
   /admin/sales/policy:
     put:
       operationId: setAdminSalesPolicy
@@ -1297,6 +1322,11 @@ components:
         payouts: { type: object, additionalProperties: true }
         payoutIssues: { type: array, items: { type: object, additionalProperties: true } }
         payments: { type: array, items: { type: object, additionalProperties: true } }
+    AdminOrders:
+      type: object
+      required: [orders]
+      properties:
+        orders: { type: array, items: { type: object, additionalProperties: true } }
     AdminSalesPolicyInput:
       type: object
       additionalProperties: false

@@ -205,6 +205,12 @@ export interface AdminSalesOverview {
   payments: AdminSalesOverviewPaymentsItem[];
 }
 
+export type AdminOrdersOrdersItem = { [key: string]: unknown };
+
+export interface AdminOrders {
+  orders: AdminOrdersOrdersItem[];
+}
+
 export interface AdminSalesPolicyInput {
   /**
      * @minimum 0

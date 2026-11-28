@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -194,4 +194,23 @@ it("still sends listings waiting in review through the original review function"
   expect(await one("select baksa_admin_review_listing($1,'changes',$2::jsonb,'Add a plain-background photo') r", [waiting, ALL])).toBe("changes");
   await db.exec("reset role");
   expect((await db.query<{ status: string }>("select status from products where id=$1", [waiting])).rows[0]!.status).toBe("changes");
+});
+
+it("gives the operator every order with maker, payment, payout and fulfilment history", async () => {
+  await as(1);
+  for (const who of [2, 3, "anon"] as const) { await as(who); await fails("select baksa_admin_order_feed()", [], "42501"); }
+  const unpaid = await bound(1, 3, "order_Unpaid00001");
+  await as(1);
+  let feed = await one<Record<string, unknown>[]>("select baksa_admin_order_feed() r");
+  expect(feed).toEqual([expect.objectContaining({ paymentStatus: "pending", maker: "Fixture maker", deliveryName: "Buyer fixture",
+    deliveryCity: "Delhi", quantity: 1, payout: "none", status: "new" })]);
+  await as("service"); await confirm(unpaid.order, "pay_Fixture0001", unpaid.total);
+  await as(1);
+  const orderId = (feed[0] as { id: string }).id;
+  await db.query("select baksa_fulfil_order($1,'packed','','','')", [orderId]);
+  await db.query("select baksa_fulfil_order($1,'dispatched','TRK123','Delhivery','')", [orderId]);
+  feed = await one<Record<string, unknown>[]>("select baksa_admin_order_feed() r");
+  expect(feed[0]).toMatchObject({ paymentStatus: "paid", status: "dispatched", trackingNumber: "TRK123", carrier: "Delhivery",
+    events: [expect.objectContaining({ status: "dispatched" }), expect.objectContaining({ status: "packed" })] });
+  expect(JSON.stringify(feed)).not.toMatch(/buyer@example/);
 });

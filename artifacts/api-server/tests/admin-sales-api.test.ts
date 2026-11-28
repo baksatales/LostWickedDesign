@@ -93,3 +93,25 @@ it("records the five-check review, refusing partial approvals and silent change 
   expect((await call(`/products/${PRODUCT}/review`, "POST", { decision: "changes", gates, note: "Please add a plain-background photo." })).status).toBe(200);
   expect(state.rpc).toHaveBeenLastCalledWith("baksa_admin_review_listing", expect.objectContaining({ _decision: "changes", _note: "Please add a plain-background photo." }));
 });
+
+const ORDER = "20000000-0000-4000-8000-000000000600";
+const orders = (path = "", method = "GET", body?: unknown) =>
+  fetch(base.replace("/admin/sales", "/admin/orders") + path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+it("serves orders to the operator only and validates each fulfilment step", async () => {
+  state.rpc.mockImplementation(async (name: string) => ({ error: null, data: name === "baksa_admin_order_feed" ? [{ id: ORDER, ref: "BT-1001" }] : ORDER }));
+  expect(await (await orders()).json()).toEqual({ orders: [{ id: ORDER, ref: "BT-1001" }] });
+  const step = { status: "dispatched", trackingNumber: "", carrier: "", note: "" };
+  expect((await orders(`/${ORDER}`, "PATCH", step)).status).toBe(400);
+  expect((await orders(`/${ORDER}`, "PATCH", { ...step, status: "problem" })).status).toBe(400);
+  expect((await orders(`/${ORDER}`, "PATCH", { ...step, status: "refunded" })).status).toBe(400);
+  expect(state.rpc).not.toHaveBeenCalledWith("baksa_fulfil_order", expect.anything());
+  const ok = await orders(`/${ORDER}`, "PATCH", { ...step, trackingNumber: " TRK1 ", carrier: "Delhivery" });
+  expect(ok.status).toBe(200);
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_fulfil_order", { _order: ORDER, _status: "dispatched", _tracking: "TRK1", _carrier: "Delhivery", _note: "" });
+  state.rpc.mockResolvedValueOnce({ error: { code: "40001", message: "Payment is not confirmed" }, data: null });
+  const unpaid = await orders(`/${ORDER}`, "PATCH", { ...step, status: "packed" });
+  expect(unpaid.status).toBe(409);
+  expect((await unpaid.json()).error).toContain("not paid");
+  state.role = "maker";
+  expect((await orders()).status).toBe(403);
+});

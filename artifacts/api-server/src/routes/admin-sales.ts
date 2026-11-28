@@ -5,6 +5,7 @@ import {
   ApproveProductForSaleBody, ApproveProductForSaleParams, ApproveProductForSaleResponse,
   WithdrawProductFromSaleParams, WithdrawProductFromSaleResponse,
   ReviewProductListingBody, ReviewProductListingParams, ReviewProductListingResponse,
+  GetAdminOrdersResponse, UpdateAdminOrderBody, UpdateAdminOrderParams, UpdateAdminOrderResponse,
 } from "@workspace/api-zod";
 import { identity, HttpError } from "../lib/supabase";
 import { routeEnabled } from "../lib/razorpay";
@@ -13,7 +14,7 @@ import { salesReadinessReport } from "./sales";
 /** Admin "Sales & payments" endpoints. The database functions check is_admin()
  * themselves; the role check here only gives a clearer message sooner. */
 const router: IRouter = Router();
-router.use("/admin/sales", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+router.use(["/admin/sales", "/admin/orders"], (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 const writes = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false,
   message: { error: "Please wait a moment before trying again." } });
 
@@ -100,5 +101,32 @@ router.post("/admin/sales/products/:id/withdraw", writes, async (req, res): Prom
   const result = await db.rpc("baksa_admin_withdraw_sale", { _product: params.data.id });
   dbError(result.error, "The product could not be taken off sale. Nothing was changed.");
   res.json(WithdrawProductFromSaleResponse.parse({ id: params.data.id, message: "Taken off sale. The listing itself is unchanged." }));
+});
+// ---------- Orders (A.1) ----------
+router.get("/admin/orders", async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const result = await db.rpc("baksa_admin_order_feed");
+  dbError(result.error, "Orders could not be loaded. Has script 014 been run in Supabase?");
+  res.json(GetAdminOrdersResponse.parse({ orders: result.data ?? [] }));
+});
+router.patch("/admin/orders/:id", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const params = UpdateAdminOrderParams.safeParse(req.params);
+  const body = UpdateAdminOrderBody.safeParse(req.body);
+  if (!params.success || !body.success || Object.keys(req.body).some(k => !["status", "trackingNumber", "carrier", "note"].includes(k))) {
+    throw new HttpError(400, "Check the order step, courier, tracking number and note.");
+  }
+  const v = body.data;
+  if (v.status === "dispatched" && (!v.carrier.trim() || !v.trackingNumber.trim())) throw new HttpError(400, "Add the courier and tracking number before marking it dispatched.");
+  if ((v.status === "delayed" || v.status === "problem") && !v.note.trim()) throw new HttpError(400, "Add a note explaining the delay or problem.");
+  const result = await db.rpc("baksa_fulfil_order", {
+    _order: params.data.id, _status: v.status, _tracking: v.trackingNumber.trim(), _carrier: v.carrier.trim(), _note: v.note.trim(),
+  });
+  if (result.error?.code === "40001") throw new HttpError(409, result.error.message === "Payment is not confirmed"
+    ? "This order is not paid, so it cannot be fulfilled." : "That step is not possible from the order's current state. Refresh and try again.");
+  dbError(result.error, "The order could not be updated. Nothing was changed.");
+  const label: Record<string, string> = { packed: "Marked packed.", dispatched: "Marked dispatched with courier and tracking.",
+    delivered: "Marked delivered. The maker's payout releases after the return window.", delayed: "Marked delayed with your note.", problem: "Marked as a problem with your note." };
+  res.json(UpdateAdminOrderResponse.parse({ id: params.data.id, message: label[v.status] }));
 });
 export default router;
