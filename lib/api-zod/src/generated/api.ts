@@ -2332,7 +2332,10 @@ export const GetCatalogResponse = zod.object({
   "madeToOrder": zod.boolean().optional(),
   "feels": zod.array(zod.string()).optional(),
   "occasions": zod.array(zod.string()).optional(),
-  "recipients": zod.array(zod.string()).optional()
+  "recipients": zod.array(zod.string()).optional(),
+  "images": zod.array(zod.string()).optional().describe('All photos in order; the first is the cover.'),
+  "technique": zod.string().optional(),
+  "size": zod.string().optional()
 })),
   "makers": zod.array(zod.object({
   "id": zod.string(),
@@ -2408,7 +2411,10 @@ export const FindGiftsResponse = zod.object({
   "madeToOrder": zod.boolean().optional(),
   "feels": zod.array(zod.string()).optional(),
   "occasions": zod.array(zod.string()).optional(),
-  "recipients": zod.array(zod.string()).optional()
+  "recipients": zod.array(zod.string()).optional(),
+  "images": zod.array(zod.string()).optional().describe('All photos in order; the first is the cover.'),
+  "technique": zod.string().optional(),
+  "size": zod.string().optional()
 }),
   "reason": zod.string()
 })),
@@ -2576,7 +2582,10 @@ export const GetWorkspaceResponse = zod.object({
   "madeToOrder": zod.boolean().optional(),
   "feels": zod.array(zod.string()).optional(),
   "occasions": zod.array(zod.string()).optional(),
-  "recipients": zod.array(zod.string()).optional()
+  "recipients": zod.array(zod.string()).optional(),
+  "images": zod.array(zod.string()).optional().describe('All photos in order; the first is the cover.'),
+  "technique": zod.string().optional(),
+  "size": zod.string().optional()
 })),
   "ordersCount": zod.number().int(),
   "applicationsCount": zod.number().int(),

@@ -80,6 +80,9 @@ export function mapProduct(row: Record<string, unknown>, sample = false) {
   return {
     id: String(row.id), slug: String(row.slug || row.id), makerId: String(row.maker_id),
     name: String(row.name), pricePaise: Number(row.price_paise), image: photo?.url ?? "",
+    images: [...images].sort((a, b) => a.sort - b.sort).map(i => i.url).filter(Boolean).slice(0, 8),
+    ...(typeof row.technique === "string" ? { technique: row.technique } : {}),
+    ...(typeof row.size === "string" ? { size: row.size } : {}),
     category: "Handmade", material: String(row.material ?? ""), description: String(row.story ?? ""),
     dispatchDays: Number(row.dispatch_days), stock: Number(row.stock), sample,
     status: String(row.status), reviewNote: String(row.review_note ?? ""),

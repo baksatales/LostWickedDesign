@@ -1069,6 +1069,10 @@ export interface Product {
   feels?: string[];
   occasions?: string[];
   recipients?: string[];
+  /** All photos in order; the first is the cover. */
+  images?: string[];
+  technique?: string;
+  size?: string;
 }
 
 export interface Catalog {

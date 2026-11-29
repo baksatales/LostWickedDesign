@@ -7,7 +7,7 @@ import { sampleProductStock } from "../lib/sample-accounts";
 import { sampleSubmittedCatalogProducts } from "../lib/sample-maker";
 
 const router: IRouter = Router();
-const publicProductFields = "id,slug,maker_id,name,price_paise,stock,made_to_order,dispatch_days,material,story,status,gst_pct,feels,occasions,recipients,product_images(url,sort)";
+const publicProductFields = "id,slug,maker_id,name,price_paise,stock,made_to_order,dispatch_days,material,technique,size,story,status,gst_pct,feels,occasions,recipients,product_images(url,sort)";
 const publicMakerFields = "id,brand,craft,tagline,story,bio,hero_image_url,gst_registered,state,published,display_name,city,techniques,instagram,olive_green,trusted";
 // Added by migration 017; until it runs, the catalogue is read without them.
 const directoryFields = ",category,spotlight,spotlight_sponsored";

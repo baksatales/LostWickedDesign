@@ -10,6 +10,7 @@ import { requestOpenBea } from '../BeaPopover';
 import { sampleApi, submitSampleCorporateEnquiry } from '../sample-api';
 import { isLiveMode, isLiveSettled } from '../live';
 import { hydrateLiveShop } from './live-shop';
+import { fillProductLive } from './product-live';
 import { fillMakerPageLive, hydrateMakersDirectoryLive } from './makers-live';
 
 /** POST a vendor application to Supabase. Called from hydrateSell. */
@@ -240,13 +241,17 @@ export function hydrateProduct(ctx: Ctx) {
   if (!found || !foundMaker) { ctx.navigate('/shop'); return; }
   const p = found, m = foundMaker;
   const isSource = p.id === 't-bluelotus';
-  const mainImg = $<HTMLImageElement>(root, 'section img');
+  const mainImg = $$<HTMLImageElement>(root, 'section img').find(i => !i.closest('button')) ?? null; // the large photo, not a thumbnail
   const thumbs = $$<HTMLButtonElement>(root, 'button[aria-label^="Photo "]');
   const h1 = $(root, 'h1');
   const priceSpan = h1?.nextElementSibling?.firstElementChild as HTMLElement | null;
   tid(h1, 'text-product-name'); tid(priceSpan, 'text-product-price'); tid(mainImg, 'img-product-main');
 
-  if (!isSource) {
+  if (isLiveMode()) {
+    // Real pieces: every part of the page comes from this product and its own maker.
+    fillProductLive(ctx, p, m, s0);
+    if (h1) h1.textContent = p.name;
+  } else if (!isSource) {
     const others = liveProducts(s0).filter(x => x.makerId === p.makerId && x.id !== p.id).map(x => x.img);
     const photos = [p.img, ...others].slice(0, 3);
     thumbs.forEach((t, i) => { const im = $<HTMLImageElement>(t, 'img'); if (photos[i] && im) im.src = imgUrl(photos[i]); else t.remove(); });

@@ -12,6 +12,7 @@ export interface LiveCatalogProduct {
   id: string; slug: string; makerId: string; name: string; pricePaise: number; image: string;
   material: string; description: string; dispatchDays: number; stock: number; status?: string;
   madeToOrder?: boolean; feels?: string[]; occasions?: string[]; recipients?: string[];
+  images?: string[]; technique?: string; size?: string;
 }
 export interface LiveCatalogMaker {
   id: string; slug: string; brand: string; craft: string; tagline: string; story: string; image: string;
@@ -52,7 +53,8 @@ export function toDemoProduct(p: LiveCatalogProduct): DemoProduct {
     id: p.id, slug: p.slug || p.id, makerId: p.makerId, name: p.name, pricePaise: p.pricePaise, gstPct: 0,
     stock: Math.max(0, p.stock), madeToOrder: !!p.madeToOrder, dispatchDays: p.dispatchDays, status: 'live',
     feels: only<GiftFeel>(p.feels, FEELS), occasions: only<Occasion>(p.occasions, OCCASIONS), recipients: only<Recipient>(p.recipients, RECIPIENTS),
-    img: p.image || 'logo-mark', material: p.material, technique: '', size: '', corp: false, story: p.description,
+    img: p.image || 'logo-mark', material: p.material, technique: p.technique ?? '', size: p.size ?? '', corp: false, story: p.description,
+    images: Array.isArray(p.images) && p.images.length ? p.images : p.image ? [p.image] : [],
   };
 }
 

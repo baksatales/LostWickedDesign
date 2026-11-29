@@ -1992,6 +1992,9 @@ components:
         feels: { type: array, items: { type: string } }
         occasions: { type: array, items: { type: string } }
         recipients: { type: array, items: { type: string } }
+        images: { type: array, items: { type: string }, description: All photos in order; the first is the cover. }
+        technique: { type: string }
+        size: { type: string }
     Catalog:
       type: object
       required: [sample, products, makers]

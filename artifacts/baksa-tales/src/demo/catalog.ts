@@ -21,6 +21,8 @@ export interface DemoProduct extends Product {
   slug: string; img: string; material: string; technique: string; size: string;
   corp: boolean; published?: string; story?: string; note?: string; reason?: string; submitted?: string;
   badge?: string; spot?: boolean;
+  /** All photos in order (live catalogue); the first is the cover. */
+  images?: string[];
 }
 
 export interface DemoOrder {
