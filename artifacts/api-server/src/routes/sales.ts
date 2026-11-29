@@ -59,8 +59,10 @@ function paymentsRequired(): RazorpayConfig {
 function providerError(error: unknown): never {
   if (error instanceof HttpError) throw error;
   if (error instanceof RazorpayError) {
-    logger.error({ status: error.status, code: error.code }, "Razorpay request failed");
-    throw new HttpError(502, "The payment service did not respond as expected. You have not been charged twice; please try again.");
+    logger.error({ status: error.status, code: error.code, description: error.message }, "Razorpay request failed");
+    if (error.status === 401) throw new HttpError(503, "Payments are not set up correctly yet (Razorpay refused the shop's keys). You have not been charged.");
+    if (error.status === 504) throw new HttpError(504, "Razorpay could not be reached. You have not been charged; please try again in a minute.");
+    throw new HttpError(502, `The payment service did not respond as expected (ref ${error.status} ${error.code}). You have not been charged twice; please try again.`);
   }
   throw error;
 }
