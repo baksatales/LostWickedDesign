@@ -2,7 +2,8 @@ import { lazy, useCallback, useContext, useEffect, useMemo, useRef, useState, ty
 import { corporateCopy } from './corporate-copy';
 import { HomePage, GiftingStudioPage, TheGiftingEditPage, JournalPage, JournalStoryPage, DilSeDuniyaTakPage, KalaSamagamPage, BuzzLabPage, BuzzLabClassPage, AboutPage, FaqsPage, ContactPage, TrackOrderPage, ShippingPage, ReturnsPage, TermsPage, PrivacyPage, CookiesPage, DisclaimerPage, MoodPage } from './stub-pages';
 import { Link, useLocation, useSearch } from 'wouter';
-import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { type SupabaseClient, type User } from '@supabase/supabase-js';
+import { sharedSupabase } from '@/demo/live-api';
 import { ArrowRight, BookOpen, Check, Heart, Home, ListOrdered, LogOut, Menu, Minus, Package, Plus, Search, ShoppingBag, User as UserIcon, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -626,7 +627,7 @@ export default function BaksaApp(){
   const [user,setUser]=useState<User|null>(null);const [authReady,setAuthReady]=useState(false);
   const authReturn=validReturnPath(new URLSearchParams(search).get('returnTo'))??'/account';
   const previousId=useRef<string|null|undefined>(undefined);
-  const supabase=useMemo(()=>runtime?.auth&&runtime.supabaseUrl&&runtime.supabaseAnonKey?createClient(runtime.supabaseUrl,runtime.supabaseAnonKey):null,[runtime?.auth,runtime?.supabaseUrl,runtime?.supabaseAnonKey]);
+  const supabase=useMemo(()=>runtime?.auth&&runtime.supabaseUrl&&runtime.supabaseAnonKey?sharedSupabase(runtime.supabaseUrl,runtime.supabaseAnonKey):null,[runtime?.auth,runtime?.supabaseUrl,runtime?.supabaseAnonKey]);
   useEffect(()=>{localStorage.setItem('baksa-cart',JSON.stringify(cart))},[cart]);
   useEffect(()=>{localStorage.setItem('baksa-wishlist',JSON.stringify(saved))},[saved]);
   useEffect(()=>{

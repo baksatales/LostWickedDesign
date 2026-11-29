@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { createPortal } from 'react-dom';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { type SupabaseClient } from '@supabase/supabase-js';
+import { sharedSupabase } from './live-api';
 import { useGetRuntime, useGetSite, type SiteDocument } from '@workspace/api-client-react';
 import { $$, type Ctx } from './dom';
 import { type TemplateName, prepareTemplate, rawTemplate } from './templates';
@@ -397,7 +398,7 @@ function SupabaseSignInPanel({ role, navigate }: { role: SignInRole; navigate: (
   const runtime = runtimeQuery.data;
   const supabase = useMemo<SupabaseClient | null>(() => {
     if (runtime?.auth && runtime.supabaseUrl && runtime.supabaseAnonKey)
-      return createClient(runtime.supabaseUrl, runtime.supabaseAnonKey);
+      return sharedSupabase(runtime.supabaseUrl, runtime.supabaseAnonKey);
     return null;
   }, [runtime?.auth, runtime?.supabaseUrl, runtime?.supabaseAnonKey]);
 

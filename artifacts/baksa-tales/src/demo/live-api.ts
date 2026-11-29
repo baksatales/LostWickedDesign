@@ -10,12 +10,24 @@ export interface LiveQuote { itemsPaise: number; shippingPaise: number; totalPai
 export interface LiveCheckoutStart { checkoutId: string; razorpayOrderId: string; amountPaise: number; currency: 'INR'; keyId: string; expiresAt: string }
 export interface LivePaymentState { checkoutId: string; paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded' | 'refund_pending'; message: string; orderRefs?: string[] }
 
+/**
+ * Exactly one Supabase client per project for the whole site. Several clients share
+ * the saved sign-in and race each other to renew it when it expires (about hourly),
+ * which can leave a page waiting forever: every part of the site must use this.
+ */
+const shared = new Map<string, SupabaseClient>();
+export function sharedSupabase(url: string, anonKey: string): SupabaseClient {
+  const id = `${url}|${anonKey}`;
+  let c = shared.get(id);
+  if (!c) { c = createClient(url, anonKey); shared.set(id, c); }
+  return c;
+}
 let client: Promise<SupabaseClient | null> | null = null;
-/** One shared Supabase client, configured from the server's public runtime settings. */
+/** The shared Supabase client, configured from the server's public runtime settings. */
 export function supabaseClient(fetcher: typeof fetch = fetch): Promise<SupabaseClient | null> {
   client ??= fetcher('/api/runtime', { cache: 'no-store' })
     .then(r => r.ok ? r.json() as Promise<{ auth?: boolean; supabaseUrl?: string; supabaseAnonKey?: string }> : null)
-    .then(rt => rt?.auth && rt.supabaseUrl && rt.supabaseAnonKey ? createClient(rt.supabaseUrl, rt.supabaseAnonKey) : null)
+    .then(rt => rt?.auth && rt.supabaseUrl && rt.supabaseAnonKey ? sharedSupabase(rt.supabaseUrl, rt.supabaseAnonKey) : null)
     .catch(() => null);
   return client;
 }

@@ -38,9 +38,18 @@ const show = (el: Element | null | undefined, on: boolean) => {
   h.style.display = on ? h.dataset.display : 'none';
 };
 
+/** Never leave the shopper waiting on a silent promise. */
+function withTimeout<T>(p: Promise<T>, ms: number, msg: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new LiveApiError(0, msg)), ms);
+    p.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); });
+  });
+}
 async function session(): Promise<{ token: string; email: string }> {
   const supabase = await supabaseClient();
-  const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+  const { data } = supabase
+    ? await withTimeout(supabase.auth.getSession(), 12_000, 'Your sign-in needs refreshing. Reload the page, or sign in again on the first step.')
+    : { data: { session: null } };
   return { token: data.session?.access_token ?? '', email: data.session?.user?.email ?? '' };
 }
 /** Route an in-page link through the app (and stop the template's own handler). */
@@ -241,7 +250,8 @@ export function hydrateCheckoutWhere(ctx: Ctx) {
     if (busy) return;
     fieldError(cont, null, 'error-continue');
     if (!productLines().length) { fieldError(cont, 'Your bag is empty. Add something first.', 'error-continue'); return; }
-    const { token } = await session();
+    let token = '';
+    try { token = (await session()).token; } catch (e) { fieldError(cont, message(e), 'error-continue'); return; }
     if (!token) { fieldError(cont, 'Sign in above to continue.', 'error-continue'); return; }
     if (!addressId) {
       const v = (i: HTMLInputElement) => i.value.trim();
@@ -266,7 +276,7 @@ export function hydrateCheckoutWhere(ctx: Ctx) {
     ctx.navigate('/checkout/gift-touches'); window.scrollTo({ top: 0 });
   });
 
-  void start();
+  void start().catch(e => { if (subP) subP.textContent = message(e); });
 }
 
 /** Steps 2 and 3 need a signed-in shopper, a delivery address and something in the bag. */
@@ -281,7 +291,7 @@ export function hydrateCheckoutGift(ctx: Ctx) {
   const { root } = ctx;
   const h1 = $<HTMLHeadingElement>(root, 'h1'); const col = h1?.parentElement as HTMLElement | null;
   if (!h1 || !col) return;
-  void ready(ctx);
+  void ready(ctx).catch(() => { /* step 3 reports sign-in trouble */ });
   const paint = summary(ctx);
   const d0 = draft();
   const [slipLabel, noteBlock, boxBlock, remindLabel, actions] = Array.from(col.children).slice(1) as HTMLElement[];
@@ -294,7 +304,7 @@ export function hydrateCheckoutGift(ctx: Ctx) {
     const sample = $$<HTMLDivElement>(noteBlock, 'div')[0];
     const count = $$<HTMLParagraphElement>(noteBlock, 'p').find(p => /characters/.test(p.textContent ?? ''));
     const text = document.createElement('textarea');
-    text.setAttribute('style', `${sample?.getAttribute('style') ?? ''}; width: 100%; box-sizing: border-box; min-height: 120px; resize: vertical`);
+    text.setAttribute('style', `${sample?.getAttribute('style') ?? ''}; display: block; width: calc(100% - 28px); box-sizing: border-box; min-height: 120px; resize: vertical`);
     text.placeholder = 'Write a few words for them. The maker copies them onto a card, by hand.';
     text.maxLength = NOTE_MAX; text.value = d0.giftNote; tid(text, 'input-gift-note');
     sample?.replaceWith(text);
@@ -387,18 +397,31 @@ export function hydrateCheckoutPay(ctx: Ctx) {
     return { lines: productLines().map(l => ({ productId: l.id, quantity: l.qty })), addressId: d.addressId };
   };
   async function requote() {
+    pay!.textContent = 'Checking your total…';
     try {
-      quote = await liveApi<LiveQuote>(token, '/sales/quote', { method: 'POST', body: body() });
+      quote = await withTimeout(liveApi<LiveQuote>(token, '/sales/quote', { method: 'POST', body: body() }), 25_000,
+        'Your total is taking too long to load. Click “Try again”.');
       bagKey = JSON.stringify(body().lines);
       pay!.textContent = payLabel(); fieldError(pay, null, 'error-pay');
-    } catch (e) { quote = null; pay!.textContent = 'Pay'; fieldError(pay, message(e), 'error-pay'); }
+    } catch (e) { quote = null; pay!.textContent = 'Try again'; fieldError(pay, message(e), 'error-pay'); }
     paint();
   }
+  // Load (or reload) the signed-in shopper and the total; any failure is shown, with "Try again".
+  async function load() {
+    try {
+      const s = await ready(ctx); if (!s) return;
+      token = s.token; email = s.email;
+      await requote();
+    } catch (e) { quote = null; pay!.textContent = 'Try again'; fieldError(pay, message(e), 'error-pay'); }
+  }
   ctx.cleanups.push(subscribe(() => { if (!busy && JSON.stringify(body().lines) !== bagKey) { if (!productLines().length) ctx.navigate('/checkout'); else void requote(); } }));
-  void (async () => { const s = await ready(ctx); if (!s) return; token = s.token; email = s.email; await requote(); })();
+  void load();
 
   onLink(ctx, pay, async () => {
-    if (busy || !quote) return;
+    if (busy) return;
+    if (!quote) { fieldError(pay, null, 'error-pay'); await load(); return; } // "Try again"
+    // The sign-in may have been renewed since the total loaded.
+    try { const s = await session(); if (s.token) { token = s.token; email = s.email || email; } } catch { /* use what we have */ }
     const d = draft();
     if (d.gstOn) {
       const g = d.gstin.trim().toUpperCase();

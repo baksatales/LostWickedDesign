@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode, type FormEvent } from 'react';
 import { Link } from 'wouter';
-import { createClient, type User } from '@supabase/supabase-js';
+import { type User } from '@supabase/supabase-js';
+import { sharedSupabase } from '@/demo/live-api';
 import { useQueryClient } from '@tanstack/react-query';
 import { getGetWorkspaceQueryKey, setAuthTokenGetter, useGetRuntime, useGetWorkspace, type SiteDocument } from '@workspace/api-client-react';
 import SiteStudio from '../pages/SiteStudio';
@@ -15,7 +16,7 @@ export default function StudioRoute({ localOnly = false, preview }: {
   const queryClient = useQueryClient();
   const config = runtime.data;
   const client = useMemo(() => !localOnly && config?.supabaseUrl && config.supabaseAnonKey
-    ? createClient(config.supabaseUrl, config.supabaseAnonKey) : null,
+    ? sharedSupabase(config.supabaseUrl, config.supabaseAnonKey) : null,
   [localOnly, config?.supabaseUrl, config?.supabaseAnonKey]);
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);

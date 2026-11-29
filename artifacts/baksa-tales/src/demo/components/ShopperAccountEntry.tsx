@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'wouter';
-import { createClient } from '@supabase/supabase-js';
+import { sharedSupabase } from '../live-api';
 import { endSampleSession, getSampleSession, useGetRuntime, useGetWorkspace, getGetWorkspaceQueryKey } from '@workspace/api-client-react';
 import { SAMPLE_SESSION_KEY } from '../SampleAccount';
 import { getState, subscribe } from '../store';
@@ -38,7 +38,7 @@ export function ShopperAccountEntry({ navigate, wishlistCount, className = '' }:
   const runtime = runtimeQuery.data;
   const supabase = useMemo(() => {
     if (runtime?.auth && runtime.supabaseUrl && runtime.supabaseAnonKey) {
-      return createClient(runtime.supabaseUrl, runtime.supabaseAnonKey);
+      return sharedSupabase(runtime.supabaseUrl, runtime.supabaseAnonKey);
     }
     return null;
   }, [runtime?.auth, runtime?.supabaseUrl, runtime?.supabaseAnonKey]);
