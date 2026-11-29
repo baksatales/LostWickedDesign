@@ -24,7 +24,7 @@ import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdmin
 import InformationDialog, { openDemoInformation } from './InformationDialog';
 import StudioRoute from '../home-studio/StudioRoute';
 import SampleNote from './SampleNote';
-import { initLiveMode, isLiveMode, isLiveSettled, subscribeLive } from './live';
+import { initLiveMode, isLiveMode, isLiveSettled, isLiveUnreachable, subscribeLive } from './live';
 import { SampleBlog } from './SampleBlog';
 import BaksaApp from '../pages/BaksaApp';
 import { BeaWidget } from './BeaPopover';
@@ -209,6 +209,14 @@ function resolve(path: string): RouteDef | null {
       if (p === '/checkout/thank-you') return { tpl: 'Checkout4', kind: 'none', hydrate: hydrateCheckoutThanks };
       return { tpl: 'Checkout1', kind: 'none', hydrate: c => { c.navigate('/checkout'); } };
     }
+    // The server didn't answer: say so (never show the sample mock-up as if it were checkout).
+    if (isLiveSettled() && isLiveUnreachable()) return { tpl: 'CheckoutLive', kind: 'none', hydrate: c => {
+      c.root.innerHTML = `<section data-testid="checkout-unreachable" style="max-width: 640px; margin: 0 auto; padding: 120px 32px; text-align: center">
+        <h1 style="margin: 0; font-family: 'Bodoni Moda', Didot, Georgia, serif; font-size: 44px; font-weight: 400">We can’t reach Baksa Tales <em style="color: #752F43">right now.</em></h1>
+        <p style="margin: 18px 0 0; font-size: 17px; font-weight: 300; line-height: 1.7; color: #71645E">Your bag is saved. Please try again in a minute.</p>
+        <button type="button" data-testid="button-checkout-retry" style="margin-top: 28px; height: 50px; padding: 0 30px; border: 0; background: #752F43; color: #FAF6EF; font-size: 11.5px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; cursor: pointer">Try again</button></section>`;
+      c.root.querySelector('button')?.addEventListener('click', () => window.location.reload());
+    } };
     // Still checking for live mode: show nothing yet rather than the sample design.
     if (!isLiveSettled()) return { tpl: 'CheckoutLive', kind: 'none', hydrate: c => { c.root.style.visibility = 'hidden'; c.cleanups.push(() => { c.root.style.visibility = ''; }); } };
   }

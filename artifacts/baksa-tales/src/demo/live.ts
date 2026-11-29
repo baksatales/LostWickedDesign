@@ -24,9 +24,12 @@ export interface LiveCatalog { sample: boolean; products: LiveCatalogProduct[]; 
 let live = false;
 /** True once the live-mode check has finished, whichever way it went. */
 let settled = false;
+/** True when the server didn't answer the live-mode check (down, restarting or too slow). */
+let unreachable = false;
 const listeners = new Set<() => void>();
 export const isLiveMode = () => live;
 export const isLiveSettled = () => settled;
+export const isLiveUnreachable = () => unreachable;
 export function subscribeLive(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
 
 const FEELS = new Set(['heart', 'showstopper', 'soother', 'thoughtful', 'explorer']);
@@ -68,12 +71,20 @@ export function liveState(s: DemoState, catalog: LiveCatalog): DemoState {
 
 /** Switch to live mode if, and only if, the server reports checkout enabled and
  * serves a real (non-sample) catalogue. Any failure leaves sample mode intact. */
-export async function initLiveMode(fetcher: typeof fetch = fetch): Promise<boolean> {
+export async function initLiveMode(fetcher: typeof fetch = fetch, timeoutMs = 10_000): Promise<boolean> {
   const done = (result: boolean) => { if (!settled) { settled = true; listeners.forEach(l => l()); } return result; };
+  // A server that never answers must not leave pages waiting: give each request a time limit.
+  const get = (url: string) => {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = setTimeout(() => ctl?.abort(), timeoutMs);
+    return fetcher(url, { cache: 'no-store', ...(ctl ? { signal: ctl.signal } : {}) }).finally(() => clearTimeout(t));
+  };
   try {
-    const readiness = await fetcher('/api/sales/readiness', { cache: 'no-store' });
+    const readiness = await get('/api/sales/readiness');
+    if (readiness.status >= 500) { unreachable = true; return done(false); }
     if (!readiness.ok || (await readiness.json() as { checkoutEnabled?: boolean }).checkoutEnabled !== true) return done(false);
-    const response = await fetcher('/api/catalog', { cache: 'no-store' });
+    const response = await get('/api/catalog');
+    if (response.status >= 500) { unreachable = true; return done(false); }
     if (!response.ok) return done(false);
     const catalog = await response.json() as LiveCatalog;
     if (catalog.sample !== false || !Array.isArray(catalog.products) || !Array.isArray(catalog.makers)) return done(false);
@@ -83,6 +94,7 @@ export async function initLiveMode(fetcher: typeof fetch = fetch): Promise<boole
     listeners.forEach(l => l());
     return true;
   } catch {
+    unreachable = true; // network error or time limit
     return done(false);
   }
 }
