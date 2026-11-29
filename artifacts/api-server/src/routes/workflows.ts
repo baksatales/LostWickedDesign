@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
-  ApplyToSellBody, ApplyToSellResponse, CreateBriefBody, CreateBriefResponse,
+  ApplyToSellBody, ApplyToSellResponse, CreateBriefBody, CreateBriefResponse, GetMyApplicationResponse, GetAdminApplicationsResponse,
   GetWorkspaceResponse, SaveProductBody, SaveProductResponse, SubmitProductParams,
   SubmitProductResponse, ReviewProductBody, ReviewProductResponse,
 } from "@workspace/api-zod";
@@ -20,17 +20,36 @@ router.post("/applications", submissions, async (req, res): Promise<void> => {
   if (!parsed.success) { res.status(400).json({ error: "Check the required application fields and 10-digit mobile number." }); return; }
   const p = parsed.data;
   if (![p.brand, p.contactName, p.craft, p.city, p.state].every(s => s.trim().length)) throw new HttpError(400, "Required fields cannot be blank.");
-  if (p.gstRegistered && !/^[0-9A-Z]{15}$/.test(p.gstin ?? "")) throw new HttpError(400, "Please enter your 15-character GST registration number.");
+  const gstin = (p.gstin ?? "").trim().toUpperCase();
+  if (p.gstRegistered && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) throw new HttpError(400, "Please enter your 15-character GSTIN, like 07ABCDE1234F1Z5.");
   if (p.link && !/^https:\/\/[^\s]+$/i.test(p.link)) throw new HttpError(400, "Please use a full https website or social-profile link.");
   const { db, user } = await identity(req);
   const { data, error } = await db.from("vendor_applications").insert({
     brand: clean(p.brand), contact_name: clean(p.contactName), phone: p.phone, craft: clean(p.craft), city: clean(p.city),
-    state: clean(p.state), gst_registered: p.gstRegistered, gstin: p.gstRegistered ? p.gstin : null,
+    state: clean(p.state), gst_registered: p.gstRegistered, gstin: p.gstRegistered ? gstin : null,
     link: p.link || null, status: "pending", applicant_user_id: user.id,
+    applicant_type: p.applicantType ?? null, about: p.about?.trim() || null, price_range: p.priceRange?.trim() || null,
   }).select("id").single();
+  if (error?.code === "23505") throw new HttpError(409, "You already have an application with the Baksa team. We'll be in touch about it.");
+  if (error && ["42703", "PGRST204"].includes(error.code ?? "")) throw new HttpError(503, "Applications are being updated. Please try again shortly. (Run script 023.)");
   checkDb(error);
   if (!data) throw new HttpError(502, "The database did not confirm your application. Please try again.");
-  res.status(201).json(ApplyToSellResponse.parse({ id: data.id, message: "Your application is saved for the Baksa team to review. This is not an approval or a delivered email." }));
+  res.status(201).json(ApplyToSellResponse.parse({ id: data.id, message: "Thank you. Your application is with the Baksa team, and we'll contact you on WhatsApp or email." }));
+});
+router.get("/applications/mine", async (req, res): Promise<void> => {
+  const { db, user } = await identity(req);
+  const { data, error } = await db.from("vendor_applications").select("id,status,brand,created_at")
+    .eq("applicant_user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  checkDb(error);
+  res.json(GetMyApplicationResponse.parse({ application: data ? { id: data.id, status: data.status, brand: data.brand, createdAt: data.created_at } : null }));
+});
+router.get("/admin/applications", async (req, res): Promise<void> => {
+  const { db, roles } = await identity(req);
+  if (!roles.includes("admin")) throw new HttpError(403, "Only the Baksa team can see applications.");
+  const { data, error } = await db.rpc("baksa_admin_applications");
+  if (error && ["PGRST202", "42883"].includes(error.code ?? "")) throw new HttpError(503, "Run script 023 (maker applications) in Supabase first.");
+  checkDb(error);
+  res.json(GetAdminApplicationsResponse.parse({ applications: data ?? [] }));
 });
 router.post("/corporate", submissions, async (req, res): Promise<void> => {
   const parsed = CreateBriefBody.safeParse(req.body);

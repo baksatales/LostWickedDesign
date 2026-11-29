@@ -54,8 +54,15 @@ router.patch("/admin/applications/:id", limits, async (req, res) => {
   const appId = id(req.params.id), parsed = ReviewApplicationBody.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, "Choose a decision and keep the note within 1,000 characters.");
   const result = await db.rpc("baksa_review_application", { _app: appId, _decision: parsed.data.decision, _note: parsed.data.note.trim() });
+  // Approval rules explain themselves (e.g. the applicant hasn't verified their email yet).
+  if (result.error?.code === "P0001" && result.error.message) throw new HttpError(409, result.error.message);
+  if (["40001", "BK409"].includes(result.error?.code ?? "")) throw new HttpError(409, "This application is already closed. Refresh to see its current state.");
   rpcError(result.error);
-  res.json({ id: appId, message: parsed.data.decision === "approved" ? "Application approved and a private maker workspace linked to the verified applicant. Products still need review before publication." : "Application review saved." });
+  const done: Record<string, string> = {
+    approved: "Approved. Their account now opens the maker portal: ask them to sign in at /maker/sign-in. Their shop stays hidden until you publish it.",
+    call: "Moved to Talking. Your note is saved.", declined: "Marked Not now. Your note is saved.",
+  };
+  res.json({ id: appId, message: done[parsed.data.decision] ?? "Saved." });
 });
 router.patch("/admin/briefs/:id", limits, async (req, res) => {
   const { db, roles } = await identity(req);

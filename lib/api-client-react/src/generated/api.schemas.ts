@@ -1099,6 +1099,17 @@ export interface GiftResults {
   message: string;
 }
 
+export type ApplicationInputApplicantType = typeof ApplicationInputApplicantType[keyof typeof ApplicationInputApplicantType];
+
+
+export const ApplicationInputApplicantType = {
+  artisan: 'artisan',
+  olive_green: 'olive_green',
+  women_led: 'women_led',
+  ngo: 'ngo',
+  other: 'other',
+} as const;
+
 export interface ApplicationInput {
   /**
      * @minLength 1
@@ -1132,6 +1143,11 @@ export interface ApplicationInput {
   gstin?: string;
   /** @maxLength 400 */
   link?: string;
+  applicantType?: ApplicationInputApplicantType;
+  /** @maxLength 1000 */
+  about?: string;
+  /** @maxLength 60 */
+  priceRange?: string;
 }
 
 export interface BriefInput {
@@ -2457,4 +2473,20 @@ export interface SampleAddressInput {
 export interface HealthStatus {
   status: string;
 }
+
+/**
+ * @nullable
+ */
+export type GetMyApplication200Application = { [key: string]: unknown } | null;
+
+export type GetMyApplication200 = {
+  /** @nullable */
+  application?: GetMyApplication200Application;
+};
+
+export type GetAdminApplications200ApplicationsItem = { [key: string]: unknown };
+
+export type GetAdminApplications200 = {
+  applications: GetAdminApplications200ApplicationsItem[];
+};
 

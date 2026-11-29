@@ -2405,6 +2405,10 @@ export const applyToSellBodyGstinMax = 15;
 
 export const applyToSellBodyLinkMax = 400;
 
+export const applyToSellBodyAboutMax = 1000;
+
+export const applyToSellBodyPriceRangeMax = 60;
+
 
 
 export const ApplyToSellBody = zod.object({
@@ -2416,12 +2420,25 @@ export const ApplyToSellBody = zod.object({
   "state": zod.string().min(1).max(applyToSellBodyStateMax),
   "gstRegistered": zod.boolean(),
   "gstin": zod.string().max(applyToSellBodyGstinMax).optional(),
-  "link": zod.string().max(applyToSellBodyLinkMax).optional()
+  "link": zod.string().max(applyToSellBodyLinkMax).optional(),
+  "applicantType": zod.enum(['artisan', 'olive_green', 'women_led', 'ngo', 'other']).optional(),
+  "about": zod.string().max(applyToSellBodyAboutMax).optional(),
+  "priceRange": zod.string().max(applyToSellBodyPriceRangeMax).optional()
 })
 
 export const ApplyToSellResponse = zod.object({
   "id": zod.string(),
   "message": zod.string()
+})
+
+
+export const GetMyApplicationResponse = zod.object({
+  "application": zod.record(zod.string(), zod.unknown()).nullish()
+})
+
+
+export const GetAdminApplicationsResponse = zod.object({
+  "applications": zod.array(zod.record(zod.string(), zod.unknown()))
 })
 
 

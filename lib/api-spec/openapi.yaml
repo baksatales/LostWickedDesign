@@ -563,6 +563,34 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Receipt" }
+  /applications/mine:
+    get:
+      operationId: getMyApplication
+      responses:
+        "200":
+          description: The signed-in account's latest application to sell, if any.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  application:
+                    type: object
+                    nullable: true
+                    additionalProperties: true
+  /admin/applications:
+    get:
+      operationId: getAdminApplications
+      responses:
+        "200":
+          description: Admin-only. Every application with full details and the applicant's sign-in email.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [applications]
+                properties:
+                  applications: { type: array, items: { type: object, additionalProperties: true } }
   /corporate:
     post:
       operationId: createBrief
@@ -1973,6 +2001,9 @@ components:
         gstRegistered: { type: boolean }
         gstin: { type: string, maxLength: 15 }
         link: { type: string, maxLength: 400 }
+        applicantType: { type: string, enum: [artisan, olive_green, women_led, ngo, other] }
+        about: { type: string, maxLength: 1000 }
+        priceRange: { type: string, maxLength: 60 }
     BriefInput:
       type: object
       required: [purpose, quantity, budgetPaise, neededBy, contactName, company, message]

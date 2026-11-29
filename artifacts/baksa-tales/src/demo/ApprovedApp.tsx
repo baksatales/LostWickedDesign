@@ -17,6 +17,8 @@ import { hydrateContactForm } from './pages/contact-form';
 import { hydrateAdminOrdersLive } from './pages/admin-orders';
 import { hydrateMakerOrdersLive } from './pages/maker-orders-live';
 import { makerAccess, showMakerNotice, showMakerShop } from './maker-access';
+import { hydrateSellLive } from './pages/sell-live';
+import { hydrateAdminApplicationsLive } from './pages/admin-applications-live';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
 import { whatsappUrl, wireContactLinks } from './contact';
 import { hydrateTrackOrder } from './pages/track-order';
@@ -427,7 +429,10 @@ function SupabaseSignInPanel({ role, navigate }: { role: SignInRole; navigate: (
 
   useEffect(() => {
     if (!user) return;
-    const dest = role === 'admin' ? '/admin' : role === 'maker' ? '/maker' : '/account';
+    // Return to the page that sent them here (e.g. the Sell form), if it is one of ours.
+    const next = new URLSearchParams(window.location.search).get('next') ?? '';
+    const safeNext = /^\/(?!\/)[\w\-/?=&.%]*$/.test(next) && !next.startsWith('/sign-in') ? next : '';
+    const dest = safeNext || (role === 'admin' ? '/admin' : role === 'maker' ? '/maker' : '/account');
     navigate(dest);
   }, [user, role, navigate]);
 
@@ -734,7 +739,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     try { refreshProductCards(root); } catch (e) { console.error('product cards failed', e); }
     try {
       if (route.tpl === 'Sell') {
-        hydrateSell(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateSellLive(ctx);
+        else hydrateSell(ctx, '', '');
       } else if (route.tpl === 'AdminReviews') {
         hydrateAdminReviews(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'AdminMakers' && path === '/admin/makers') {
@@ -746,7 +752,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminOrdersLive(ctx);
         else hydrateAdminOrders(ctx, '', '');
       } else if (route.tpl === 'AdminVendorApplications') {
-        hydrateAdminVendorApplications(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminApplicationsLive(ctx);
+        else hydrateAdminVendorApplications(ctx, '', '');
       } else if (route.tpl === 'AdminCoupons') {
         hydrateAdminCoupons(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'AdminSettings') {

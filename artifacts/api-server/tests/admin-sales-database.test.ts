@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -363,4 +363,33 @@ it("shows a maker only their own paid orders, with what they need to pack and sh
     if (who === "anon") await fails("select baksa_maker_order_feed()", [], "42501");
     else expect(await one<unknown[]>("select baksa_maker_order_feed() r")).toEqual([]);
   }
+});
+
+it("takes one application per account and turns an approved one into an unpublished maker shop", async () => {
+  const apply = (who: string, extra = "") => db.query(`insert into vendor_applications(applicant_user_id,brand,contact_name,phone,craft,city,state,gst_registered,status,applicant_type,about,price_range${extra ? ",link" : ""})
+    values('${who}','Kanjingya Crafts','Asha K','9123456789','Hand-painted brass','Hyderabad','Telangana',false,'pending','women_led','We paint brass by hand in a family studio.','₹500 – ₹5,000'${extra ? `,'${extra}'` : ""}) returning id`);
+  await as(4);
+  const appId = (await apply(id(4))).rows[0] as { id: string };
+  await fails(`insert into vendor_applications(applicant_user_id,brand,contact_name,phone,craft,city,state,gst_registered,status)
+    values('${id(4)}','Again','A','9123456789','x','y','Delhi',false,'pending')`, [], "23505"); // one open application
+  await fails(`insert into vendor_applications(applicant_user_id,brand,contact_name,phone,craft,city,state,gst_registered,status)
+    values('${id(3)}','Someone else','A','9123456789','x','y','Delhi',false,'pending')`, [], "42501"); // only for yourself
+  await fails("select baksa_admin_applications()", [], "42501");
+  await as(1);
+  const list = await one<Record<string, unknown>[]>("select baksa_admin_applications() r");
+  expect(list[0]).toMatchObject({ brand: "Kanjingya Crafts", applicantType: "women_led", priceRange: "₹500 – ₹5,000", email: "other@example.invalid", verified: true, status: "pending" });
+  await db.query("select baksa_review_application($1,'call','Asked for photos')", [appId.id]);
+  await db.query("select baksa_review_application($1,'approved','Lovely work')", [appId.id]);
+  await db.exec("reset role");
+  const shop = (await db.query<Record<string, unknown>>(`select brand, story, published, state from makers where owner_user_id='${id(4)}'`)).rows[0];
+  expect(shop).toMatchObject({ brand: "Kanjingya Crafts", story: "We paint brass by hand in a family studio.", published: false, state: "Telangana" });
+  expect((await db.query(`select 1 from user_roles where user_id='${id(4)}' and role='maker'`)).rowCount).toBe(1);
+  await as(1);
+  await fails("select baksa_review_application($1,'declined','')", [appId.id], "BK409"); // already closed
+  // An applicant who hasn't verified their email cannot be approved yet.
+  await db.exec("reset role");
+  await db.exec(`insert into auth.users(id,email) values('${id(6)}','unverified@example.invalid')`);
+  await as(6); const pending = (await apply(id(6))).rows[0] as { id: string };
+  await as(1);
+  await expect(db.query("select baksa_review_application($1,'approved','')", [pending.id])).rejects.toThrow(/verify their email/);
 });

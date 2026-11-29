@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ApplicationInputApplicantType } from './applicationInputApplicantType';
 
 export interface ApplicationInput {
   /**
@@ -39,4 +40,9 @@ export interface ApplicationInput {
   gstin?: string;
   /** @maxLength 400 */
   link?: string;
+  applicantType?: ApplicationInputApplicantType;
+  /** @maxLength 1000 */
+  about?: string;
+  /** @maxLength 60 */
+  priceRange?: string;
 }
