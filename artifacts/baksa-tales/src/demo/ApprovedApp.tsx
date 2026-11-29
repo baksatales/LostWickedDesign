@@ -16,6 +16,7 @@ import { hydrateAdminMakersLive } from './pages/admin-makers-live';
 import { hydrateContactForm } from './pages/contact-form';
 import { hydrateAdminOrdersLive } from './pages/admin-orders';
 import { hydrateMakerOrdersLive } from './pages/maker-orders-live';
+import { makerAccess, showMakerNotice, showMakerShop } from './maker-access';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
 import { whatsappUrl, wireContactLinks } from './contact';
 import { hydrateTrackOrder } from './pages/track-order';
@@ -702,6 +703,18 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     }
     const nav = (to: string) => { navRef.current(to); };
     const ctx: Ctx = { root, navigate: nav, params: route.params ?? {}, path: path.replace(/\/+$/, '') || '/', search: new URLSearchParams(search), cleanups: [] };
+    // Live site: the maker portal is only for approved makers (role + linked shop).
+    // Keep the page hidden until that is confirmed, so others never see a sample portal.
+    if (isMakerRoute && rt?.supabaseUrl && rt?.supabaseAnonKey) {
+      let current = true; ctx.cleanups.push(() => { current = false; root.style.visibility = ''; });
+      root.style.visibility = 'hidden';
+      void makerAccess().then(access => {
+        if (!current) return;
+        if (access.state === 'ok') showMakerShop(root, access);
+        else showMakerNotice(root, nav, access);
+        root.style.visibility = '';
+      });
+    }
     // Main's header is embedded in its full-page wrapper. Keep that approved
     // wrapper intact, but wire the same mobile menu, counts and footer actions.
     hydrateChrome(ctx, route.tpl === 'Main' ? 'store' : route.kind);

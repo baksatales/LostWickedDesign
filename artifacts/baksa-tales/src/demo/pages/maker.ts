@@ -48,6 +48,12 @@ const minus = (p: number) => `− ${formatINR(p)}`;
 export function hydrateMakerHome(ctx: Ctx, supabaseUrl = '', anonKey = '') {
   const { root } = ctx;
   clearMakerSampleData(root);
+  // Sample-only cards (shop strength ticks, stall "Corner A2", class and edit placeholders):
+  // hidden until each is built on real data (roadmap P.26).
+  const sampleCard = (re: RegExp) => $$(root, '.card').filter(c => re.test(norm(c.textContent)));
+  sampleCard(/^Your shop strength/).forEach(c => { c.style.display = 'none'; });
+  const promos = $$(root, '.grid.g3')[0];
+  if (promos && /Kala Sam|Buzz Lab|From the Baksa team/.test(norm(promos.textContent))) promos.style.display = 'none';
 
   // Fix date and greeting unconditionally (always show correct date for real user)
   const eb = $(root, '.eb');
