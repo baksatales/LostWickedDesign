@@ -250,6 +250,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Receipt" }
+  /maker/orders:
+    get:
+      operationId: getMakerOrders
+      responses:
+        "200":
+          description: The signed-in maker's own paid and refunded orders, with packing, delivery and history details.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOrders" }
+  /maker/orders/{id}:
+    patch:
+      operationId: updateMakerOrder
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SalesFulfilmentInput" }
+      responses:
+        "200":
+          description: Fulfilment step saved with an audit event. Makers cannot mark an order delivered.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
   /admin/sales/policy:
     put:
       operationId: setAdminSalesPolicy

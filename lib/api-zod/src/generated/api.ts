@@ -405,6 +405,36 @@ export const UpdateAdminOrderResponse = zod.object({
 })
 
 
+export const GetMakerOrdersResponse = zod.object({
+  "orders": zod.array(zod.record(zod.string(), zod.unknown()))
+})
+
+
+export const UpdateMakerOrderParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateMakerOrderBodyTrackingNumberMax = 120;
+
+export const updateMakerOrderBodyCarrierMax = 100;
+
+export const updateMakerOrderBodyNoteMax = 1000;
+
+
+
+export const UpdateMakerOrderBody = zod.object({
+  "status": zod.enum(['packed', 'dispatched', 'delivered', 'delayed', 'problem']),
+  "trackingNumber": zod.string().max(updateMakerOrderBodyTrackingNumberMax),
+  "carrier": zod.string().max(updateMakerOrderBodyCarrierMax),
+  "note": zod.string().max(updateMakerOrderBodyNoteMax)
+})
+
+export const UpdateMakerOrderResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
+
+
 export const setAdminSalesPolicyBodyShippingFeePaiseMin = 0;
 export const setAdminSalesPolicyBodyShippingFeePaiseMax = 100000;
 

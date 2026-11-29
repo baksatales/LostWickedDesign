@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -334,4 +334,33 @@ it("never refuses a business request with the retryable code 40001", async () =>
   const changed = await db.query<{ n: number }>(`select count(*)::int n from pg_proc p join pg_namespace s on s.oid=p.pronamespace
     where s.nspname='public' and p.prosrc like '%BK409%'`);
   expect(changed.rows[0]!.n).toBeGreaterThan(5);
+});
+
+it("shows a maker only their own paid orders, with what they need to pack and ship", async () => {
+  const unpaid = await bound(1, 3, "order_MakerFeed01");
+  await as(2); // the maker
+  expect(await one<unknown[]>("select baksa_maker_order_feed() r")).toEqual([]); // not paid yet: hidden
+  await as(3);
+  await db.query("select baksa_checkout_set_extras($1,true,'','')", [unpaid.checkoutId]);
+  await as("service"); await confirm(unpaid.order, "pay_MakerFeed01", unpaid.total);
+  await as(2);
+  const feed = await one<Record<string, unknown>[]>("select baksa_maker_order_feed() r");
+  expect(feed).toHaveLength(1);
+  expect(feed[0]).toMatchObject({ status: "new", paymentStatus: "paid", productName: "Fixture object", quantity: 1,
+    hidePrices: true, deliveryName: "Buyer fixture", deliveryPhone: "9876543210", deliveryPincode: "110001", maker: "Fixture maker" });
+  expect(feed[0]!.dispatchBy).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  // Fixed steps: pack, then send with courier + tracking; the maker cannot mark it delivered.
+  const orderId = feed[0]!.id as string;
+  await db.query("select baksa_fulfil_order($1,'packed','','','')", [orderId]);
+  await fails("select baksa_fulfil_order($1,'dispatched','','','')", [orderId], "P0001");
+  await db.query("select baksa_fulfil_order($1,'dispatched','DL123','Delhivery','')", [orderId]);
+  await fails("select baksa_fulfil_order($1,'delivered','','','')", [orderId], "BK409");
+  const after = await one<Record<string, unknown>[]>("select baksa_maker_order_feed() r");
+  expect(after[0]).toMatchObject({ status: "dispatched", carrier: "Delhivery", trackingNumber: "DL123" });
+  expect((after[0]!.events as unknown[]).length).toBe(2);
+  for (const who of [3, 4, "anon"] as const) { // the buyer and others never see the maker feed rows
+    await as(who);
+    if (who === "anon") await fails("select baksa_maker_order_feed()", [], "42501");
+    else expect(await one<unknown[]>("select baksa_maker_order_feed() r")).toEqual([]);
+  }
 });

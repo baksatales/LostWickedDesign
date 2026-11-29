@@ -1790,6 +1790,184 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateAdminOrderMutationOptions(options), queryClient);
     }
 
+export const getGetMakerOrdersUrl = () => {
+
+
+
+
+  return `/api/maker/orders`
+}
+
+export const getMakerOrders = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminOrders> => {
+
+  return customFetch<AdminOrders>(getGetMakerOrdersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMakerOrdersQueryKey = () => {
+    return [
+    `/api/maker/orders`
+    ] as const;
+    }
+
+
+export const getGetMakerOrdersQueryOptions = <TData = Awaited<ReturnType<typeof getMakerOrders>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMakerOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMakerOrdersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMakerOrders>>> = ({ signal }) => getMakerOrders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMakerOrders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMakerOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof getMakerOrders>>>
+export type GetMakerOrdersQueryError = ErrorType<unknown>
+
+
+export function useGetMakerOrders<TData = Awaited<ReturnType<typeof getMakerOrders>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMakerOrders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMakerOrders>>,
+          TError,
+          Awaited<ReturnType<typeof getMakerOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMakerOrders<TData = Awaited<ReturnType<typeof getMakerOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMakerOrders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMakerOrders>>,
+          TError,
+          Awaited<ReturnType<typeof getMakerOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMakerOrders<TData = Awaited<ReturnType<typeof getMakerOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMakerOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMakerOrders<TData = Awaited<ReturnType<typeof getMakerOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMakerOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMakerOrdersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateMakerOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/maker/orders/${id}`
+}
+
+export const updateMakerOrder = async (id: string,
+    salesFulfilmentInput: SalesFulfilmentInput, options?: Parameters<typeof customFetch>[1]): Promise<Receipt> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Receipt>(getUpdateMakerOrderUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(salesFulfilmentInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateMakerOrderMutationKey = () => ['updateMakerOrder'] as const;
+
+export const getUpdateMakerOrderMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMakerOrder>>, TError,UpdateMakerOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMakerOrder>>, TError,UpdateMakerOrderMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMakerOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMakerOrder>>, UpdateMakerOrderMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateMakerOrder(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMakerOrderMutationResult = NonNullable<Awaited<ReturnType<typeof updateMakerOrder>>>
+    export type UpdateMakerOrderMutationBody = BodyType<SalesFulfilmentInput>
+    export type UpdateMakerOrderMutationError = ErrorType<unknown>
+    export type UpdateMakerOrderMutationVariables = {id: string;data: BodyType<SalesFulfilmentInput>}
+
+    export const useUpdateMakerOrder = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMakerOrder>>, TError,UpdateMakerOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMakerOrder>>,
+        TError,
+        UpdateMakerOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMakerOrderMutationOptions(options), queryClient);
+    }
+
 export const getSetAdminSalesPolicyUrl = () => {
 
 

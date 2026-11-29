@@ -15,6 +15,7 @@ import { hydrateAdminMessages } from './pages/admin-messages';
 import { hydrateAdminMakersLive } from './pages/admin-makers-live';
 import { hydrateContactForm } from './pages/contact-form';
 import { hydrateAdminOrdersLive } from './pages/admin-orders';
+import { hydrateMakerOrdersLive } from './pages/maker-orders-live';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
 import { whatsappUrl, wireContactLinks } from './contact';
 import { hydrateTrackOrder } from './pages/track-order';
@@ -752,7 +753,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       } else if (route.tpl === 'MakerHome') {
         hydrateMakerHome(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'MakerOrders') {
-        hydrateMakerOrders(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerOrdersLive(ctx);
+        else hydrateMakerOrders(ctx, '', '');
       } else if (route.tpl === 'MakerSettings') {
         hydrateMakerSettings(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'MakerEarnings') {
