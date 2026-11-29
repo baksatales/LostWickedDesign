@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -314,4 +314,15 @@ it("saves gift-slip and GST invoice choices only for the buyer's own unpaid chec
   await as(1);
   const feed = await one<Record<string, unknown>[]>("select baksa_admin_order_feed() r");
   expect(feed[0]).toMatchObject({ hidePrices: true, gstBusiness: "Asha Gifts", gstin: "07ABCDE1234F1Z5" });
+});
+
+it("lets a buyer save a new default address over an existing one, as the checkout does", async () => {
+  await as(3);
+  const row = (await db.query<{ id: string; is_default: boolean }>(
+    `insert into addresses(user_id,full_name,phone,house,road,pincode,city,state,is_default)
+     values('${id(3)}','Buyer','9123456789','5','New road','500087','Hyderabad','Telangana',true) returning id,is_default`)).rows[0]!;
+  expect(row.is_default).toBe(true);
+  const defaults = await db.query<{ n: number }>(`select count(*)::int n from addresses where user_id='${id(3)}' and is_default`);
+  expect(defaults.rows[0]!.n).toBe(1);
+  await fails(`insert into addresses(user_id,full_name,phone,house,road,pincode,state) values('${id(4)}','X','9123456789','1','r','500087','Telangana')`, [], "42501");
 });

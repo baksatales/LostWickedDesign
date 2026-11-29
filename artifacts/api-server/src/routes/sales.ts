@@ -246,6 +246,22 @@ router.patch("/sales/operator/orders/:id", writes, async (req, res): Promise<voi
   res.json({ id: params.data.id, message: "Order fulfilment and its audit event were saved. No courier booking, payment, refund or payout was initiated." });
 });
 // ---------- saved delivery addresses (the buyer's own, via row-level security) ----------
+/** Turns a refused address insert into a message that says what to fix, and logs the real cause. */
+function addressError(error: { code?: string; message?: string; details?: string; hint?: string } | null): never {
+  logger.warn({ code: error?.code, message: error?.message, details: error?.details, hint: error?.hint }, "address insert refused");
+  const code = error?.code ?? "none";
+  const text = `${error?.message ?? ""} ${error?.details ?? ""}`;
+  if (code === "23514") {
+    if (/phone/i.test(text)) throw new HttpError(400, "Check the mobile number: 10 digits, starting with 6, 7, 8 or 9.");
+    if (/pincode/i.test(text)) throw new HttpError(400, "Check the PIN code: 6 digits, not starting with 0.");
+    throw new HttpError(400, "One of the address fields is not in the expected format. Please check it.");
+  }
+  if (code === "23505" && /one_default_address/.test(text)) throw new HttpError(503, "Run script 020 (fix default address) in Supabase, then save the address again.");
+  if (code === "23502") throw new HttpError(400, "Please fill in the name, mobile number, house, road and PIN code.");
+  if (code === "42501") throw new HttpError(403, `Your account is not allowed to save addresses yet (ref ${code}). Please sign out and in again.`);
+  if (/abort|timeout/i.test(text) || code === "57014") throw new HttpError(504, "Saving the address is taking too long. Please try again in a minute.");
+  throw new HttpError(502, `The address could not be saved (ref ${code}). Please try again.`);
+}
 const ADDRESS_FIELDS = "id,full_name,phone,house,road,pincode,city,state,is_default";
 const toAddress = (a: Record<string, unknown>) => ({
   id: String(a.id), fullName: String(a.full_name), phone: String(a.phone), house: String(a.house), road: String(a.road),
@@ -271,7 +287,7 @@ router.post("/sales/addresses", writes, async (req, res): Promise<void> => {
     user_id: user.id, full_name: a.fullName.trim(), phone: a.phone, house: a.house.trim(), road: a.road.trim(),
     pincode: a.pincode, city: a.city?.trim() || null, state, is_default: true,
   }).select(ADDRESS_FIELDS).single();
-  if (result.error || !result.data) throw new HttpError(502, "The address could not be saved. Please try again.");
+  if (result.error || !result.data) addressError(result.error);
   res.json(AddSalesAddressResponse.parse(toAddress(result.data)));
 });
 export default router;
