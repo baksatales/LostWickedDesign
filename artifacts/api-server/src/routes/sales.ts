@@ -25,6 +25,9 @@ function rpcError(error: { code?: string; message?: string; details?: string; hi
   if (!error) return;
   logger.warn({ code: error.code, message: error.message, details: error.details, hint: error.hint }, "sales database refusal");
   if (error.code === "42501") throw new HttpError(403, "This record is not available to your account.");
+  if (error.code === "40001" && /not approved for sales/i.test(error.message ?? "")) {
+    throw new HttpError(409, "A piece in your bag is waiting for the Baksa team to re-approve its price or details. Please try again later.");
+  }
   if (error.code === "40001") throw new HttpError(409, "Stock, approval or order status changed. Refresh before trying again.");
   if (["PGRST202", "42883", "42P01"].includes(error.code ?? "")) {
     throw new HttpError(503, "The reviewed sales migration has not been verified on the authorized development project. Nothing was saved.");
