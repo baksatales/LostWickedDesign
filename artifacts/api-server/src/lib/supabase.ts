@@ -35,12 +35,19 @@ export function publicConfig() {
   if (!keyValid || !urlValid) return { url: "", anon: "" };
   return { url, anon };
 }
+/** Every request to Supabase gets a time limit, so a stalled database answers our
+ * visitors with a clear error quickly instead of hanging until the proxy's 504. */
+const SUPABASE_TIMEOUT_MS = 15_000;
+const timedFetch: typeof fetch = (input, init) => {
+  const limit = AbortSignal.timeout(SUPABASE_TIMEOUT_MS);
+  return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit });
+};
 export function connection(token?: string): SupabaseClient {
   const { url, anon } = publicConfig();
   if (!url || !anon) throw new HttpError(503, "Supabase is not connected. This action has not been saved.");
   return createClient(url, anon, {
     auth: { persistSession: false, autoRefreshToken: false },
-    ...(token ? { global: { headers: { Authorization: `Bearer ${token}` } } } : {}),
+    global: { fetch: timedFetch, ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}) },
   });
 }
 /** Server-only privileged key, used solely for signature-verified payment
@@ -62,7 +69,7 @@ export function serviceConfigured(): boolean {
 export function serviceConnection(): SupabaseClient {
   const key = serviceKey(), { url, urlValid } = configuredValues();
   if (!key || !urlValid) throw new HttpError(503, "Payments are not configured on the server. Nothing was charged or saved.");
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: timedFetch } });
 }
 export async function securityReady() {
   const { url, anon } = publicConfig();

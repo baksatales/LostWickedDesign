@@ -396,12 +396,19 @@ export function hydrateCheckoutPay(ctx: Ctx) {
     const d = draft();
     return { lines: productLines().map(l => ({ productId: l.id, quantity: l.qty })), addressId: d.addressId };
   };
-  async function requote() {
+  // One total request at a time; a failed one is retried only by "Try again" or a real bag change.
+  let quoting: Promise<void> | null = null;
+  async function requote(): Promise<void> {
+    if (quoting) return quoting;
+    bagKey = JSON.stringify(body().lines); // remember what was asked, even if it fails
+    quoting = (async () => { try { await quoteOnce(); } finally { quoting = null; } })();
+    return quoting;
+  }
+  async function quoteOnce() {
     pay!.textContent = 'Checking your total…';
     try {
       quote = await withTimeout(liveApi<LiveQuote>(token, '/sales/quote', { method: 'POST', body: body() }), 25_000,
         'Your total is taking too long to load. Click “Try again”.');
-      bagKey = JSON.stringify(body().lines);
       pay!.textContent = payLabel(); fieldError(pay, null, 'error-pay');
     } catch (e) { quote = null; pay!.textContent = 'Try again'; fieldError(pay, message(e), 'error-pay'); }
     paint();
