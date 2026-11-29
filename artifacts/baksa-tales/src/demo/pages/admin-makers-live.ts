@@ -5,6 +5,7 @@
  */
 import { $, $$, type Ctx, esc, tid } from '../dom';
 import { liveApi, supabaseClient } from '../live-api';
+import { mountPageReviews } from './admin-page-reviews';
 
 interface Row {
   id: string; brand: string; founder: string; craft: string; city: string; category: string | null;
@@ -66,6 +67,9 @@ export function hydrateAdminMakersLive(ctx: Ctx) {
       ${rows.length ? `<div style="padding:12px 16px;border-top:1px solid #F0E8DE"><label style="display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer"><input type="radio" name="spotlight" data-field="no-spotlight" ${none ? 'checked' : ''} data-testid="radio-spotlight-none">No spotlight (hide the section)</label></div>` : ''}</div>`;
     flash = null;
     wire();
+    // Page changes waiting for review sit above the table (script 025).
+    const pr = document.createElement('div'); content!.querySelector('.ph')?.after(pr);
+    void mountPageReviews(pr, token, () => void load());
   }
 
   async function save(m: Row, change: Partial<Pick<Row, 'category' | 'spotlight' | 'sponsored'>>) {

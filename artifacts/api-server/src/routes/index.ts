@@ -14,6 +14,7 @@ import trackRouter from "./track";
 import contactRouter from "./contact";
 import makerOrdersRouter from "./maker-orders";
 import makerProductsRouter from "./maker-products";
+import makerPageRouter from "./maker-page";
 import adminMakersRouter from "./admin-makers";
 
 const router: IRouter = Router();
@@ -34,5 +35,6 @@ router.use(contactRouter);
 router.use(adminMakersRouter);
 router.use(makerOrdersRouter);
 router.use(makerProductsRouter);
+router.use(makerPageRouter);
 
 export default router;

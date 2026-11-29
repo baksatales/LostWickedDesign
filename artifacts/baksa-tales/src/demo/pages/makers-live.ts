@@ -139,7 +139,7 @@ export function fillMakerPageLive(ctx: Ctx, slug: string): boolean {
   const h1 = $<HTMLHeadingElement>(root, 'h1');
   if (h1) { h1.textContent = m.brand; tid(h1, 'text-maker-name'); }
   const craftLine = h1?.nextElementSibling as HTMLElement | null;
-  if (craftLine) { craftLine.textContent = [m.craft, m.city].filter(Boolean).join(' · '); tid(craftLine, 'text-maker-craft'); }
+  if (craftLine) { craftLine.textContent = [m.craft, m.city, m.startedYear ? `since ${m.startedYear}` : ''].filter(Boolean).join(' · '); tid(craftLine, 'text-maker-craft'); }
   const quote = craftLine?.nextElementSibling as HTMLElement | null;
   if (quote) { quote.textContent = m.tagline ? `“${m.tagline}”` : ''; show(quote, !!m.tagline); }
   const intro = quote?.nextElementSibling as HTMLElement | null;
@@ -182,6 +182,19 @@ export function fillMakerPageLive(ctx: Ctx, slug: string): boolean {
     shown.forEach((p, i) => { const n = p.previousElementSibling; if (n) n.textContent = ['i.', 'ii.', 'iii.'][i]; });
     if (!shown.length) storyRow.closest('section')?.remove();
     else storyRow.style.gridTemplateColumns = `repeat(${shown.length}, minmax(0, 1fr))`;
+  }
+
+  // Workshop photos (script 025): a quiet strip after the story, only when there are some.
+  $(root, '[data-testid="maker-workshop"]')?.remove();
+  if (m.workshopImages?.length) {
+    const storySection = parts[0]?.closest('section') ?? h1?.closest('section');
+    const strip = document.createElement('section');
+    tid(strip, 'maker-workshop');
+    strip.style.cssText = 'max-width: 1200px; margin: 0 auto; padding: 8px 24px 56px';
+    strip.innerHTML = `<p style="margin: 0 0 16px; font-size: 11px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; color: #752F43">In the workshop</p>
+      <div style="display: grid; grid-template-columns: repeat(${Math.min(m.workshopImages.length, 3)}, minmax(0, 1fr)); gap: 14px">${m.workshopImages.map(u =>
+        `<div style="aspect-ratio: 4 / 3; overflow: hidden; background: #F5EFE7"><img src="${esc(u)}" alt="${esc(m.brand)} at work" loading="lazy" style="width: 100%; height: 100%; object-fit: cover"></div>`).join('')}</div>`;
+    storySection?.after(strip);
   }
 
   // "From <maker>": that maker's own pieces.

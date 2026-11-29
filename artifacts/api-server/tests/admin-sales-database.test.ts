@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -280,8 +280,8 @@ it("lets only the operator set a maker's category and the one spotlight", async 
     await fails("select baksa_admin_maker_directory()", [], "42501");
     await fails("select baksa_admin_set_maker_listing($1,'home',true,false)", [id(20)], "42501");
   }
-  await as(2); // the maker can still edit their story, but not their placement
-  await db.query("update makers set tagline = 'Made slowly' where id = $1", [id(20)]);
+  await as(2); // the maker changes their page only through a reviewed draft (script 025), and never their placement
+  await fails("update makers set tagline = 'Made slowly' where id = $1", [id(20)], "42501");
   await fails("update makers set spotlight = true where id = $1", [id(20)], "42501");
   await fails("update makers set category = 'food' where id = $1", [id(20)], "42501");
   await db.exec("reset role");
@@ -445,4 +445,27 @@ it("takes a maker's new product from draft to review to live and on sale, ready 
     [JSON.stringify([{ productId, quantity: 1 }]), id(43)]);
   expect(quote.lines).toHaveLength(1);
   expect(quote.totalPaise).toBe(249900); // ₹2,400 + ₹99 delivery (free only above ₹2,500)
+});
+
+it("changes a maker's public page only after the Baksa team approves the draft", async () => {
+  const story = "We pour every lotus by hand in our Gurugram studio, petal by petal, and set it in brass urlis made nearby.";
+  const draft = { displayName: "Ritu", city: "Gurugram", tagline: "Small details, lasting impressions.", story, startedYear: 2019,
+    portrait: `https://abcd.supabase.co/storage/v1/object/public/maker-media/${id(20)}/page/p.webp` };
+  await as(2); // the maker
+  await fails(`update makers set tagline='Unreviewed' where id='${id(20)}'`, [], "42501"); // no direct edits any more
+  await fails("select baksa_maker_page_save($1,true)", [JSON.stringify({ tagline: "Hi", story: "Short" })], "P0001"); // too thin to send
+  await fails("select baksa_maker_page_save($1,false)", [JSON.stringify({ price: 1 })], "P0001"); // unknown field
+  expect(await one<string>("select baksa_maker_page_save($1,true) r", [JSON.stringify(draft)])).toBe("submitted");
+  await db.exec("reset role");
+  expect((await db.query(`select tagline from makers where id='${id(20)}'`)).rows[0]).toMatchObject({ tagline: null }); // public page unchanged so far
+  await as(3);
+  await fails("select baksa_admin_page_reviews()", [], "42501");
+  await as(1);
+  const waiting = await one<Record<string, unknown>[]>("select baksa_admin_page_reviews() r");
+  expect(waiting[0]).toMatchObject({ brand: "Fixture maker", draft: { tagline: "Small details, lasting impressions." } });
+  await fails("select baksa_admin_page_review($1,'changes','')", [id(20)], "P0001"); // needs a note
+  expect(await one<string>("select baksa_admin_page_review($1,'approved','') r", [id(20)])).toBe("approved");
+  await db.exec("reset role");
+  expect((await db.query(`select tagline, story, display_name, city, started_year, hero_image_url, page_draft from makers where id='${id(20)}'`)).rows[0])
+    .toMatchObject({ tagline: "Small details, lasting impressions.", story, display_name: "Ritu", city: "Gurugram", started_year: 2019, page_draft: null });
 });

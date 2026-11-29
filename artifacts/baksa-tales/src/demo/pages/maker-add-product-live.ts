@@ -9,6 +9,7 @@
 import { $, $$, type Ctx, esc, tid } from '../dom';
 import { formatINR } from '../store';
 import { liveApi, supabaseClient } from '../live-api';
+import { uploadPhotos } from '../media-upload';
 
 export interface MakerProduct {
   id: string; slug: string; name: string; pricePaise: number; gstPct: number; stock: number; madeToOrder: boolean; dispatchDays: number;
@@ -39,16 +40,6 @@ export function earnings(pricePaise: number, gstPct: number, fees: MakerProducts
   const feeGst = Math.round(fee * fees.commissionGstPct / 100);
   const tcs = gstRegistered ? Math.round(base * fees.tcsPct / 100) : 0;
   return { gst, base, fee, feeGst, tcs, reaches: pricePaise - gst - fee - feeGst - tcs };
-}
-
-/** Shrink a photo to at most 1600 px on the long side, as WebP. */
-async function prepare(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  return await new Promise<Blob>((ok, bad) => c.toBlob(b => b ? ok(b) : bad(new Error('Photo could not be read')), 'image/webp', 0.86));
 }
 
 export function hydrateMakerAddProductLive(ctx: Ctx) {
@@ -109,17 +100,17 @@ export function hydrateMakerAddProductLive(ctx: Ctx) {
         <span class="help err" data-err="images" style="color:#9A2C4C"></span>`;
       case 1: return `<h2>About it</h2><p class="sub">The facts a buyer needs.</p><div style="margin-top:20px">
         ${input('name', 'Name', { ph: 'Blue Lotus Pond', max: 200 })}${input('material', 'What it’s made of', { ph: 'Soy wax, brass urli', max: 500 })}
-        <div class="g2s" style="display:grid;grid-template-columns:1fr 1fr;gap:18px">${input('technique', 'How it’s made (optional)', { ph: 'Hand-poured, hand-painted' })}${input('size', 'Size (optional)', { ph: '12 cm across, 300 g' })}</div></div>`;
+        <div class="g2s" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px">${input('technique', 'How it’s made (optional)', { ph: 'Hand-poured, hand-painted' })}${input('size', 'Size (optional)', { ph: '12 cm across, 300 g' })}</div></div>`;
       case 2: return `<h2>What will it cost?</h2><p class="sub">Type the price customers pay. We’ll show exactly what reaches you.</p><div style="margin-top:20px">
         ${input('price', 'Price on Baksa, including GST', { prefix: '₹', type: 'text', ph: '2,400', max: 9, help: 'This is what customers see.' })}
-        <div class="g2s" style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+        <div class="g2s" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px">
           <div class="fl"><label>GST rate on this product</label><div class="in"><select data-f="gstPct" data-testid="select-product-gst" ${gstReg ? '' : 'disabled'} style="flex:1;border:0;outline:0;font:inherit;background:transparent">
             ${(gstReg ? GST_RATES : [0]).map(r => `<option value="${r}" ${r === (gstReg ? d.gstPct : 0) ? 'selected' : ''}>${r} %</option>`).join('')}</select></div>
             <span class="help">${gstReg ? 'Not sure? Ask the Baksa team.' : 'You aren’t GST-registered, so no GST is added.'}</span></div>
           ${input('cost', 'What it costs you to make (optional)', { prefix: '₹', ph: '900', max: 9, help: 'Materials, packing and your time. Only you see this.' })}</div>
         ${toggle('corporateOk', 'Open to corporate orders of 25 or more', 'Companies can ask the Baksa team for a quote.')}</div>`;
       case 3: return `<h2>Stock and dispatch</h2><p class="sub">How many you have, and how fast you can send one.</p><div style="margin-top:20px">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">${input('stock', 'Pieces ready to sell', { type: 'text', ph: '5', max: 5, help: 'Each sale reduces this. Change it any time from Products.' })}
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px">${input('stock', 'Pieces ready to sell', { type: 'text', ph: '5', max: 5, help: 'Each sale reduces this. Change it any time from Products.' })}
         ${input('dispatchDays', 'Days to dispatch', { type: 'text', ph: '3', max: 2, help: 'From order to handing it to the courier (1–60).' })}</div>
         ${toggle('madeToOrder', 'Made to order', 'You make each one after it’s ordered. Set the stock to how many you can make at a time.')}</div>`;
       case 4: return `<h2>Its story</h2><p class="sub">In your own words: who makes it, how, and why it makes a good gift.</p><div style="margin-top:20px">
@@ -256,22 +247,10 @@ export function hydrateMakerAddProductLive(ctx: Ctx) {
 
   async function addPhotos(files: FileList) {
     if (!data) return;
-    const supabase = await supabaseClient();
-    if (!supabase) { flash = { text: 'Photo upload is not available right now.', ok: false }; render(); return; }
-    const room = 8 - d.images.length;
-    const list = Array.from(files).slice(0, room);
+    const list = Array.from(files).slice(0, 8 - d.images.length);
     flash = { text: `Uploading ${list.length} photo${list.length > 1 ? 's' : ''}…`, ok: true }; render();
-    let failed = 0;
-    for (const file of list) {
-      try {
-        if (file.size > 25 * 1024 * 1024) throw new Error('too big');
-        const blob = await prepare(file);
-        const path = `${data.media.folder}/products/${crypto.randomUUID()}.webp`;
-        const up = await supabase.storage.from(data.media.bucket).upload(path, blob, { contentType: 'image/webp', upsert: false });
-        if (up.error) throw up.error;
-        d.images.push(data.media.publicBase + path.slice(data.media.folder.length + 1));
-      } catch (e) { console.warn('photo upload failed', e); failed++; }
-    }
+    const { urls, failed } = await uploadPhotos(list, data.media, 'products');
+    d.images.push(...urls);
     flash = failed ? { text: `${failed} photo${failed > 1 ? 's' : ''} could not be uploaded. Use JPG, PNG or WebP photos.`, ok: false } : null;
     if (d.id && d.images.length) { try { await liveApi(await auth(), `/maker/products/${d.id}/images`, { method: 'PUT', body: { images: d.images } }); savedImages = JSON.stringify(d.images); } catch (e) { flash = { text: e instanceof Error ? e.message : 'Photos could not be saved.', ok: false }; } }
     else keepLocal();

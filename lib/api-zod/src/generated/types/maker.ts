@@ -29,4 +29,7 @@ export interface Maker {
   spotlight?: boolean;
   /** The spotlight is paid; shown as "Sponsored". */
   sponsored?: boolean;
+  /** @nullable */
+  startedYear?: number | null;
+  workshopImages?: string[];
 }

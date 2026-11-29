@@ -16,7 +16,7 @@ export interface LiveCatalogProduct {
 export interface LiveCatalogMaker {
   id: string; slug: string; brand: string; craft: string; tagline: string; story: string; image: string;
   founder?: string; city?: string; bio?: string; techniques?: string[]; instagram?: string; oliveGreen?: boolean; verified?: boolean;
-  category?: string | null; spotlight?: boolean; sponsored?: boolean;
+  category?: string | null; spotlight?: boolean; sponsored?: boolean; startedYear?: number | null; workshopImages?: string[];
 }
 const CATEGORIES = new Set(['home', 'textiles', 'food', 'wellness', 'jewellery']);
 export interface LiveCatalog { sample: boolean; products: LiveCatalogProduct[]; makers: LiveCatalogMaker[] }
@@ -44,6 +44,7 @@ export function toDemoMaker(m: LiveCatalogMaker): DemoMaker {
     founder: m.founder ?? '', city: m.city ?? '', techniques: Array.isArray(m.techniques) ? m.techniques : [], instagram: m.instagram ?? '',
     oliveGreen: !!m.oliveGreen, category: m.category && CATEGORIES.has(m.category) ? m.category as DemoMaker['category'] : null,
     spotlight: !!m.spotlight, sponsored: !!m.spotlight && !!m.sponsored,
+    startedYear: typeof m.startedYear === 'number' ? m.startedYear : null, workshopImages: Array.isArray(m.workshopImages) ? m.workshopImages : [],
   };
 }
 export function toDemoProduct(p: LiveCatalogProduct): DemoProduct {

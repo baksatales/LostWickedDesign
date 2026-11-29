@@ -61,6 +61,8 @@ export function mapMaker(row: Record<string, unknown>, slug?: string) {
     instagram: text(row.instagram), oliveGreen: row.olive_green === true, verified: row.trusted === true,
     category: typeof row.category === "string" && CATEGORIES.has(row.category) ? row.category : null,
     spotlight: row.spotlight === true, sponsored: row.spotlight === true && row.spotlight_sponsored === true,
+    startedYear: typeof row.started_year === "number" ? row.started_year : null,
+    workshopImages: Array.isArray(row.workshop_images) ? row.workshop_images.filter((u): u is string => typeof u === "string" && /^https:\/\//.test(u)).slice(0, 6) : [],
   };
 }
 /** Unique, readable slugs for a list of makers; a clash keeps the brand plus a short id. */

@@ -87,27 +87,17 @@ router.patch("/orders/:id/fulfilment", limits, async (req, res) => {
   rpcError(error);
   res.json({ id: orderId, message: "Fulfilment status and its audit event are saved. Payment and payout status are unchanged." });
 });
+// Older maker profile form: now saves into the page draft (reviewed by the Baksa team, M.5).
 router.put("/maker/brand", limits, async (req, res) => {
-  const { db, user, roles } = await identity(req);
+  const { db, roles } = await identity(req);
   if (!roles.includes("maker")) throw new HttpError(403, "An approved maker account is required.");
   const p = req.body as Record<string, unknown>;
-  if (!p.tagline || typeof p.tagline !== "string" || !p.tagline.trim()) throw new HttpError(400, "Add a tagline.");
-  if (!p.story || typeof p.story !== "string" || !p.story.trim()) throw new HttpError(400, "Add your maker story.");
-  if (p.heroImage && !isSafeImage(String(p.heroImage))) throw new HttpError(400, "Use an existing asset path or a full https image address.");
-  const update: Record<string, unknown> = {
-    tagline: p.tagline.trim(),
-    story: (p.story as string).trim(),
-    hero_image_url: p.heroImage ? String(p.heroImage) : null,
-  };
-  if (typeof p.bio === "string") update.bio = p.bio.trim();
-  if (typeof p.displayName === "string") update.display_name = p.displayName.trim();
-  if (typeof p.city === "string") update.city = p.city.trim();
-  if (typeof p.instagram === "string") update.instagram = p.instagram.trim() || null;
-  if (Array.isArray(p.techniques)) update.techniques = (p.techniques as unknown[]).filter(t => typeof t === "string").map(t => (t as string).trim()).filter(Boolean);
-  const { data, error } = await db.from("makers").update(update).eq("owner_user_id", user.id).select("id").maybeSingle();
-  checkDb(error);
-  if (!data) throw new HttpError(403, "No maker shop is linked to this account.");
-  res.json({ id: data.id, message: "Your maker profile is saved." });
+  const text = (v: unknown) => (typeof v === "string" ? v.trim() : undefined);
+  const draft = Object.fromEntries(Object.entries({ tagline: text(p.tagline), story: text(p.story), displayName: text(p.displayName),
+    city: text(p.city), instagram: text(p.instagram) }).filter(([, v]) => v !== undefined));
+  const { error } = await db.rpc("baksa_maker_page_save", { _draft: draft, _submit: false });
+  rpcError(error);
+  res.json({ id: "page", message: "Saved as a draft of your maker page. Send it for review from My maker page." });
 });
 router.put("/buyer/profile", limits, async (req, res) => {
   const { db, user } = await identity(req);

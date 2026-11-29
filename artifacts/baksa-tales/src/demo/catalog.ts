@@ -13,6 +13,8 @@ export interface DemoMaker extends Maker {
   /** Real-maker profile details (live mode); absent for the sample makers. */
   founder?: string; city?: string; techniques?: string[]; instagram?: string; oliveGreen?: boolean;
   category?: MakerCategory | null; spotlight?: boolean; sponsored?: boolean;
+  /** Year the maker started, and up to six workshop photos (script 025). */
+  startedYear?: number | null; workshopImages?: string[];
 }
 
 export interface DemoProduct extends Product {

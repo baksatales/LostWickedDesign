@@ -2351,7 +2351,9 @@ export const GetCatalogResponse = zod.object({
   "verified": zod.boolean().optional().describe('Met and verified by Baksa.'),
   "category": zod.union([zod.literal('home'),zod.literal('textiles'),zod.literal('food'),zod.literal('wellness'),zod.literal('jewellery'),zod.literal(null)]).nullish(),
   "spotlight": zod.boolean().optional(),
-  "sponsored": zod.boolean().optional().describe('The spotlight is paid; shown as "Sponsored".')
+  "sponsored": zod.boolean().optional().describe('The spotlight is paid; shown as "Sponsored".'),
+  "startedYear": zod.number().int().nullish(),
+  "workshopImages": zod.array(zod.string()).optional()
 }))
 })
 
@@ -2534,7 +2536,9 @@ export const GetWorkspaceResponse = zod.object({
   "verified": zod.boolean().optional().describe('Met and verified by Baksa.'),
   "category": zod.union([zod.literal('home'),zod.literal('textiles'),zod.literal('food'),zod.literal('wellness'),zod.literal('jewellery'),zod.literal(null)]).nullish(),
   "spotlight": zod.boolean().optional(),
-  "sponsored": zod.boolean().optional().describe('The spotlight is paid; shown as "Sponsored".')
+  "sponsored": zod.boolean().optional().describe('The spotlight is paid; shown as "Sponsored".'),
+  "startedYear": zod.number().int().nullish(),
+  "workshopImages": zod.array(zod.string()).optional()
 }).optional(),
   "makerProfile": zod.object({
   "bio": zod.string(),

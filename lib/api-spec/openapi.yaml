@@ -1968,6 +1968,8 @@ components:
         category: { type: string, nullable: true, enum: [home, textiles, food, wellness, jewellery, null] }
         spotlight: { type: boolean }
         sponsored: { type: boolean, description: The spotlight is paid; shown as "Sponsored". }
+        startedYear: { type: integer, nullable: true }
+        workshopImages: { type: array, items: { type: string } }
     Product:
       type: object
       required: [id, slug, makerId, name, pricePaise, image, category, material, description, dispatchDays, stock, sample]
