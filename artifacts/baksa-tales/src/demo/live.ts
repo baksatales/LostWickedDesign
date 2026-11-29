@@ -13,7 +13,12 @@ export interface LiveCatalogProduct {
   material: string; description: string; dispatchDays: number; stock: number; status?: string;
   madeToOrder?: boolean; feels?: string[]; occasions?: string[]; recipients?: string[];
 }
-export interface LiveCatalogMaker { id: string; slug: string; brand: string; craft: string; tagline: string; story: string; image: string }
+export interface LiveCatalogMaker {
+  id: string; slug: string; brand: string; craft: string; tagline: string; story: string; image: string;
+  founder?: string; city?: string; bio?: string; techniques?: string[]; instagram?: string; oliveGreen?: boolean; verified?: boolean;
+  category?: string | null; spotlight?: boolean; sponsored?: boolean;
+}
+const CATEGORIES = new Set(['home', 'textiles', 'food', 'wellness', 'jewellery']);
 export interface LiveCatalog { sample: boolean; products: LiveCatalogProduct[]; makers: LiveCatalogMaker[] }
 
 let live = false;
@@ -32,7 +37,10 @@ const only = <T extends string>(values: string[] | undefined, allowed: Set<strin
 export function toDemoMaker(m: LiveCatalogMaker): DemoMaker {
   return {
     id: m.id, slug: m.slug || m.id, brand: m.brand, img: m.image || 'logo-mark', craft: m.craft, tagline: m.tagline,
-    bio: m.story, story: m.story, gstRegistered: true, state: null, trusted: false, approvedCount: 0, published: true,
+    bio: m.bio || m.story, story: m.story, gstRegistered: true, state: null, trusted: !!m.verified, approvedCount: 0, published: true,
+    founder: m.founder ?? '', city: m.city ?? '', techniques: Array.isArray(m.techniques) ? m.techniques : [], instagram: m.instagram ?? '',
+    oliveGreen: !!m.oliveGreen, category: m.category && CATEGORIES.has(m.category) ? m.category as DemoMaker['category'] : null,
+    spotlight: !!m.spotlight, sponsored: !!m.spotlight && !!m.sponsored,
   };
 }
 export function toDemoProduct(p: LiveCatalogProduct): DemoProduct {

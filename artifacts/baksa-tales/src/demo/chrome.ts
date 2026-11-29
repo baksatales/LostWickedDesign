@@ -269,7 +269,7 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
       header.setAttribute('data-bt-header', '');
       tid(header, 'site-header');
       const nav = $(header, 'nav[aria-label="Main"]')!;
-      const NAV_ROUTES: Record<string, string> = { '#finder': '/bea', '#edit': '/shop', '#makers': '/makers/tathaastu', '#corporate': '/corporate', '#academy': '/academy' };
+      const NAV_ROUTES: Record<string, string> = { '#finder': '/bea', '#edit': '/shop', '#makers': '/makers', '#corporate': '/corporate', '#academy': '/academy' };
       $$<HTMLAnchorElement>(nav, 'a').forEach(a => {
         const r = NAV_ROUTES[a.getAttribute('href') ?? ''];
         if (r) {

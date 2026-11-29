@@ -7,8 +7,12 @@ import type { GiftFeel, Maker, Occasion, OrderStatus, Product, ProductStatus, Re
 
 export const TODAY = '2026-11-04';
 
+export type MakerCategory = 'home' | 'textiles' | 'food' | 'wellness' | 'jewellery';
 export interface DemoMaker extends Maker {
   slug: string; img: string; craft: string; tagline: string; bio: string; story: string;
+  /** Real-maker profile details (live mode); absent for the sample makers. */
+  founder?: string; city?: string; techniques?: string[]; instagram?: string; oliveGreen?: boolean;
+  category?: MakerCategory | null; spotlight?: boolean; sponsored?: boolean;
 }
 
 export interface DemoProduct extends Product {

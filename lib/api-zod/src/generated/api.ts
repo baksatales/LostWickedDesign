@@ -265,6 +265,40 @@ export const SendContactMessageResponse = zod.object({
 })
 
 
+export const GetAdminMakerDirectoryResponse = zod.object({
+  "makers": zod.array(zod.object({
+  "id": zod.string(),
+  "brand": zod.string(),
+  "founder": zod.string(),
+  "craft": zod.string(),
+  "city": zod.string(),
+  "category": zod.string().nullable(),
+  "published": zod.boolean(),
+  "spotlight": zod.boolean(),
+  "sponsored": zod.boolean(),
+  "hasPhoto": zod.boolean(),
+  "hasStory": zod.boolean(),
+  "liveProducts": zod.number().int()
+}))
+})
+
+
+export const SetAdminMakerListingParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SetAdminMakerListingBody = zod.object({
+  "category": zod.union([zod.literal('home'),zod.literal('textiles'),zod.literal('food'),zod.literal('wellness'),zod.literal('jewellery'),zod.literal(null)]).nullable(),
+  "spotlight": zod.boolean(),
+  "sponsored": zod.boolean()
+})
+
+export const SetAdminMakerListingResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
+
+
 export const GetAdminMessagesResponse = zod.object({
   "messages": zod.array(zod.object({
   "id": zod.string(),
@@ -2244,7 +2278,17 @@ export const GetCatalogResponse = zod.object({
   "craft": zod.string(),
   "tagline": zod.string(),
   "story": zod.string(),
-  "image": zod.string()
+  "image": zod.string(),
+  "founder": zod.string().optional(),
+  "city": zod.string().optional(),
+  "bio": zod.string().optional(),
+  "techniques": zod.array(zod.string()).optional(),
+  "instagram": zod.string().optional(),
+  "oliveGreen": zod.boolean().optional().describe('Fauji-family (Olive Green) entrepreneur.'),
+  "verified": zod.boolean().optional().describe('Met and verified by Baksa.'),
+  "category": zod.union([zod.literal('home'),zod.literal('textiles'),zod.literal('food'),zod.literal('wellness'),zod.literal('jewellery'),zod.literal(null)]).nullish(),
+  "spotlight": zod.boolean().optional(),
+  "sponsored": zod.boolean().optional().describe('The spotlight is paid; shown as "Sponsored".')
 }))
 })
 
@@ -2400,7 +2444,17 @@ export const GetWorkspaceResponse = zod.object({
   "craft": zod.string(),
   "tagline": zod.string(),
   "story": zod.string(),
-  "image": zod.string()
+  "image": zod.string(),
+  "founder": zod.string().optional(),
+  "city": zod.string().optional(),
+  "bio": zod.string().optional(),
+  "techniques": zod.array(zod.string()).optional(),
+  "instagram": zod.string().optional(),
+  "oliveGreen": zod.boolean().optional().describe('Fauji-family (Olive Green) entrepreneur.'),
+  "verified": zod.boolean().optional().describe('Met and verified by Baksa.'),
+  "category": zod.union([zod.literal('home'),zod.literal('textiles'),zod.literal('food'),zod.literal('wellness'),zod.literal('jewellery'),zod.literal(null)]).nullish(),
+  "spotlight": zod.boolean().optional(),
+  "sponsored": zod.boolean().optional().describe('The spotlight is paid; shown as "Sponsored".')
 }).optional(),
   "makerProfile": zod.object({
   "bio": zod.string(),

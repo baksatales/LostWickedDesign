@@ -43,12 +43,34 @@ export const sampleDomainMakers = new Map<string, DomainMaker>(sampleMakers.map(
   m.id, { id: m.id, brand: m.brand, gstRegistered: false, state: null, trusted: false, approvedCount: 0, published: true },
 ]));
 
-export function mapMaker(row: Record<string, unknown>) {
+/** "The Mushhk Co." → "the-mushhk-co": readable maker addresses (/makers/the-mushhk-co). */
+export function makerSlug(brand: string): string {
+  return brand.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+}
+const CATEGORIES = new Set(["home", "textiles", "food", "wellness", "jewellery"]);
+export function mapMaker(row: Record<string, unknown>, slug?: string) {
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
   return {
-    id: String(row.id), slug: String(row.id), brand: String(row.brand),
-    craft: String(row.craft ?? ""), tagline: String(row.tagline ?? ""),
-    story: String(row.story ?? row.bio ?? ""), image: String(row.hero_image_url ?? ""),
+    id: String(row.id), slug: slug || makerSlug(String(row.brand)) || String(row.id), brand: String(row.brand),
+    craft: text(row.craft), tagline: text(row.tagline),
+    story: text(row.story) || text(row.bio), image: text(row.hero_image_url),
+    // Optional public profile details (present once migration 017 and maker profiles exist).
+    founder: text(row.display_name), city: text(row.city) || text(row.state), bio: text(row.bio),
+    techniques: Array.isArray(row.techniques) ? row.techniques.filter((t): t is string => typeof t === "string") : [],
+    instagram: text(row.instagram), oliveGreen: row.olive_green === true, verified: row.trusted === true,
+    category: typeof row.category === "string" && CATEGORIES.has(row.category) ? row.category : null,
+    spotlight: row.spotlight === true, sponsored: row.spotlight === true && row.spotlight_sponsored === true,
   };
+}
+/** Unique, readable slugs for a list of makers; a clash keeps the brand plus a short id. */
+export function mapMakers(rows: Record<string, unknown>[]) {
+  const seen = new Map<string, number>();
+  rows.forEach(r => { const s = makerSlug(String(r.brand)); seen.set(s, (seen.get(s) ?? 0) + 1); });
+  return rows.map(r => {
+    const base = makerSlug(String(r.brand));
+    return mapMaker(r, !base ? String(r.id) : (seen.get(base) ?? 0) > 1 ? `${base}-${String(r.id).slice(0, 6)}` : base);
+  });
 }
 export function mapProduct(row: Record<string, unknown>, sample = false) {
   const images = (Array.isArray(row.product_images) ? row.product_images : []) as { url: string; sort: number }[];

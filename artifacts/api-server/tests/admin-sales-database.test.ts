@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -262,4 +262,32 @@ it("saves contact messages only through the server and shows them only to the op
   expect(inbox[0]).toMatchObject({ status: "replied", note: "Called her back" });
   await fails("select baksa_admin_contact_update($1,'deleted','')", [inbox[0]!.id], "22023");
   for (const who of [2, 3] as const) { await as(who); await fails("select baksa_admin_contact_update($1,'closed','')", [inbox[0]!.id], "42501"); }
+});
+
+it("lets only the operator set a maker's category and the one spotlight", async () => {
+  for (const who of [2, 3, "anon"] as const) {
+    await as(who);
+    await fails("select baksa_admin_maker_directory()", [], "42501");
+    await fails("select baksa_admin_set_maker_listing($1,'home',true,false)", [id(20)], "42501");
+  }
+  await as(2); // the maker can still edit their story, but not their placement
+  await db.query("update makers set tagline = 'Made slowly' where id = $1", [id(20)]);
+  await fails("update makers set spotlight = true where id = $1", [id(20)], "42501");
+  await fails("update makers set category = 'food' where id = $1", [id(20)], "42501");
+  await db.exec("reset role");
+  await db.query(`insert into makers(id,brand,craft,published,gst_registered,state,city,display_name)
+    values ($1,'Second maker','Pottery',true,true,'Delhi','Gurugram','Asha')`, [id(21)]);
+  await as(1);
+  await db.query("select baksa_admin_set_maker_listing($1,'home',true,true)", [id(20)]);
+  await db.query("select baksa_admin_set_maker_listing($1,'wellness',true,false)", [id(21)]); // moves the spotlight
+  const dir = await one<Record<string, unknown>[]>("select baksa_admin_maker_directory() r");
+  expect(dir.map(m => [m.brand, m.category, m.spotlight, m.sponsored])).toEqual([
+    ["Fixture maker", "home", false, false], ["Second maker", "wellness", true, false]]);
+  expect(dir[1]).toMatchObject({ founder: "Asha", city: "Gurugram", liveProducts: 0 });
+  expect(dir[0]).toMatchObject({ liveProducts: 1 });
+  await fails("select baksa_admin_set_maker_listing($1,'toys',false,false)", [id(20)], "22023");
+  await db.exec("reset role");
+  await db.query("update makers set published = false where id = $1", [id(20)]);
+  await as(1);
+  await fails("select baksa_admin_set_maker_listing($1,'home',true,false)", [id(20)], "P0001");
 });

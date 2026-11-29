@@ -1606,9 +1606,23 @@ export function hydrateMakerPageEditor(ctx: Ctx, supabaseUrl = '', anonKey = '')
   // Wire "Open full page" link — navigate to the maker's public page
   const previewLink = $<HTMLAnchorElement>(root, 'a.lnk.xs[data-route="/maker"]');
   if (previewLink && norm(previewLink.textContent) === 'Open full page') {
-    on(ctx, previewLink, 'click', e => {
+    on(ctx, previewLink, 'click', async e => {
       e.preventDefault();
-      ctx.navigate('/makers/tathaastu');
+      // The signed-in maker's own public page (/makers/<brand>); the directory if it can't be found.
+      let to = '/makers';
+      try {
+        const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+        const session = sessionKey ? JSON.parse(localStorage.getItem(sessionKey) ?? '{}') : {};
+        const uid: string | undefined = session?.user?.id;
+        if (uid && supabaseUrl && anonKey) {
+          const rows = await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/makers?owner_user_id=eq.${uid}&select=brand,published&limit=1`,
+            { headers: { apikey: anonKey, Authorization: `Bearer ${session.access_token ?? anonKey}` } }).then(r => r.json()) as { brand: string; published: boolean }[];
+          const brand = Array.isArray(rows) && rows[0]?.published ? rows[0].brand : '';
+          const slug = brand.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+          if (slug) to = `/makers/${slug}`;
+        }
+      } catch { /* keep the directory */ }
+      ctx.navigate(to);
     });
   }
 

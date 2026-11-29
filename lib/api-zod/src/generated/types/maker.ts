@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { MakerCategory } from './makerCategory';
 
 export interface Maker {
   id: string;
@@ -14,4 +15,18 @@ export interface Maker {
   tagline: string;
   story: string;
   image: string;
+  founder?: string;
+  city?: string;
+  bio?: string;
+  techniques?: string[];
+  instagram?: string;
+  /** Fauji-family (Olive Green) entrepreneur. */
+  oliveGreen?: boolean;
+  /** Met and verified by Baksa. */
+  verified?: boolean;
+  /** @nullable */
+  category?: MakerCategory;
+  spotlight?: boolean;
+  /** The spotlight is paid; shown as "Sponsored". */
+  sponsored?: boolean;
 }

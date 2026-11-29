@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { GetCatalogResponse, FindGiftsBody, FindGiftsResponse, GetRuntimeResponse } from "@workspace/api-zod";
-import { sampleCatalog, sampleDomainProducts, sampleDomainMakers, mapMaker, mapProduct } from "../lib/catalog";
+import { sampleCatalog, sampleDomainProducts, sampleDomainMakers, mapMakers, mapProduct } from "../lib/catalog";
 import { connection, publicConfig, securityReady, checkDb } from "../lib/supabase";
 import { recommend, type BudgetBand, type GiftFeel, type Occasion, type Recipient, type Product as RuleProduct, type Maker as RuleMaker } from "../lib/domain";
 import { sampleProductStock } from "../lib/sample-accounts";
@@ -8,7 +8,9 @@ import { sampleSubmittedCatalogProducts } from "../lib/sample-maker";
 
 const router: IRouter = Router();
 const publicProductFields = "id,slug,maker_id,name,price_paise,stock,made_to_order,dispatch_days,material,story,status,gst_pct,feels,occasions,recipients,product_images(url,sort)";
-const publicMakerFields = "id,brand,craft,tagline,story,bio,hero_image_url,gst_registered,state,published";
+const publicMakerFields = "id,brand,craft,tagline,story,bio,hero_image_url,gst_registered,state,published,display_name,city,techniques,instagram,olive_green,trusted";
+// Added by migration 017; until it runs, the catalogue is read without them.
+const directoryFields = ",category,spotlight,spotlight_sponsored";
 
 async function catalogData() {
   let ready = false;
@@ -23,16 +25,19 @@ async function catalogData() {
     return { catalog, rules, makers: sampleDomainMakers };
   }
   const db = connection();
-  const [makers, products] = await Promise.all([
-    db.from("makers").select(publicMakerFields).eq("published", true),
+  const [first, products] = await Promise.all([
+    db.from("makers").select(publicMakerFields + directoryFields).eq("published", true),
     db.from("products").select(publicProductFields).eq("status", "live"),
   ]);
+  const makers = first.error?.code === "42703" || first.error?.code === "PGRST204"
+    ? await db.from("makers").select(publicMakerFields).eq("published", true) : first;
   checkDb(makers.error); checkDb(products.error);
-  const makerRows = makers.data ?? [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the field list is assembled at runtime
+  const makerRows = (makers.data ?? []) as unknown as Array<Record<string, any>>;
   const ids = new Set(makerRows.map(m => m.id));
   const productRows = (products.data ?? []).filter(p => ids.has(p.maker_id));
   return {
-    catalog: GetCatalogResponse.parse({ sample: false, makers: makerRows.map(mapMaker), products: productRows.map(p => mapProduct(p)) }),
+    catalog: GetCatalogResponse.parse({ sample: false, makers: mapMakers(makerRows), products: productRows.map(p => mapProduct(p)) }),
     rules: productRows.map(p => ({
       id: p.id, makerId: p.maker_id, name: p.name, pricePaise: p.price_paise, gstPct: Number(p.gst_pct),
       stock: p.stock, madeToOrder: p.made_to_order, dispatchDays: p.dispatch_days, status: "live",

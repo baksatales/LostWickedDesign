@@ -10,6 +10,7 @@ import { requestOpenBea } from '../BeaPopover';
 import { sampleApi, submitSampleCorporateEnquiry } from '../sample-api';
 import { isLiveMode, isLiveSettled } from '../live';
 import { hydrateLiveShop } from './live-shop';
+import { fillMakerPageLive, hydrateMakersDirectoryLive } from './makers-live';
 
 /** POST a vendor application to Supabase. Called from hydrateSell. */
 async function submitVendorApplication(supabaseUrl: string, anonKey: string, sessionToken: string, fields: {
@@ -643,10 +644,27 @@ export function hydrateAcademy(ctx: Ctx) {
 }
 
 /* ------------------------------------------------------------------ Maker story page */
+export function hydrateMakersDirectory(ctx: Ctx) {
+  if (isLiveMode()) hydrateMakersDirectoryLive(ctx);
+  hydrateMain(ctx);
+}
+
 export function hydrateMakerStory(ctx: Ctx) {
   const s = getState();
   // "Shop <maker>" / "See all": the shop filtered to this maker.
   const makerSlug = ctx.params.slug ?? (ctx.path.match(/^\/makers\/([^/]+)/)?.[1] ?? '');
+  // Live mode: the page shows the real maker (P.17); an unknown maker goes back to the directory.
+  if (isLiveMode()) {
+    if (!fillMakerPageLive(ctx, decodeURIComponent(makerSlug))) { ctx.navigate('/makers'); return; }
+    // Product tiles are already this maker's own; wire their hearts and links, then stop.
+    const shopTo = `/shop?maker=${encodeURIComponent(makerSlug)}`;
+    $$<HTMLAnchorElement>(ctx.root, 'a[href*="shop?maker="]').forEach(a => {
+      a.setAttribute('href', `${import.meta.env.BASE_URL.replace(/\/$/, '')}${shopTo}`);
+      a.setAttribute('data-route', shopTo);
+    });
+    hydrateMain(ctx);
+    return;
+  }
   const shopTo = makerSlug ? `/shop?maker=${encodeURIComponent(makerSlug)}` : '/shop';
   $$<HTMLAnchorElement>(ctx.root, 'a[href*="shop?maker="]').forEach(a => {
     a.setAttribute('href', `${import.meta.env.BASE_URL.replace(/\/$/, '')}${shopTo}`);

@@ -250,6 +250,47 @@ export interface ContactMessageReceipt {
   message: string;
 }
 
+export type AdminMakerDirectoryMakersItem = {
+  id: string;
+  brand: string;
+  founder: string;
+  craft: string;
+  city: string;
+  /** @nullable */
+  category: string | null;
+  published: boolean;
+  spotlight: boolean;
+  sponsored: boolean;
+  hasPhoto: boolean;
+  hasStory: boolean;
+  liveProducts: number;
+};
+
+export interface AdminMakerDirectory {
+  makers: AdminMakerDirectoryMakersItem[];
+}
+
+/**
+ * @nullable
+ */
+export type AdminMakerListingInputCategory = typeof AdminMakerListingInputCategory[keyof typeof AdminMakerListingInputCategory] | null;
+
+
+export const AdminMakerListingInputCategory = {
+  home: 'home',
+  textiles: 'textiles',
+  food: 'food',
+  wellness: 'wellness',
+  jewellery: 'jewellery',
+} as const;
+
+export interface AdminMakerListingInput {
+  /** @nullable */
+  category: AdminMakerListingInputCategory;
+  spotlight: boolean;
+  sponsored: boolean;
+}
+
 export type AdminMessagesMessagesItemStatus = typeof AdminMessagesMessagesItemStatus[keyof typeof AdminMessagesMessagesItemStatus];
 
 
@@ -951,6 +992,20 @@ export interface Runtime {
   message: string;
 }
 
+/**
+ * @nullable
+ */
+export type MakerCategory = typeof MakerCategory[keyof typeof MakerCategory] | null;
+
+
+export const MakerCategory = {
+  home: 'home',
+  textiles: 'textiles',
+  food: 'food',
+  wellness: 'wellness',
+  jewellery: 'jewellery',
+} as const;
+
 export interface Maker {
   id: string;
   slug: string;
@@ -959,6 +1014,20 @@ export interface Maker {
   tagline: string;
   story: string;
   image: string;
+  founder?: string;
+  city?: string;
+  bio?: string;
+  techniques?: string[];
+  instagram?: string;
+  /** Fauji-family (Olive Green) entrepreneur. */
+  oliveGreen?: boolean;
+  /** Met and verified by Baksa. */
+  verified?: boolean;
+  /** @nullable */
+  category?: MakerCategory;
+  spotlight?: boolean;
+  /** The spotlight is paid; shown as "Sponsored". */
+  sponsored?: boolean;
 }
 
 export interface Product {

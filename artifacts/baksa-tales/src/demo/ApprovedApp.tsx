@@ -7,10 +7,11 @@ import { $$, type Ctx } from './dom';
 import { type TemplateName, prepareTemplate, rawTemplate } from './templates';
 import { hydrateChrome, setPortalUser } from './chrome';
 import { bagCount, bagLines, bagTotals, formatINR, getState, imgUrl, isBagOpen, normalisePhone, setBagOpen, setBagQty, subscribe, subscribeBag, update } from './store';
-import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMakerStory, hydrateProduct, hydrateResults, hydrateSearch, hydrateShop, hydrateSell } from './pages/storefront';
+import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMakerStory, hydrateMakersDirectory, hydrateProduct, hydrateResults, hydrateSearch, hydrateShop, hydrateSell } from './pages/storefront';
 import { hydrateCheckout } from './pages/checkout';
 import { hydrateAdminSales } from './pages/admin-sales';
 import { hydrateAdminMessages } from './pages/admin-messages';
+import { hydrateAdminMakersLive } from './pages/admin-makers-live';
 import { hydrateContactForm } from './pages/contact-form';
 import { hydrateAdminOrdersLive } from './pages/admin-orders';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
@@ -186,7 +187,7 @@ function resolve(path: string): RouteDef | null {
     '/the-gifting-edit': { tpl: 'TheGiftingEdit', kind: 'none' },
     '/dil-se-duniya-tak': { tpl: 'DilSeDuniyaTak', kind: 'none' },
     '/kala-samagam': { tpl: 'KalaSamagam', kind: 'none' },
-    '/makers': { tpl: 'Makers', kind: 'store' },
+    '/makers': { tpl: 'Makers', kind: 'store', hydrate: hydrateMakersDirectory },
     // Old wishlist address: the wishlist is the shop's saved view.
     '/wishlist': { tpl: 'Shop', kind: 'store', hydrate: c => { c.navigate('/shop?wishlist=1'); } },
     '/design': { tpl: 'index', kind: 'none' },
@@ -212,7 +213,7 @@ function resolve(path: string): RouteDef | null {
 
 const HASH_MAP: Record<string, string> = {
   shop: '/shop', home: '/home', about: '/about', product: '/product/blue-lotus-pond',
-  story: '/makers/tathaastu', maker: '/makers/tathaastu', account: '/account',
+  story: '/makers', maker: '/makers', account: '/account',
   wishlist: '/shop?wishlist=1', studio: '/maker', sell: '/sell', corporate: '/corporate',
   boxes: '/corporate', weddings: '/corporate', academy: '/academy', 'buzz-lab': '/buzz-lab',
   journal: '/journal', class: '/academy', brief: '/corporate#brief',
@@ -599,6 +600,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       fetch(`${base}/rest/v1/product_images?select=product_id,url,alt,sort&order=sort.asc`, { headers }).then(r => r.json()),
     ]).then(([rawMakers, rawProducts, rawImages]: [any[], any[], any[]]) => {
       if (!alive) return;
+      // Live mode's catalogue (from the API) is authoritative: never overwrite it with this older loader.
+      if (isLiveMode()) return;
       if (!Array.isArray(rawMakers) || !Array.isArray(rawProducts)) return;
       const imageMap = new Map<string, string>();
       (rawImages ?? []).forEach((img: any) => { if (!imageMap.has(img.product_id)) imageMap.set(img.product_id, img.url); });
@@ -636,7 +639,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     const root = ref.current; if (!root || !route) return;
     // For portal routes that need Supabase, wait until runtime is available to avoid
     // rendering the page with sampleApi data first and then replacing it with real data.
-    const isSupabasePortal = ['AdminOrders', 'MakerProducts', 'MakerHome', 'MakerOrders', 'MakerSettings', 'MakerEarnings', 'MakerGrowth', 'MakerOpportunities', 'MakerInsights', 'MakerPageEditor'].includes(route.tpl ?? '');
+    const isSupabasePortal = ['AdminOrders', 'AdminMakers', 'MakerProducts', 'MakerHome', 'MakerOrders', 'MakerSettings', 'MakerEarnings', 'MakerGrowth', 'MakerOpportunities', 'MakerInsights', 'MakerPageEditor'].includes(route.tpl ?? '');
     const rt = runtimeRef.current;
     if (isSupabasePortal && !rt?.supabaseUrl) return;
     // Guard all admin routes (except the sign-in page itself) behind a session check.
@@ -699,6 +702,10 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         hydrateSell(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'AdminReviews') {
         hydrateAdminReviews(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'AdminMakers' && path === '/admin/makers') {
+        // Real operator session: live maker directory (A.6/P.16). Sample hydrator only without Supabase.
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminMakersLive(ctx);
+        else route.hydrate?.(ctx);
       } else if (route.tpl === 'AdminOrders') {
         // Real operator session: live orders (roadmap A.1). Sample hydrator only without Supabase.
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminOrdersLive(ctx);

@@ -12,6 +12,7 @@ import payoutsRouter from "./payouts";
 import adminSalesRouter from "./admin-sales";
 import trackRouter from "./track";
 import contactRouter from "./contact";
+import adminMakersRouter from "./admin-makers";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(payoutsRouter);
 router.use(adminSalesRouter);
 router.use(trackRouter);
 router.use(contactRouter);
+router.use(adminMakersRouter);
 
 export default router;

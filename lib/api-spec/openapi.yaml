@@ -161,6 +161,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ContactMessageReceipt" }
+  /admin/makers/directory:
+    get:
+      operationId: getAdminMakerDirectory
+      responses:
+        "200":
+          description: Admin-only. Every maker with category, spotlight, profile completeness and pieces on sale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminMakerDirectory" }
+  /admin/makers/{id}/listing:
+    patch:
+      operationId: setAdminMakerListing
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminMakerListingInput" }
+      responses:
+        "200":
+          description: Category and spotlight saved. Putting one maker in the spotlight takes it from any other.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
   /admin/messages:
     get:
       operationId: getAdminMessages
@@ -1395,6 +1420,35 @@ components:
       properties:
         ref: { type: string }
         message: { type: string }
+    AdminMakerDirectory:
+      type: object
+      required: [makers]
+      properties:
+        makers:
+          type: array
+          items:
+            type: object
+            required: [id, brand, founder, craft, city, category, published, spotlight, sponsored, hasPhoto, hasStory, liveProducts]
+            properties:
+              id: { type: string }
+              brand: { type: string }
+              founder: { type: string }
+              craft: { type: string }
+              city: { type: string }
+              category: { type: string, nullable: true }
+              published: { type: boolean }
+              spotlight: { type: boolean }
+              sponsored: { type: boolean }
+              hasPhoto: { type: boolean }
+              hasStory: { type: boolean }
+              liveProducts: { type: integer }
+    AdminMakerListingInput:
+      type: object
+      required: [category, spotlight, sponsored]
+      properties:
+        category: { type: string, nullable: true, enum: [home, textiles, food, wellness, jewellery, null] }
+        spotlight: { type: boolean }
+        sponsored: { type: boolean }
     AdminMessages:
       type: object
       required: [messages]
@@ -1813,6 +1867,16 @@ components:
         tagline: { type: string }
         story: { type: string }
         image: { type: string }
+        founder: { type: string }
+        city: { type: string }
+        bio: { type: string }
+        techniques: { type: array, items: { type: string } }
+        instagram: { type: string }
+        oliveGreen: { type: boolean, description: Fauji-family (Olive Green) entrepreneur. }
+        verified: { type: boolean, description: Met and verified by Baksa. }
+        category: { type: string, nullable: true, enum: [home, textiles, food, wellness, jewellery, null] }
+        spotlight: { type: boolean }
+        sponsored: { type: boolean, description: The spotlight is paid; shown as "Sponsored". }
     Product:
       type: object
       required: [id, slug, makerId, name, pricePaise, image, category, material, description, dispatchDays, stock, sample]
