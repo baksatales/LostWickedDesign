@@ -3,7 +3,7 @@
  * Point each such card at the real product it shows (matched by the product
  * name inside the card), or at the shop when that product isn't on sale.
  */
-import { getState } from './store';
+import { formatINR, getState, imgUrl, liveProducts, makerById } from './store';
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -31,5 +31,58 @@ export function wireProductCardLinks(root: HTMLElement) {
     const to = slug ? `/product/${slug}` : '/shop';
     a.setAttribute('href', `${BASE}${to}`);
     a.setAttribute('data-route', to);
+  }
+}
+
+/**
+ * Product cards in the designed pages (Landing "a.find", Home "div.lp") keep the
+ * design's picks but always show the real product: name, maker, price and photo
+ * come from the catalogue. A pick that isn't on sale becomes another real piece
+ * that isn't already shown; with nothing left the card is hidden.
+ */
+export function refreshProductCards(root: HTMLElement) {
+  const s = getState();
+  const onSale = liveProducts(s);
+  if (!onSale.length) return;
+  const cards = [
+    ...Array.from(root.querySelectorAll<HTMLElement>('a.find')).filter(c => c.querySelector('.fnm')),
+    ...Array.from(root.querySelectorAll<HTMLElement>('div.lp')).filter(c => c.querySelector('.pn')),
+  ];
+  if (!cards.length) return;
+  const nameEl = (c: HTMLElement) => c.querySelector('.fnm, .pn');
+  const brandOf = (id: string) => norm(makerById(s, id)?.brand);
+  // The design may shorten names ("The Essential Box" for "The Mushhk Essential Box").
+  const bare = (name: string, brand: string) => norm(name.toLowerCase().split(brand).join(' '));
+  const match = (c: HTMLElement) => {
+    const n = norm(nameEl(c)?.textContent); const designMaker = norm(nameEl(c)?.previousElementSibling?.textContent);
+    return onSale.find(p => norm(p.name) === n)
+      ?? onSale.find(p => brandOf(p.makerId) === designMaker && bare(p.name, designMaker) === bare(n, designMaker));
+  };
+  const picks = cards.map(match);
+  const used = new Set(picks.filter(Boolean).map(p => p!.id));
+  // A pick that isn't on sale: another unused piece, by the same maker where possible.
+  const takeSpare = (designMaker: string) => {
+    const p = onSale.find(x => !used.has(x.id) && brandOf(x.makerId) === designMaker) ?? onSale.find(x => !used.has(x.id));
+    if (p) used.add(p.id);
+    return p;
+  };
+  for (const [i, card] of cards.entries()) {
+    const p = picks[i] ?? takeSpare(norm(nameEl(card)?.previousElementSibling?.textContent));
+    if (!p) { card.style.display = 'none'; continue; }
+    const maker = makerById(s, p.makerId)?.brand ?? '';
+    const to = `/product/${p.slug}`;
+    card.setAttribute('data-testid', `card-product-${p.slug}`);
+    const img = card.querySelector<HTMLImageElement>('img');
+    if (img) { img.src = imgUrl(p.img); if (img.getAttribute('alt')) img.alt = `${p.name} by ${maker}`; }
+    const nm = nameEl(card);
+    if (nm) {
+      nm.textContent = p.name;
+      const makerEl = nm.previousElementSibling; if (makerEl) makerEl.textContent = maker;
+      const priceEl = nm.nextElementSibling; if (priceEl) priceEl.textContent = formatINR(p.pricePaise);
+    }
+    const heart = card.querySelector('button[aria-label^="Save "]');
+    if (heart) heart.setAttribute('aria-label', `Save ${p.name} to wishlist`);
+    const links = card.tagName === 'A' ? [card as HTMLAnchorElement] : Array.from(card.querySelectorAll<HTMLAnchorElement>('a'));
+    links.forEach(a => { a.setAttribute('href', `${BASE}${to}`); a.setAttribute('data-route', to); });
   }
 }

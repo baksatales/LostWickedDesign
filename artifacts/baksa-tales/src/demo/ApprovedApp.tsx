@@ -11,7 +11,7 @@ import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMa
 import { hydrateCheckout } from './pages/checkout';
 import { hydrateAdminSales } from './pages/admin-sales';
 import { hydrateAdminOrdersLive } from './pages/admin-orders';
-import { wireProductCardLinks } from './product-links';
+import { refreshProductCards, wireProductCardLinks } from './product-links';
 import { hydrateMakerAddProduct, hydrateMakerBuzzLab, hydrateMakerEarnings, hydrateMakerGrowth, hydrateMakerHome, hydrateMakerInsights, hydrateMakerMessages, hydrateMakerOpportunities, hydrateMakerOrders, hydrateMakerPageEditor, hydrateMakerProducts, hydrateMakerSettings } from './pages/maker';
 import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdminCustomers, hydrateAdminDev, hydrateAdminEnquiries, hydrateAdminJournalCategories, hydrateAdminJournalEditor, hydrateAdminLaunch, hydrateAdminMakers, hydrateAdminMedia, hydrateAdminOrders, hydrateAdminOverview, hydrateAdminPayouts, hydrateAdminProducts, hydrateAdminReviews, hydrateAdminSettings, hydrateAdminTabs, hydrateAdminTeam, hydrateAdminVendorApplications } from './pages/admin';
 import InformationDialog, { openDemoInformation } from './InformationDialog';
@@ -68,8 +68,8 @@ const isMakerPortal = (p: string) => p === '/maker' || p.startsWith('/maker/');
 function resolve(path: string): RouteDef | null {
   const p = path.replace(/\/+$/, '') || '/';
   const fixed: Record<string, RouteDef> = {
-    '/': { tpl: 'Landing', kind: 'none' },
-    '/home': { tpl: 'Home', kind: 'store' },
+    '/': { tpl: 'Landing', kind: 'none', hydrate: hydrateMain },
+    '/home': { tpl: 'Home', kind: 'store', hydrate: hydrateMain },
     '/about': { tpl: 'About', kind: 'none' },
     '/shop': { tpl: 'Shop', kind: 'store', hydrate: hydrateShop },
     '/product': { tpl: 'Product', kind: 'store', hydrate: hydrateProduct, params: { slug: 'blue-lotus-pond' } },
@@ -687,6 +687,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     const signInEl = root.querySelector<HTMLElement>('[data-sign-in-mount]');
     const signInRole = (signInEl?.getAttribute('data-sign-in-mount') ?? null) as SignInRole | null;
     setPortalTargets({ account: accountMount, packaging: packagingMount, signIn: signInEl, signInRole });
+    // Designed product cards show real catalogue data before pages wire their buttons.
+    try { refreshProductCards(root); } catch (e) { console.error('product cards failed', e); }
     try {
       if (route.tpl === 'Sell') {
         hydrateSell(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
