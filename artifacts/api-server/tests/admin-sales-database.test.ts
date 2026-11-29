@@ -469,3 +469,16 @@ it("changes a maker's public page only after the Baksa team approves the draft",
   expect((await db.query(`select tagline, story, display_name, city, started_year, hero_image_url, page_draft from makers where id='${id(20)}'`)).rows[0])
     .toMatchObject({ tagline: "Small details, lasting impressions.", story, display_name: "Ritu", city: "Gurugram", started_year: 2019, page_draft: null });
 });
+
+it("lets a maker keep editing their draft (without moving it to another shop) and save its private making cost", async () => {
+  await as(2);
+  const pid = await one<string>(`insert into products(maker_id,name,price_paise,stock,dispatch_days,status) values('${id(20)}','Wool Socks',90000,1,3,'draft') returning id r`);
+  await fails(`update products set maker_id='${id(20)}', stock=5 where id='${pid}'`, [], "42501"); // what the save used to send
+  await db.query(`update products set stock=5, dispatch_days=4, made_to_order=true where id='${pid}'`);  // what it sends now
+  await db.query(`insert into product_costs(product_id,cost_paise) values('${pid}',30000) on conflict (product_id) do update set cost_paise=excluded.cost_paise`);
+  await db.query(`insert into product_costs(product_id,cost_paise) values('${pid}',35000) on conflict (product_id) do update set cost_paise=excluded.cost_paise`);
+  expect((await db.query<{ stock: number }>(`select stock from products where id='${pid}'`)).rows[0]!.stock).toBe(5);
+  expect((await db.query<{ cost_paise: number }>(`select cost_paise from product_costs where product_id='${pid}'`)).rows[0]!.cost_paise).toBe(35000);
+  await as(3); // nobody else sees the making cost
+  expect((await db.query(`select 1 from product_costs where product_id='${pid}'`)).rowCount).toBe(0);
+});

@@ -8,6 +8,7 @@ import {
 import { identity, safeConnection, HttpError, checkDb } from "../lib/supabase";
 import { mapMaker, mapProduct } from "../lib/catalog";
 import { corporateContact } from "../lib/corporate-brief";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 router.use((_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
@@ -148,12 +149,16 @@ router.post("/maker/products", submissions, async (req, res): Promise<void> => {
   let message: string;
   if (p.id) {
     if (!uuid(p.id)) throw new HttpError(400, "Invalid product reference.");
-    const saved = await db.from("products").update(row).eq("id", p.id).eq("maker_id", maker.data.id).in("status", ["draft", "changes"]).select("id").maybeSingle();
+    // maker_id is set once, on creation: makers may not move a product to another shop (005 column grants).
+    const { maker_id: _shop, ...changes } = row;
+    const saved = await db.from("products").update(changes).eq("id", p.id).eq("maker_id", maker.data.id).in("status", ["draft", "changes"]).select("id").maybeSingle();
+    if (saved.error) logger.warn({ code: saved.error.code, message: saved.error.message }, "product draft update refused");
     checkDb(saved.error);
     if (!saved.data) throw new HttpError(409, "Only drafts and listings with requested changes can be edited. To change a live piece, ask the Baksa team.");
     productId = saved.data.id; message = "Draft saved.";
   } else {
     const saved = await db.from("products").insert({ ...row, status: "draft" }).select("id").single();
+    if (saved.error) logger.warn({ code: saved.error.code, message: saved.error.message }, "product draft insert refused");
     checkDb(saved.error);
     if (!saved.data) throw new HttpError(502, "The database did not confirm your product draft. Please retry.");
     productId = saved.data.id; message = "Draft saved. Only you can see it until it's reviewed.";
@@ -161,6 +166,7 @@ router.post("/maker/products", submissions, async (req, res): Promise<void> => {
   // Making cost is private to the maker (product_costs is readable only by its owner).
   if (typeof p.costPaise === "number") {
     const cost = await db.from("product_costs").upsert({ product_id: productId, cost_paise: p.costPaise }, { onConflict: "product_id" });
+    if (cost.error) logger.warn({ code: cost.error.code, message: cost.error.message }, "making cost refused");
     checkDb(cost.error);
   }
   res.json(SaveProductResponse.parse({ id: productId, message }));

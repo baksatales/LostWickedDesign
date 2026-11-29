@@ -77,3 +77,12 @@ it("changes stock through the safe function and explains refusals", async () => 
   state.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "Not your product" } });
   expect((await call(`/${PRODUCT}/stock`, "PATCH", { stock: 3 })).status).toBe(403);
 });
+
+it("updates an existing draft without the shop reference, which makers may not change", async () => {
+  state.results.products = { data: { id: PRODUCT }, error: null };
+  const res = await call("", "POST", { id: PRODUCT, name: "Brass Diya", pricePaise: 150000, stock: 6, dispatchDays: 4, factualConfirmation: false });
+  expect(res.status).toBe(200);
+  const update = state.calls.find(c => c[0] === "products" && c[1] === "update")!;
+  expect(update[2]).toMatchObject({ stock: 6, dispatch_days: 4 });
+  expect(update[2]).not.toHaveProperty("maker_id");
+});
