@@ -147,6 +147,20 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminSalesOverview" }
+  /orders/track:
+    post:
+      operationId: trackOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TrackOrderInput" }
+      responses:
+        "200":
+          description: Public. One paid order's progress, only when the order number and the delivery phone number both match. Rate-limited.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrackedOrder" }
   /admin/orders:
     get:
       operationId: getAdminOrders
@@ -1258,6 +1272,10 @@ components:
         checkoutId: { type: string }
         paymentStatus: { type: string, enum: [pending, paid, failed, refunded, refund_pending] }
         message: { type: string }
+        orderRefs:
+          type: array
+          description: The order numbers (BT-…) in this checkout, for tracking.
+          items: { type: string }
     RoutePayoutRun:
       type: object
       required: [routeEnabled, created, released, failed]
@@ -1322,6 +1340,34 @@ components:
         payouts: { type: object, additionalProperties: true }
         payoutIssues: { type: array, items: { type: object, additionalProperties: true } }
         payments: { type: array, items: { type: object, additionalProperties: true } }
+    TrackOrderInput:
+      type: object
+      required: [orderNumber, phone]
+      properties:
+        orderNumber: { type: string, minLength: 3, maxLength: 40 }
+        phone: { type: string, minLength: 10, maxLength: 20 }
+    TrackedOrder:
+      type: object
+      required: [ref, status, orderedAt, productName, quantity, maker, city, carrier, trackingNumber, events]
+      properties:
+        ref: { type: string }
+        status: { type: string, enum: [new, packed, dispatched, delivered, delayed, problem, refunded] }
+        orderedAt: { type: string }
+        productName: { type: string }
+        quantity: { type: integer }
+        maker: { type: string }
+        city: { type: string }
+        carrier: { type: string }
+        trackingNumber: { type: string }
+        deliveredOn: { type: string, nullable: true }
+        events:
+          type: array
+          items:
+            type: object
+            required: [status, at]
+            properties:
+              status: { type: string }
+              at: { type: string }
     AdminOrders:
       type: object
       required: [orders]

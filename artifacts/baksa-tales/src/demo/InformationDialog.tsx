@@ -26,7 +26,11 @@ export default function InformationDialog() {
   const allStories = info?.topic === 'all-tales'
     ? makers.map(maker => `${maker.brand}: ${maker.story}`).join('\n\n')
     : '';
-  const text = !info ? '' : info.topic === 'orders'
+  // Real answers (not demo stand-ins) carry no "Sample data" note.
+  const real = info?.topic === 'cookie-settings';
+  const text = !info ? '' : info.topic === 'cookie-settings'
+    ? 'Baksa Tales only uses essential cookies and browser storage: they keep your bag, wishlist and sign-in working, and Razorpay sets its own cookies when you pay. We don’t use analytics or advertising cookies, so there is nothing to switch off. You can clear or block cookies in your browser settings; blocking them may stop the bag or checkout from working.'
+    : info.topic === 'orders'
     ? order ? `Sample order ${order.ref}. Your demo order summary is saved in this browser only. No real order has been placed.` : 'No checkout has been completed in this browser. Complete the sample checkout to create a demo order summary.'
     : info.topic === 'returns' ? 'The approved screens do not include a confirmed shipping and returns policy. These details need to be supplied before launch.'
     : info.topic === 'all-tales' ? `Maker stories in this preview:\n\n${allStories}`
@@ -39,7 +43,7 @@ export default function InformationDialog() {
     <dialog ref={ref} className="bt-information" aria-labelledby="information-title" onClose={() => setInfo(null)} onClick={e => { if (e.target === ref.current) ref.current?.close(); }}>
       <h2 id="information-title">{info?.title}</h2>
        <p style={{ whiteSpace: 'pre-line' }}>{text}</p>
-      <p className="bt-information-note">Sample data</p>
+      {!real && <p className="bt-information-note">Sample data</p>}
       <button type="button" className="bt-btn-outline" onClick={() => ref.current?.close()}>Close</button>
     </dialog>
   );

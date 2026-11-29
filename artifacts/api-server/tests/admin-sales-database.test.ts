@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -213,4 +213,31 @@ it("gives the operator every order with maker, payment, payout and fulfilment hi
   expect(feed[0]).toMatchObject({ paymentStatus: "paid", status: "dispatched", trackingNumber: "TRK123", carrier: "Delhivery",
     events: [expect.objectContaining({ status: "dispatched" }), expect.objectContaining({ status: "packed" })] });
   expect(JSON.stringify(feed)).not.toMatch(/buyer@example/);
+});
+
+it("lets a shopper track a paid order only with its number and delivery phone, never its notes", async () => {
+  for (const who of [2, 3, "anon"] as const) { await as(who); await fails("select baksa_track_order('BT-1','9876543210')", [], "42501"); }
+  const sale = await bound(1, 3, "order_Track00001");
+  await db.exec("reset role");
+  const ref = await one<string>("select order_no r from orders where checkout_id = $1", [sale.checkoutId]);
+  await as("service");
+  const track = (no: string, phone: string) => one<Record<string, unknown> | null>("select baksa_track_order($1,$2) r", [no, phone]);
+  expect(await track(ref, "9876543210")).toBeNull(); // unpaid orders are not tracked
+  await confirm(sale.order, "pay_Track00001", sale.total);
+  expect(await one("select baksa_payment_status($1,$2) r", [sale.checkoutId, id(3)])).toMatchObject({ paymentStatus: "paid", orderRefs: [ref] });
+  await db.exec("reset role");
+  const orderId = await one<string>("select id r from orders where order_no = $1", [ref]);
+  await as(1);
+  await db.query("select baksa_fulfil_order($1,'packed','','','')", [orderId]);
+  await db.query("select baksa_fulfil_order($1,'dispatched','TRK777','Delhivery','')", [orderId]);
+  await db.query("select baksa_fulfil_order($1,'problem','','','Courier lost the parcel at the hub')", [orderId]);
+  await as("service");
+  const found = await track(ref.toLowerCase(), "+91 98765-43210"); // case and phone formatting don't matter
+  expect(found).toMatchObject({ ref, status: "problem", productName: "Fixture object", maker: "Fixture maker", city: "Delhi",
+    carrier: "Delhivery", trackingNumber: "TRK777", quantity: 1 });
+  expect((found!.events as { status: string }[]).map(e => e.status)).toEqual(expect.arrayContaining(["packed", "dispatched", "problem"]));
+  expect(JSON.stringify(found)).not.toMatch(/Courier lost|buyer@|Buyer fixture|9876543210|1 Test road/);
+  expect(await track(ref, "9876543211")).toBeNull(); // wrong phone
+  expect(await track("BT-000000-nope00", "9876543210")).toBeNull(); // wrong number
+  expect(await track(ref, "123")).toBeNull();
 });

@@ -97,7 +97,8 @@ export const GetSalesCheckoutParams = zod.object({
 export const GetSalesCheckoutResponse = zod.object({
   "checkoutId": zod.string(),
   "paymentStatus": zod.enum(['pending', 'paid', 'failed', 'refunded', 'refund_pending']),
-  "message": zod.string()
+  "message": zod.string(),
+  "orderRefs": zod.array(zod.string()).optional().describe('The order numbers (BT-…) in this checkout, for tracking.')
 })
 
 
@@ -119,7 +120,8 @@ export const VerifySalesPaymentBody = zod.object({
 export const VerifySalesPaymentResponse = zod.object({
   "checkoutId": zod.string(),
   "paymentStatus": zod.enum(['pending', 'paid', 'failed', 'refunded', 'refund_pending']),
-  "message": zod.string()
+  "message": zod.string(),
+  "orderRefs": zod.array(zod.string()).optional().describe('The order numbers (BT-…) in this checkout, for tracking.')
 })
 
 
@@ -232,6 +234,37 @@ export const GetAdminSalesResponse = zod.object({
   "payouts": zod.record(zod.string(), zod.unknown()),
   "payoutIssues": zod.array(zod.record(zod.string(), zod.unknown())),
   "payments": zod.array(zod.record(zod.string(), zod.unknown()))
+})
+
+
+export const trackOrderBodyOrderNumberMin = 3;
+export const trackOrderBodyOrderNumberMax = 40;
+
+export const trackOrderBodyPhoneMin = 10;
+export const trackOrderBodyPhoneMax = 20;
+
+
+
+export const TrackOrderBody = zod.object({
+  "orderNumber": zod.string().min(trackOrderBodyOrderNumberMin).max(trackOrderBodyOrderNumberMax),
+  "phone": zod.string().min(trackOrderBodyPhoneMin).max(trackOrderBodyPhoneMax)
+})
+
+export const TrackOrderResponse = zod.object({
+  "ref": zod.string(),
+  "status": zod.enum(['new', 'packed', 'dispatched', 'delivered', 'delayed', 'problem', 'refunded']),
+  "orderedAt": zod.string(),
+  "productName": zod.string(),
+  "quantity": zod.number().int(),
+  "maker": zod.string(),
+  "city": zod.string(),
+  "carrier": zod.string(),
+  "trackingNumber": zod.string(),
+  "deliveredOn": zod.string().nullish(),
+  "events": zod.array(zod.object({
+  "status": zod.string(),
+  "at": zod.string()
+}))
 })
 
 

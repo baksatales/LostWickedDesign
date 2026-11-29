@@ -12,6 +12,8 @@ import { hydrateCheckout } from './pages/checkout';
 import { hydrateAdminSales } from './pages/admin-sales';
 import { hydrateAdminOrdersLive } from './pages/admin-orders';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
+import { whatsappUrl, wireContactLinks } from './contact';
+import { hydrateTrackOrder } from './pages/track-order';
 import { hydrateMakerAddProduct, hydrateMakerBuzzLab, hydrateMakerEarnings, hydrateMakerGrowth, hydrateMakerHome, hydrateMakerInsights, hydrateMakerMessages, hydrateMakerOpportunities, hydrateMakerOrders, hydrateMakerPageEditor, hydrateMakerProducts, hydrateMakerSettings } from './pages/maker';
 import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdminCustomers, hydrateAdminDev, hydrateAdminEnquiries, hydrateAdminJournalCategories, hydrateAdminJournalEditor, hydrateAdminLaunch, hydrateAdminMakers, hydrateAdminMedia, hydrateAdminOrders, hydrateAdminOverview, hydrateAdminPayouts, hydrateAdminProducts, hydrateAdminReviews, hydrateAdminSettings, hydrateAdminTabs, hydrateAdminTeam, hydrateAdminVendorApplications } from './pages/admin';
 import InformationDialog, { openDemoInformation } from './InformationDialog';
@@ -165,7 +167,7 @@ function resolve(path: string): RouteDef | null {
     '/studio/pages': { tpl: 'StudioPages', kind: 'none' },
     '/faqs': { tpl: 'Faqs', kind: 'none' },
     '/contact': { tpl: 'Contact', kind: 'none' },
-    '/track': { tpl: 'TrackOrder', kind: 'none' },
+    '/track': { tpl: 'TrackOrder', kind: 'none', hydrate: hydrateTrackOrder },
     '/shipping': { tpl: 'Shipping', kind: 'none' },
     '/returns': { tpl: 'Returns', kind: 'none' },
     '/terms': { tpl: 'Terms', kind: 'none' },
@@ -738,6 +740,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     } catch (e) { console.error('hydrate failed', route.tpl, e); }
     // Placeholder "/shop/[product]" card links → the real product (or the shop).
     try { wireProductCardLinks(root); } catch (e) { console.error('product links failed', e); }
+    try { wireContactLinks(root); } catch (e) { console.error('contact links failed', e); }
     // Designed pages with fixed content have nothing more to load: drop their
     // "Show more" buttons (the Shop wires its own).
     if (route.tpl !== 'Shop') root.querySelectorAll<HTMLAnchorElement>('a[href="#more"]').forEach(a => {
@@ -767,6 +770,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       const target = document.getElementById(id);
       if (target && root.contains(target)) { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (id === 'bag') { setBagOpen(true); return; }
+      if (id === 'pdf') { window.print(); return; }
       const to = HASH_MAP[id];
       if (to === '/bea') { window.dispatchEvent(new CustomEvent('bt:open-bea')); }
       else if (to) { nav(to); window.scrollTo({ top: 0 }); }
@@ -1053,7 +1057,7 @@ function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navi
         <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">Gifting Studio<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><a href="/gifting-studio" className="bk-mpitem" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio</a><a href="/the-gifting-edit" className="bk-mpitem" onClick={e=>nav(e,'/the-gifting-edit',navigate)}>The Gifting Edit</a><a href="/gifting-studio" className="bk-mpitem" onClick={e=>nav(e,'/gifting-studio',navigate)}>Keepsake boxes</a></div></details>
         <a href="/makers" className="bk-mplink" onClick={e=>nav(e,'/makers',navigate)}>Meet the Makers</a>
         <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">Our World<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><a href="/journal" className="bk-mpitem" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a><a href="/dil-se-duniya-tak" className="bk-mpitem" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/kala-samagam" className="bk-mpitem" onClick={e=>nav(e,'/kala-samagam',navigate)}>Kala Sam&#257;gam</a><a href="/buzz-lab" className="bk-mpitem" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/about" className="bk-mpitem" onClick={e=>nav(e,'/about',navigate)}>About us</a></div></details>
-        <div className="bk-mpfoot"><a href="/account" onClick={e=>nav(e,'/account',navigate)}>Account</a><a href="/track" onClick={e=>nav(e,'/track',navigate)}>Track an order</a><a href="https://wa.me/917869845102" target="_blank" rel="noopener noreferrer">WhatsApp us</a></div>
+        <div className="bk-mpfoot"><a href="/account" onClick={e=>nav(e,'/account',navigate)}>Account</a><a href="/track" onClick={e=>nav(e,'/track',navigate)}>Track an order</a><a href={whatsappUrl()} target="_blank" rel="noopener noreferrer">WhatsApp us</a></div>
       </nav>}</header>
     </>
   );
@@ -1122,7 +1126,7 @@ function PublicFooter({ navigate }: { navigate: (path: string) => void; siteDocu
       </div>
       <div className="bk-footbase">
         <span>&#169; {year} Baksa Tales &middot; <a className="bk-fl" href="mailto:hello@baksatales.com">hello@baksatales.com</a></span>
-        <span className="bk-footsocial"><a className="bk-fl" href="https://www.instagram.com/baksatales/" target="_blank" rel="noopener noreferrer">Instagram</a><a className="bk-fl" href="https://wa.me/917869845102" target="_blank" rel="noopener noreferrer">WhatsApp</a></span>
+        <span className="bk-footsocial"><a className="bk-fl" href="https://www.instagram.com/baksatales/" target="_blank" rel="noopener noreferrer">Instagram</a><a className="bk-fl" href={whatsappUrl()} target="_blank" rel="noopener noreferrer">WhatsApp</a></span>
       </div>
     </footer>
   );

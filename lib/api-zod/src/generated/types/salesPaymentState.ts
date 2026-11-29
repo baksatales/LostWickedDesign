@@ -11,4 +11,6 @@ export interface SalesPaymentState {
   checkoutId: string;
   paymentStatus: SalesPaymentStatePaymentStatus;
   message: string;
+  /** The order numbers (BT-…) in this checkout, for tracking. */
+  orderRefs?: string[];
 }

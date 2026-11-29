@@ -114,6 +114,8 @@ export interface SalesPaymentState {
   checkoutId: string;
   paymentStatus: SalesPaymentStatePaymentStatus;
   message: string;
+  /** The order numbers (BT-…) in this checkout, for tracking. */
+  orderRefs?: string[];
 }
 
 export interface RoutePayoutRun {
@@ -203,6 +205,52 @@ export interface AdminSalesOverview {
   payouts: AdminSalesOverviewPayouts;
   payoutIssues: AdminSalesOverviewPayoutIssuesItem[];
   payments: AdminSalesOverviewPaymentsItem[];
+}
+
+export interface TrackOrderInput {
+  /**
+     * @minLength 3
+     * @maxLength 40
+     */
+  orderNumber: string;
+  /**
+     * @minLength 10
+     * @maxLength 20
+     */
+  phone: string;
+}
+
+export type TrackedOrderStatus = typeof TrackedOrderStatus[keyof typeof TrackedOrderStatus];
+
+
+export const TrackedOrderStatus = {
+  new: 'new',
+  packed: 'packed',
+  dispatched: 'dispatched',
+  delivered: 'delivered',
+  delayed: 'delayed',
+  problem: 'problem',
+  refunded: 'refunded',
+} as const;
+
+export type TrackedOrderEventsItem = {
+  status: string;
+  at: string;
+};
+
+export interface TrackedOrder {
+  ref: string;
+  status: TrackedOrderStatus;
+  orderedAt: string;
+  productName: string;
+  quantity: number;
+  maker: string;
+  city: string;
+  carrier: string;
+  trackingNumber: string;
+  /** @nullable */
+  deliveredOn?: string | null;
+  events: TrackedOrderEventsItem[];
 }
 
 export type AdminOrdersOrdersItem = { [key: string]: unknown };

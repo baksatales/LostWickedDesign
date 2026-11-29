@@ -115,12 +115,14 @@ const paymentMessages: Record<string, string> = {
   refunded: "This payment has been refunded.",
   refund_pending: "We could not complete this order, so a full refund has been started. It usually reaches you in 5-7 working days.",
 };
-function paymentState(checkoutId: string, status: string, providerStatus?: string) {
+function paymentState(checkoutId: string, status: string, providerStatus?: string, orderRefs?: unknown) {
   const paymentStatus = status === "paid" ? "paid"
     : status === "refunded" ? "refunded"
     : providerStatus === "refund_required" ? "refund_pending"
     : status === "failed" ? "failed" : "pending";
-  return { checkoutId, paymentStatus, message: paymentMessages[paymentStatus]! };
+  // Order numbers only once paid: before that they are not trackable.
+  const refs = paymentStatus === "paid" && Array.isArray(orderRefs) ? orderRefs.filter((r): r is string => typeof r === "string") : undefined;
+  return { checkoutId, paymentStatus, message: paymentMessages[paymentStatus]!, ...(refs?.length ? { orderRefs: refs } : {}) };
 }
 // Reserve stock (15 minutes) and bind one Razorpay order for the server-priced total.
 router.post("/sales/checkouts", writes, async (req, res): Promise<void> => {
@@ -166,7 +168,7 @@ router.get("/sales/checkouts/:id", async (req, res): Promise<void> => {
   paymentsRequired();
   const result = await serviceConnection().rpc("baksa_payment_status", { _checkout: params.data.id, _user: user.id });
   rpcError(result.error);
-  res.json(GetSalesCheckoutResponse.parse(paymentState(params.data.id, result.data.paymentStatus, result.data.providerStatus)));
+  res.json(GetSalesCheckoutResponse.parse(paymentState(params.data.id, result.data.paymentStatus, result.data.providerStatus, result.data.orderRefs)));
 });
 // Razorpay Checkout's success handler posts here. The signature proves the
 // order/payment pair; the payment itself is then re-read from Razorpay.
@@ -191,7 +193,7 @@ router.post("/sales/checkouts/:id/verify", writes, async (req, res): Promise<voi
   await settlePayment(cfg, service, razorpayPaymentId).catch(providerError);
   const after = await service.rpc("baksa_payment_status", { _checkout: params.data.id, _user: user.id });
   rpcError(after.error);
-  res.json(VerifySalesPaymentResponse.parse(paymentState(params.data.id, after.data.paymentStatus, after.data.providerStatus)));
+  res.json(VerifySalesPaymentResponse.parse(paymentState(params.data.id, after.data.paymentStatus, after.data.providerStatus, after.data.orderRefs)));
 });
 router.post("/sales/checkouts/:id/cancel", writes, async (req, res): Promise<void> => {
   const { db } = await salesIdentity(req);

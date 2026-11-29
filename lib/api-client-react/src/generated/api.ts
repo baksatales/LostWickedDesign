@@ -126,6 +126,8 @@ import type {
   SiteRestoreInput,
   SiteRevisionInput,
   SiteState,
+  TrackOrderInput,
+  TrackedOrder,
   Workspace
 } from './api.schemas';
 
@@ -1083,6 +1085,88 @@ export function useGetAdminSales<TData = Awaited<ReturnType<typeof getAdminSales
 
 
 
+
+export const getTrackOrderUrl = () => {
+
+
+
+
+  return `/api/orders/track`
+}
+
+export const trackOrder = async (trackOrderInput: TrackOrderInput, options?: Parameters<typeof customFetch>[1]): Promise<TrackedOrder> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrackedOrder>(getTrackOrderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trackOrderInput)
+  }
+);}
+
+
+
+
+
+export const getTrackOrderMutationKey = () => ['trackOrder'] as const;
+
+export const getTrackOrderMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackOrder>>, TError,TrackOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof trackOrder>>, TError,TrackOrderMutationVariables, TContext> => {
+
+const mutationKey = getTrackOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof trackOrder>>, TrackOrderMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  trackOrder(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TrackOrderMutationResult = NonNullable<Awaited<ReturnType<typeof trackOrder>>>
+    export type TrackOrderMutationBody = BodyType<TrackOrderInput>
+    export type TrackOrderMutationError = ErrorType<unknown>
+    export type TrackOrderMutationVariables = {data: BodyType<TrackOrderInput>}
+
+    export const useTrackOrder = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackOrder>>, TError,TrackOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof trackOrder>>,
+        TError,
+        TrackOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTrackOrderMutationOptions(options), queryClient);
+    }
 
 export const getGetAdminOrdersUrl = () => {
 

@@ -264,12 +264,16 @@ export function hydrateLiveCheckout(ctx: Ctx) {
     const heading = p.paymentStatus === 'paid' ? 'Thank you. <em style="color: #752F43">Your order is confirmed.</em>'
       : p.paymentStatus === 'refund_pending' ? 'We are sorry.' : 'Almost there.';
     panel!.innerHTML = `<h1 style="${S.h1}">${heading}</h1>
-      <p style="${S.p}" data-testid="text-order-ref">${esc(p.message)} Reference ${esc(ref)}.</p>
+      <p style="${S.p}" data-testid="text-order-ref">${esc(p.message)} ${p.orderRefs?.length
+        ? `Your order number${p.orderRefs.length > 1 ? 's' : ''}: <b style="font-weight: 500">${p.orderRefs.map(esc).join(', ')}</b>. <a href="/track?order=${encodeURIComponent(p.orderRefs[0])}" data-testid="link-track-order" style="color: #752F43">Track this order</a>`
+        : `Reference ${esc(ref)}.`}</p>
       <div style="${S.card}"><p style="grid-column: 1 / -1; margin: 0; font-size: 18px">${p.paymentStatus === 'paid'
         ? `A confirmation goes to ${esc(email)}. You can follow your order under Account, Orders.`
         : 'If money left your account, it will be confirmed or refunded automatically. Write to hello@baksatales.com with the reference above if you need us.'}</p></div>
       <a href="#shop" data-testid="button-keep-shopping" style="${S.btn}; display: inline-flex; align-items: center; text-decoration: none">Keep browsing the Edit</a>`;
-    $(panel!, 'a')!.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); ctx.navigate('/shop'); });
+    $(panel!, 'a[href="#shop"]')!.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); ctx.navigate('/shop'); });
+    const trackLink = $<HTMLAnchorElement>(panel!, 'a[data-testid="link-track-order"]');
+    trackLink?.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); ctx.navigate(`/track?order=${encodeURIComponent(p.orderRefs![0])}`); });
   }
 
   function render() {

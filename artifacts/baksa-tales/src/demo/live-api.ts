@@ -8,7 +8,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 export interface LiveAddress { id: string; fullName: string; phone: string; house: string; road: string; pincode: string; city: string; state: string; isDefault: boolean }
 export interface LiveQuote { itemsPaise: number; shippingPaise: number; totalPaise: number; lines: { productId: string; name: string; quantity: number; amountPaise: number }[] }
 export interface LiveCheckoutStart { checkoutId: string; razorpayOrderId: string; amountPaise: number; currency: 'INR'; keyId: string; expiresAt: string }
-export interface LivePaymentState { checkoutId: string; paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded' | 'refund_pending'; message: string }
+export interface LivePaymentState { checkoutId: string; paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded' | 'refund_pending'; message: string; orderRefs?: string[] }
 
 let client: Promise<SupabaseClient | null> | null = null;
 /** One shared Supabase client, configured from the server's public runtime settings. */

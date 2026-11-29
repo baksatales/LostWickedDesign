@@ -213,3 +213,10 @@
   .bk-event-banner{grid-template-columns:1fr;padding:56px 22px;gap:24px}
   .bk-reels-grid{grid-template-columns:1fr}
 }
+
+/* "Download as PDF" on policy pages prints the page: keep only the policy text. */
+@media print {
+  .bk-header, .bk-footer, .bt-showcase-footer, .bt-bea-launcher, .bk-notice, dialog { display: none !important; }
+  a[href="#pdf"] { display: none !important; }
+  body { background: #fff !important; }
+}
