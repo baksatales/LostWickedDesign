@@ -43,6 +43,9 @@ app.post("/api/payments/razorpay/webhook", express.raw({ type: () => true, limit
 app.use(express.json({ limit: "220kb" }));
 app.use(express.urlencoded({ extended: true, limit: "100kb" }));
 
+// API answers change with every sale, price or setting: never let a browser or a
+// hosting cache (e.g. Hostinger's) keep a copy. A route may still set its own policy.
+app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 app.use("/api", router);
 app.use("/api", (_req, res) => { res.status(404).json({ error: "This action is not available." }); });
 
@@ -51,8 +54,19 @@ app.use("/api", (_req, res) => { res.status(404).json({ error: "This action is n
 const staticDir = process.env["STATIC_DIR"]
   ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../baksa-tales/dist/public");
 if (existsSync(path.join(staticDir, "index.html"))) {
-  app.use(express.static(staticDir, { index: false, maxAge: "1h" }));
-  app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => { res.sendFile(path.join(staticDir, "index.html")); });
+  // Versioned build files (assets/name-HASH.js) never change: keep them a year. Other files
+  // (images) for an hour. The page itself is always re-checked, so a new deploy shows at once.
+  app.use(express.static(staticDir, {
+    index: false, maxAge: "1h",
+    setHeaders: (res, file) => {
+      if (/[\\/]assets[\\/][^\\/]+-[A-Za-z0-9_-]{8,}\.(js|css|woff2?)$/.test(file)) res.set("Cache-Control", "public, max-age=31536000, immutable");
+      else if (file.endsWith(".html")) res.set("Cache-Control", "no-cache");
+    },
+  }));
+  app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {
+    res.set("Cache-Control", "no-cache");
+    res.sendFile(path.join(staticDir, "index.html"));
+  });
   logger.info("Serving storefront from built files");
 }
 app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
