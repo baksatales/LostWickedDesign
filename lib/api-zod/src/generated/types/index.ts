@@ -72,6 +72,7 @@ export * from './salesAddress';
 export * from './salesAddresses';
 export * from './salesAddressInput';
 export * from './salesCheckoutInput';
+export * from './salesCheckoutInputGstInvoice';
 export * from './salesCheckoutStart';
 export * from './salesCheckoutStartCurrency';
 export * from './salesFulfilmentInput';

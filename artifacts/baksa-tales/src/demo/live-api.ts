@@ -79,6 +79,8 @@ export function loadRazorpay(): Promise<RazorpayCtor> {
 
 export interface OpenPaymentOptions {
   start: LiveCheckoutStart; email: string; name: string; phone: string;
+  /** The shopper's chosen way to pay: Razorpay opens on it (they can still switch). */
+  method?: 'upi' | 'card' | 'netbanking' | 'wallet';
   onSuccess: (r: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => void;
   onDismiss: () => void; onFailed: (message: string) => void;
 }
@@ -89,7 +91,7 @@ export async function openPayment(o: OpenPaymentOptions): Promise<void> {
   const rzp = new Razorpay({
     key: o.start.keyId, order_id: o.start.razorpayOrderId, amount: o.start.amountPaise, currency: o.start.currency,
     name: 'Baksa Tales', description: 'Handmade gifts from independent Indian makers',
-    prefill: { email: o.email, contact: o.phone, name: o.name },
+    prefill: { email: o.email, contact: o.phone, name: o.name, ...(o.method ? { method: o.method } : {}) },
     notes: { checkout_id: o.start.checkoutId },
     theme: { color: '#752F43' },
     config: { display: { hide: [{ method: 'emi' }, { method: 'cardless_emi' }, { method: 'paylater' }], preferences: { show_default_blocks: true } } },

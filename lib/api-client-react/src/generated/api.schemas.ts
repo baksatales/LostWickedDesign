@@ -61,6 +61,20 @@ export interface SalesQuote {
   lines: SalesQuoteLine[];
 }
 
+export type SalesCheckoutInputGstInvoice = {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  businessName: string;
+  /**
+     * Checked by the server: 15 characters, like 07ABCDE1234F1Z5.
+     * @minLength 1
+     * @maxLength 20
+     */
+  gstin: string;
+};
+
 export interface SalesCheckoutInput {
   addressId: string;
   /**
@@ -71,6 +85,9 @@ export interface SalesCheckoutInput {
   idempotencyKey: string;
   /** @maxLength 1000 */
   giftNote?: string;
+  /** This is a gift: hide prices on the packing slip. */
+  hidePrices?: boolean;
+  gstInvoice?: SalesCheckoutInputGstInvoice;
 }
 
 export type SalesCheckoutStartCurrency = typeof SalesCheckoutStartCurrency[keyof typeof SalesCheckoutStartCurrency];

@@ -215,3 +215,17 @@ it("asks Razorpay to retry when the payment service is temporarily unavailable",
   expect((await hook(captured)).status).toBe(503);
   expect(serviceCalls("baksa_payment_event_done")).toHaveLength(0);
 });
+
+it("saves the gift packing slip and GST invoice details with a new checkout, and checks the GSTIN first", async () => {
+  const withExtras = { ...start, hidePrices: true, gstInvoice: { businessName: " Asha Gifts ", gstin: "07abcde1234f1z5" } };
+  expect((await call("/sales/checkouts", "POST", withExtras)).status).toBe(200);
+  expect(state.userRpc).toHaveBeenCalledWith("baksa_checkout_set_extras", { _checkout: expect.any(String), _hide_prices: true, _business: "Asha Gifts", _gstin: "07ABCDE1234F1Z5" });
+  state.userRpc.mockClear();
+  const bad = await call("/sales/checkouts", "POST", { ...start, gstInvoice: { businessName: "Asha Gifts", gstin: "07ABCDE1234F1Z" } });
+  expect(bad.status).toBe(400);
+  expect((await bad.json()).error).toMatch(/GSTIN/);
+  expect(state.userRpc).not.toHaveBeenCalledWith("baksa_sales_reserve", expect.anything()); // nothing reserved
+  state.userRpc.mockClear();
+  await call("/sales/checkouts", "POST", start); // no extras: nothing extra saved
+  expect(state.userRpc).not.toHaveBeenCalledWith("baksa_checkout_set_extras", expect.anything());
+});

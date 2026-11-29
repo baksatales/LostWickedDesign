@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SalesCheckoutInputGstInvoice } from './salesCheckoutInputGstInvoice';
 import type { SalesLineInput } from './salesLineInput';
 
 export interface SalesCheckoutInput {
@@ -17,4 +18,7 @@ export interface SalesCheckoutInput {
   idempotencyKey: string;
   /** @maxLength 1000 */
   giftNote?: string;
+  /** This is a gift: hide prices on the packing slip. */
+  hidePrices?: boolean;
+  gstInvoice?: SalesCheckoutInputGstInvoice;
 }

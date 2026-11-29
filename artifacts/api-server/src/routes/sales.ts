@@ -107,7 +107,9 @@ router.post("/sales/quote", writes, async (req, res): Promise<void> => {
   rpcError(error);
   res.json(QuoteSalesOrderResponse.parse(data));
 });
-const CHECKOUT_KEYS = ["lines", "addressId", "idempotencyKey", "giftNote"];
+const CHECKOUT_KEYS = ["lines", "addressId", "idempotencyKey", "giftNote", "hidePrices", "gstInvoice"];
+// GSTIN: state code, PAN, entity number, "Z", check character.
+const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const paymentMessages: Record<string, string> = {
   paid: "Payment received. Your order is confirmed.",
   pending: "We are waiting for Razorpay to confirm your payment. Please do not pay again.",
@@ -132,6 +134,10 @@ router.post("/sales/checkouts", writes, async (req, res): Promise<void> => {
     req.body.lines.some((line: Record<string, unknown>) => Object.keys(line).some(key => !["productId", "quantity"].includes(key)))) {
     throw new HttpError(400, "Send only product references, whole quantities, your saved address and a request key.");
   }
+  const gst = parsed.data.gstInvoice ? { businessName: parsed.data.gstInvoice.businessName.trim(), gstin: parsed.data.gstInvoice.gstin.trim().toUpperCase() } : null;
+  if (gst && (!GSTIN.test(gst.gstin) || gst.businessName.length < 2)) {
+    throw new HttpError(400, "Check the GSTIN (15 characters, like 07ABCDE1234F1Z5) and the business name.");
+  }
   const cfg = paymentsRequired(); // before reserving, so stock is never held without a way to pay
   const service = serviceConnection();
   const reserved = await db.rpc("baksa_sales_reserve", {
@@ -141,6 +147,18 @@ router.post("/sales/checkouts", writes, async (req, res): Promise<void> => {
   const checkoutId = String(reserved.data?.checkoutId ?? "");
   if (reserved.data?.state !== "reserved" || reserved.data?.paymentStatus !== "pending") {
     throw new HttpError(409, "This checkout has expired or is already settled. Please start again.");
+  }
+  // Gift packing slip and GST invoice details (script 019). Before 019 is run they are
+  // skipped (logged) rather than blocking the payment.
+  if (parsed.data.hidePrices || gst) {
+    const extras = await db.rpc("baksa_checkout_set_extras", {
+      _checkout: checkoutId, _hide_prices: parsed.data.hidePrices ?? false, _business: gst?.businessName ?? "", _gstin: gst?.gstin ?? "",
+    });
+    if (extras.error) {
+      if (["PGRST202", "42883", "42P01"].includes(extras.error.code ?? "")) logger.warn({ checkoutId }, "checkout extras not saved: run script 019");
+      else if (["23514", "22P02"].includes(extras.error.code ?? "")) throw new HttpError(400, "Check the GSTIN and the business name.");
+      else rpcError(extras.error);
+    }
   }
   const prepare = async () => {
     const result = await service.rpc("baksa_payment_prepare", { _checkout: checkoutId, _user: user.id });

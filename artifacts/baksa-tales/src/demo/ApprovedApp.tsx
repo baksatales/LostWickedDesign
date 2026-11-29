@@ -17,6 +17,7 @@ import { hydrateAdminOrdersLive } from './pages/admin-orders';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
 import { whatsappUrl, wireContactLinks } from './contact';
 import { hydrateTrackOrder } from './pages/track-order';
+import { hydrateCheckoutGift, hydrateCheckoutPay, hydrateCheckoutThanks, hydrateCheckoutWhere } from './pages/checkout-steps';
 import { hydrateMakerAddProduct, hydrateMakerBuzzLab, hydrateMakerEarnings, hydrateMakerGrowth, hydrateMakerHome, hydrateMakerInsights, hydrateMakerMessages, hydrateMakerOpportunities, hydrateMakerOrders, hydrateMakerPageEditor, hydrateMakerProducts, hydrateMakerSettings } from './pages/maker';
 import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdminCustomers, hydrateAdminDev, hydrateAdminEnquiries, hydrateAdminJournalCategories, hydrateAdminJournalEditor, hydrateAdminLaunch, hydrateAdminMakers, hydrateAdminMedia, hydrateAdminOrders, hydrateAdminOverview, hydrateAdminPayouts, hydrateAdminProducts, hydrateAdminReviews, hydrateAdminSettings, hydrateAdminTabs, hydrateAdminTeam, hydrateAdminVendorApplications } from './pages/admin';
 import InformationDialog, { openDemoInformation } from './InformationDialog';
@@ -199,10 +200,14 @@ function resolve(path: string): RouteDef | null {
   // Live mode: the working checkout (real accounts + Razorpay). The 4-step
   // Checkout1-4 designs remain static mock-ups in sample mode.
   if (p === '/checkout' || p.startsWith('/checkout/')) {
-    // Live mode: only the working checkout; the 4-step design pages send shoppers to it.
-    if (isLiveMode()) return p === '/checkout'
-      ? { tpl: 'CheckoutLive', kind: 'none', hydrate: hydrateCheckout }
-      : { tpl: 'CheckoutLive', kind: 'none', hydrate: c => { c.navigate('/checkout'); } };
+    // Live mode: the approved 4-step checkout design, working for real (roadmap 2.11).
+    if (isLiveMode()) {
+      if (p === '/checkout') return { tpl: 'Checkout1', kind: 'none', hydrate: hydrateCheckoutWhere };
+      if (p === '/checkout/gift-touches') return { tpl: 'Checkout2', kind: 'none', hydrate: hydrateCheckoutGift };
+      if (p === '/checkout/payment') return { tpl: 'Checkout3', kind: 'none', hydrate: hydrateCheckoutPay };
+      if (p === '/checkout/thank-you') return { tpl: 'Checkout4', kind: 'none', hydrate: hydrateCheckoutThanks };
+      return { tpl: 'Checkout1', kind: 'none', hydrate: c => { c.navigate('/checkout'); } };
+    }
     // Still checking for live mode: show nothing yet rather than the sample design.
     if (!isLiveSettled()) return { tpl: 'CheckoutLive', kind: 'none', hydrate: c => { c.root.style.visibility = 'hidden'; c.cleanups.push(() => { c.root.style.visibility = ''; }); } };
   }

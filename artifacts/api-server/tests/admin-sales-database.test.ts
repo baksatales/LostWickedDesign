@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -298,4 +298,20 @@ it("names its row in every settings update, so Supabase's safe-update check acce
   await as(1);
   await setPolicy([9900, 250000, true, 20, 18, 0.5, 2, 7]);
   expect((await overview()).policy).toMatchObject({ reservationsEnabled: true });
+});
+
+it("saves gift-slip and GST invoice choices only for the buyer's own unpaid checkout", async () => {
+  const sale = await bound(1, 3, "order_Extras0001");
+  await as(4); // another shopper
+  await fails("select baksa_checkout_set_extras($1,true,'','')", [sale.checkoutId], "42501");
+  await as(3);
+  await fails("select baksa_checkout_set_extras($1,false,'Asha Gifts','07ABCDE1234F1Z')", [sale.checkoutId], "23514"); // GSTIN too short
+  await fails("select baksa_checkout_set_extras($1,false,'Asha Gifts','')", [sale.checkoutId], "23514");        // name without GSTIN
+  await db.query("select baksa_checkout_set_extras($1,true,' Asha Gifts ','07abcde1234f1z5')", [sale.checkoutId]);
+  await as("service"); await confirm(sale.order, "pay_Extras0001", sale.total);
+  await as(3);
+  await fails("select baksa_checkout_set_extras($1,false,'','')", [sale.checkoutId], "40001"); // paid: no more changes
+  await as(1);
+  const feed = await one<Record<string, unknown>[]>("select baksa_admin_order_feed() r");
+  expect(feed[0]).toMatchObject({ hidePrices: true, gstBusiness: "Asha Gifts", gstin: "07ABCDE1234F1Z5" });
 });

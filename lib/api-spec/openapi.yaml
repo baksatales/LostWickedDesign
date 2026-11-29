@@ -1311,6 +1311,14 @@ components:
           items: { $ref: "#/components/schemas/SalesLineInput" }
         idempotencyKey: { type: string, format: uuid }
         giftNote: { type: string, maxLength: 1000 }
+        hidePrices: { type: boolean, description: "This is a gift: hide prices on the packing slip." }
+        gstInvoice:
+          type: object
+          required: [businessName, gstin]
+          additionalProperties: false
+          properties:
+            businessName: { type: string, minLength: 1, maxLength: 120 }
+            gstin: { type: string, minLength: 1, maxLength: 20, description: "Checked by the server: 15 characters, like 07ABCDE1234F1Z5." }
     SalesCheckoutStart:
       type: object
       required: [checkoutId, razorpayOrderId, amountPaise, currency, keyId, expiresAt]

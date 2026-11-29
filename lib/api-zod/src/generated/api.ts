@@ -65,6 +65,10 @@ export const startSalesCheckoutBodyLinesMax = 50;
 
 export const startSalesCheckoutBodyGiftNoteMax = 1000;
 
+export const startSalesCheckoutBodyGstInvoiceBusinessNameMax = 120;
+
+export const startSalesCheckoutBodyGstInvoiceGstinMax = 20;
+
 
 
 export const StartSalesCheckoutBody = zod.object({
@@ -74,7 +78,12 @@ export const StartSalesCheckoutBody = zod.object({
   "quantity": zod.number().int().min(1).max(startSalesCheckoutBodyLinesItemQuantityMax)
 })).min(1).max(startSalesCheckoutBodyLinesMax),
   "idempotencyKey": zod.string().uuid(),
-  "giftNote": zod.string().max(startSalesCheckoutBodyGiftNoteMax).optional()
+  "giftNote": zod.string().max(startSalesCheckoutBodyGiftNoteMax).optional(),
+  "hidePrices": zod.boolean().optional().describe('This is a gift: hide prices on the packing slip.'),
+  "gstInvoice": zod.object({
+  "businessName": zod.string().min(1).max(startSalesCheckoutBodyGstInvoiceBusinessNameMax),
+  "gstin": zod.string().min(1).max(startSalesCheckoutBodyGstInvoiceGstinMax).describe('Checked by the server: 15 characters, like 07ABCDE1234F1Z5.')
+}).optional()
 })
 
 
