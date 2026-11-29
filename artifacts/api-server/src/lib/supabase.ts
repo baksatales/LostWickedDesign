@@ -71,7 +71,23 @@ export function serviceConnection(): SupabaseClient {
   if (!key || !urlValid) throw new HttpError(503, "Payments are not configured on the server. Nothing was charged or saved.");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: timedFetch } });
 }
-export async function securityReady() {
+/** The security revision only changes when a migration is run, so a confirmed
+ * result is reused for a minute and simultaneous checks share one request.
+ * (It was being asked on every request: thousands of calls an hour.) */
+const SECURITY_CACHE_MS = 60_000;
+let securityConfirmedAt = 0;
+let securityInFlight: Promise<boolean> | null = null;
+export async function securityReady(): Promise<boolean> {
+  const cache = !process.env["VITEST"];
+  if (cache && Date.now() - securityConfirmedAt < SECURITY_CACHE_MS) return true;
+  if (cache && securityInFlight) return securityInFlight;
+  const check = checkSecurityRevision();
+  if (!cache) return check;
+  securityInFlight = check.then(ok => { if (ok) securityConfirmedAt = Date.now(); return ok; })
+    .finally(() => { securityInFlight = null; });
+  return securityInFlight;
+}
+async function checkSecurityRevision(): Promise<boolean> {
   const { url, anon } = publicConfig();
   if (!url || !anon) return false;
   const { data, error } = await connection().rpc("baksa_security_revision");
