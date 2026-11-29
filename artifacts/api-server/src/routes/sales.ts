@@ -21,15 +21,17 @@ router.use("/sales", (_req, res, next) => { res.set("Cache-Control", "no-store")
 const writes = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false,
   message: { error: "Please wait a moment before trying again." } });
 
-function rpcError(error: { code?: string } | null) {
+function rpcError(error: { code?: string; message?: string; details?: string; hint?: string } | null) {
   if (!error) return;
+  logger.warn({ code: error.code, message: error.message, details: error.details, hint: error.hint }, "sales database refusal");
   if (error.code === "42501") throw new HttpError(403, "This record is not available to your account.");
   if (error.code === "40001") throw new HttpError(409, "Stock, approval or order status changed. Refresh before trying again.");
   if (["PGRST202", "42883", "42P01"].includes(error.code ?? "")) {
     throw new HttpError(503, "The reviewed sales migration has not been verified on the authorized development project. Nothing was saved.");
   }
   if (["55000", "P0001", "22P02"].includes(error.code ?? "")) throw new HttpError(400, "Check the saved address, approved products, quantities and required order details.");
-  throw new HttpError(502, "The database could not confirm this action. No success has been recorded.");
+  if (/abort|timeout/i.test(error.message ?? "")) throw new HttpError(504, "The database is taking too long to answer. Nothing was charged; please try again in a minute.");
+  throw new HttpError(502, `The database could not confirm this action (ref ${error.code || "none"}). No success has been recorded.`);
 }
 async function salesIdentity(req: Request, adminOnly = false) {
   // Isolated sample tokens are not JWTs. Reject before any hosted Auth request.
