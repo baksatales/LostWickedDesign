@@ -426,3 +426,23 @@ it("lets a maker upload photos only into their own shop's folder, and change liv
   const approvalStillValid = await one<boolean>(`select a.snapshot = baksa_sales_snapshot(a.product_id) r from baksa_sales_approvals a where a.product_id='${PRODUCT}'`);
   expect(approvalStillValid).toBe(true);
 });
+
+it("takes a maker's new product from draft to review to live and on sale, ready for a buyer's total", async () => {
+  await as(2); // the maker
+  const productId = await one<string>(`insert into products(maker_id,name,price_paise,stock,dispatch_days,material,story,maker_verified,status)
+    values('${id(20)}','Brass Lotus Diya',240000,6,4,'Brass','Each diya is cast in brass and painted by hand in our family studio.',true,'draft') returning id r`);
+  await fails("select submit_product($1)", [productId], "P0001"); // no photo yet
+  await db.query("select baksa_replace_product_images($1,$2)", [productId, [`https://abcd.supabase.co/storage/v1/object/public/maker-media/${id(20)}/products/a.webp`]]);
+  expect(await one<string>("select submit_product($1) r", [productId])).toBe("review");
+  await db.query("select set_config('baksa.trusted_call','off',true)"); // a separate request on the live site
+  await fails(`update products set price_paise=1000 where id='${productId}'`, [], "P0001"); // locked while in review
+  await as(1); // admin reviews it
+  await db.query("select baksa_admin_review_listing($1,'approved',$2,null)", [productId,
+    JSON.stringify({ gate1_handmade: true, gate1_material: true, gate2_photos: true, gate2_price: true, gate2_story: true })]);
+  await db.query("select baksa_sales_approve_listing($1,true)", [productId]);
+  await as(3); // a buyer
+  const quote = await one<{ totalPaise: number; lines: unknown[] }>("select baksa_sales_quote($1,$2) r",
+    [JSON.stringify([{ productId, quantity: 1 }]), id(43)]);
+  expect(quote.lines).toHaveLength(1);
+  expect(quote.totalPaise).toBe(249900); // ₹2,400 + ₹99 delivery (free only above ₹2,500)
+});

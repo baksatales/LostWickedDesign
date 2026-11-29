@@ -77,6 +77,27 @@ router.post("/admin/sales/products/:id/approve", writes, async (req, res): Promi
   res.json(ApproveProductForSaleResponse.parse({ id: params.data.id, message: "Approved for sale at its current facts, price and photos." }));
 });
 
+// Listing reviews (A.3 / M.4): waiting, changes asked and recently approved listings, with photos and facts.
+router.get("/admin/reviews", async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const result = await db.from("products")
+    .select("id,slug,name,price_paise,gst_pct,stock,made_to_order,dispatch_days,material,technique,size,story,status,review_note,maker_verified,submitted_at,published_at,updated_at,maker_id,makers(brand,city,state,gst_registered,trusted),product_images(url,sort)")
+    .in("status", ["review", "changes", "live"]).order("submitted_at", { ascending: true, nullsFirst: false }).limit(300);
+  dbError(result.error, "Listings could not be loaded.");
+  type Img = { url: string; sort: number };
+  const rows = (result.data ?? []) as unknown as Record<string, unknown>[];
+  res.set("Cache-Control", "no-store");
+  res.json({ listings: rows.map(p => {
+    const m = (Array.isArray(p.makers) ? p.makers[0] : p.makers) as Record<string, unknown> | null;
+    return {
+      id: p.id, slug: p.slug ?? "", name: p.name, pricePaise: p.price_paise, gstPct: Number(p.gst_pct), stock: p.stock, madeToOrder: p.made_to_order,
+      dispatchDays: p.dispatch_days, material: p.material ?? "", technique: p.technique ?? "", size: p.size ?? "", story: p.story ?? "",
+      status: p.status, reviewNote: p.review_note ?? "", makerVerified: p.maker_verified, submittedAt: p.submitted_at, publishedAt: p.published_at,
+      makerId: p.maker_id, maker: m?.brand ?? "", makerCity: m?.city ?? "", makerState: m?.state ?? "", makerGstRegistered: !!m?.gst_registered,
+      images: [...((p.product_images ?? []) as Img[])].sort((x, y) => x.sort - y.sort).map(i => i.url),
+    };
+  }) });
+});
 // The five BT Verified checks. Approval needs all five; changes need a note for the maker.
 router.post("/admin/sales/products/:id/review", writes, async (req, res): Promise<void> => {
   const { db } = await admin(req);

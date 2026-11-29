@@ -20,6 +20,8 @@ import { makerAccess, showMakerNotice, showMakerShop } from './maker-access';
 import { hydrateSellLive } from './pages/sell-live';
 import { hydrateAdminApplicationsLive } from './pages/admin-applications-live';
 import { hydrateMakerAddProductLive } from './pages/maker-add-product-live';
+import { hydrateMakerProductsLive } from './pages/maker-products-live';
+import { hydrateAdminReviewsLive } from './pages/admin-reviews-live';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
 import { whatsappUrl, wireContactLinks } from './contact';
 import { hydrateTrackOrder } from './pages/track-order';
@@ -743,7 +745,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateSellLive(ctx);
         else hydrateSell(ctx, '', '');
       } else if (route.tpl === 'AdminReviews') {
-        hydrateAdminReviews(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminReviewsLive(ctx);
+        else hydrateAdminReviews(ctx, '', '');
       } else if (route.tpl === 'AdminMakers' && path === '/admin/makers') {
         // Real operator session: live maker directory (A.6/P.16). Sample hydrator only without Supabase.
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminMakersLive(ctx);
@@ -768,7 +771,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       } else if (route.tpl === 'AdminMakers') {
         hydrateAdminMakers(ctx);
       } else if (route.tpl === 'MakerProducts') {
-        hydrateMakerProducts(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerProductsLive(ctx);
+        else hydrateMakerProducts(ctx, '', '');
       } else if (route.tpl === 'MakerAddProduct') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerAddProductLive(ctx);
         else hydrateMakerAddProduct(ctx, '', '');
