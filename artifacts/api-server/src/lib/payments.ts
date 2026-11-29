@@ -13,7 +13,7 @@ function dbError(error: { code?: string; message?: string } | null, context: str
   logger.error({ code: error.code, context }, "Payment database call failed");
   if (error.code === "22023") throw new HttpError(400, "The payment did not match this checkout. Nothing was confirmed.");
   if (error.code === "42501") throw new HttpError(403, "This checkout is not available to your account.");
-  if (error.code === "40001") throw new HttpError(409, "This checkout has expired or changed. Please start again.");
+  if (["40001", "BK409"].includes(error.code ?? "")) throw new HttpError(409, "This checkout has expired or changed. Please start again.");
   throw new HttpError(502, "The payment could not be recorded yet. It will be retried; please do not pay again.");
 }
 

@@ -19,7 +19,7 @@ const id = (value: unknown) => {
 const rpcError = (error: { code?: string; message: string } | null) => {
   if (error?.code === "42501") throw new HttpError(403, "This record is not available to your account.");
   if (error?.code === "P0002") throw new HttpError(404, "This record was not found.");
-  if (error?.code === "40001") throw new HttpError(409, "This record changed or cannot move to that state. Refresh and review it before trying again.");
+  if (["40001", "BK409"].includes(error?.code ?? "")) throw new HttpError(409, "This record changed or cannot move to that state. Refresh and review it before trying again.");
   if (error?.code === "P0001") throw new HttpError(400, "The record does not meet the requirements for this action. Check its status and required fields.");
   if (error?.code === "PGRST202") throw new HttpError(503, "The reviewed operations migration needs applying. Nothing has been saved.");
   checkDb(error);

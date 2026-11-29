@@ -126,7 +126,7 @@ router.patch("/admin/orders/:id", writes, async (req, res): Promise<void> => {
   const result = await db.rpc("baksa_fulfil_order", {
     _order: params.data.id, _status: v.status, _tracking: v.trackingNumber.trim(), _carrier: v.carrier.trim(), _note: v.note.trim(),
   });
-  if (result.error?.code === "40001") throw new HttpError(409, result.error.message === "Payment is not confirmed"
+  if (["40001", "BK409"].includes(result.error?.code ?? "")) throw new HttpError(409, result.error?.message === "Payment is not confirmed"
     ? "This order is not paid, so it cannot be fulfilled." : "That step is not possible from the order's current state. Refresh and try again.");
   dbError(result.error, "The order could not be updated. Nothing was changed.");
   const label: Record<string, string> = { packed: "Marked packed.", dispatched: "Marked dispatched with courier and tracking.",

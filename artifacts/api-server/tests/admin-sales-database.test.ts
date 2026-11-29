@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -310,7 +310,7 @@ it("saves gift-slip and GST invoice choices only for the buyer's own unpaid chec
   await db.query("select baksa_checkout_set_extras($1,true,' Asha Gifts ','07abcde1234f1z5')", [sale.checkoutId]);
   await as("service"); await confirm(sale.order, "pay_Extras0001", sale.total);
   await as(3);
-  await fails("select baksa_checkout_set_extras($1,false,'','')", [sale.checkoutId], "40001"); // paid: no more changes
+  await fails("select baksa_checkout_set_extras($1,false,'','')", [sale.checkoutId], "BK409"); // paid: no more changes
   await as(1);
   const feed = await one<Record<string, unknown>[]>("select baksa_admin_order_feed() r");
   expect(feed[0]).toMatchObject({ hidePrices: true, gstBusiness: "Asha Gifts", gstin: "07ABCDE1234F1Z5" });
@@ -325,4 +325,13 @@ it("lets a buyer save a new default address over an existing one, as the checkou
   const defaults = await db.query<{ n: number }>(`select count(*)::int n from addresses where user_id='${id(3)}' and is_default`);
   expect(defaults.rows[0]!.n).toBe(1);
   await fails(`insert into addresses(user_id,full_name,phone,house,road,pincode,state) values('${id(4)}','X','9123456789','1','r','500087','Telangana')`, [], "42501");
+});
+
+it("never refuses a business request with the retryable code 40001", async () => {
+  const left = await db.query<{ n: number }>(`select count(*)::int n from pg_proc p join pg_namespace s on s.oid=p.pronamespace
+    where s.nspname='public' and p.prosrc ~* $re$errcode\\s*=\\s*'40001'$re$`);
+  expect(left.rows[0]!.n).toBe(0);
+  const changed = await db.query<{ n: number }>(`select count(*)::int n from pg_proc p join pg_namespace s on s.oid=p.pronamespace
+    where s.nspname='public' and p.prosrc like '%BK409%'`);
+  expect(changed.rows[0]!.n).toBeGreaterThan(5);
 });

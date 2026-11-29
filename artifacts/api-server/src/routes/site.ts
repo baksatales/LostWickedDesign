@@ -48,7 +48,7 @@ router.put("/admin/site", limits, async (req, res) => {
   if (!parsed.success) throw new HttpError(400, "Check the draft and its revision number.");
   const document = validateSiteDocument(parsed.data.document);
   const { data, error } = await db.rpc("baksa_edit_site", { _action: "save", _expected: parsed.data.expectedRevision, _document: document });
-  if (error?.code === "40001") throw new HttpError(409, "Someone else changed this draft. Your edits have not overwritten theirs. Reload the current version before saving again.");
+  if (["40001", "BK409"].includes(error?.code ?? "")) throw new HttpError(409, "Someone else changed this draft. Your edits have not overwritten theirs. Reload the current version before saving again.");
   if (error?.code === "22023") throw new HttpError(400, "Analytics keys cannot be edited or duplicated. Keep the exported keys, or omit keys on new imported content.");
   if (error?.code === "PGRST202") throw new HttpError(503, "Site Studio storage is not configured. Your draft was not saved.");
   checkDb(error);
@@ -63,7 +63,7 @@ router.post("/admin/site/publish", limits, async (req, res) => {
   if (!draft.data || draft.data.revision !== parsed.data.expectedRevision) throw new HttpError(409, "The draft has changed. Review the latest saved draft before publishing.");
   validateSiteDocument(draft.data.document);
   const { data, error } = await db.rpc("baksa_edit_site", { _action: "publish", _expected: parsed.data.expectedRevision });
-  if (error?.code === "40001") throw new HttpError(409, "The draft changed during publication. Nothing was published; reload and review.");
+  if (["40001", "BK409"].includes(error?.code ?? "")) throw new HttpError(409, "The draft changed during publication. Nothing was published; reload and review.");
   checkDb(error);
   res.json(GetSiteDraftResponse.parse(data));
 });
@@ -72,7 +72,7 @@ router.post("/admin/site/restore", limits, async (req, res) => {
   const parsed = RestoreSiteBody.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, "Choose a version and the current draft revision.");
   const { data, error } = await db.rpc("baksa_edit_site", { _action: "restore", _expected: parsed.data.expectedRevision, _version: parsed.data.versionId });
-  if (error?.code === "40001") throw new HttpError(409, "The draft changed. Reload before restoring a version.");
+  if (["40001", "BK409"].includes(error?.code ?? "")) throw new HttpError(409, "The draft changed. Reload before restoring a version.");
   if (error?.code === "P0002") throw new HttpError(404, "That published version was not found.");
   checkDb(error);
   res.json(GetSiteDraftResponse.parse(data));

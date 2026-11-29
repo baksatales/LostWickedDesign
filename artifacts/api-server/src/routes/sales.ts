@@ -25,10 +25,10 @@ function rpcError(error: { code?: string; message?: string; details?: string; hi
   if (!error) return;
   logger.warn({ code: error.code, message: error.message, details: error.details, hint: error.hint }, "sales database refusal");
   if (error.code === "42501") throw new HttpError(403, "This record is not available to your account.");
-  if (error.code === "40001" && /not approved for sales/i.test(error.message ?? "")) {
+  if (["40001", "BK409"].includes(error.code ?? "") && /not approved for sales/i.test(error.message ?? "")) {
     throw new HttpError(409, "A piece in your bag is waiting for the Baksa team to re-approve its price or details. Please try again later.");
   }
-  if (error.code === "40001") throw new HttpError(409, "Stock, approval or order status changed. Refresh before trying again.");
+  if (["40001", "BK409"].includes(error.code ?? "")) throw new HttpError(409, "Stock, approval or order status changed. Refresh before trying again.");
   if (["PGRST202", "42883", "42P01"].includes(error.code ?? "")) {
     throw new HttpError(503, "The reviewed sales migration has not been verified on the authorized development project. Nothing was saved.");
   }
@@ -178,7 +178,7 @@ router.post("/sales/checkouts", writes, async (req, res): Promise<void> => {
     const order = await createOrder(cfg, prep.totalPaise, checkoutId, { checkout_id: checkoutId }).catch(providerError);
     if (order.amount !== prep.totalPaise || order.currency !== "INR") throw new HttpError(502, "The payment order did not match your total. Nothing was charged.");
     const bind = await service.rpc("baksa_payment_bind", { _checkout: checkoutId, _user: user.id, _provider_order: order.id, _amount: prep.totalPaise });
-    if (bind.error?.code === "40001") { prep = await prepare(); orderId = prep.providerOrderId; } // a parallel request bound first
+    if (["40001", "BK409"].includes(bind.error?.code ?? "")) { prep = await prepare(); orderId = prep.providerOrderId; } // a parallel request bound first
     else { rpcError(bind.error); orderId = order.id; }
   }
   if (!orderId) throw new HttpError(409, "This checkout changed. Please start again.");
