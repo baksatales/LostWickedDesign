@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -290,4 +290,12 @@ it("lets only the operator set a maker's category and the one spotlight", async 
   await db.query("update makers set published = false where id = $1", [id(20)]);
   await as(1);
   await fails("select baksa_admin_set_maker_listing($1,'home',true,false)", [id(20)], "P0001");
+});
+
+it("names its row in every settings update, so Supabase's safe-update check accepts the save", async () => {
+  const body = await one<string>("select prosrc r from pg_proc where proname = 'baksa_admin_set_sales_policy'");
+  for (const stmt of body.split(";").filter(x => /\bupdate\b/i.test(x))) expect(stmt).toMatch(/\bwhere\b/i);
+  await as(1);
+  await setPolicy([9900, 250000, true, 20, 18, 0.5, 2, 7]);
+  expect((await overview()).policy).toMatchObject({ reservationsEnabled: true });
 });

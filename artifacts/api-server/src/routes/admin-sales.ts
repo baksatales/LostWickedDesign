@@ -10,6 +10,7 @@ import {
 import { identity, HttpError } from "../lib/supabase";
 import { routeEnabled } from "../lib/razorpay";
 import { salesReadinessReport } from "./sales";
+import { logger } from "../lib/logger";
 
 /** Admin "Sales & payments" endpoints. The database functions check is_admin()
  * themselves; the role check here only gives a clearer message sooner. */
@@ -25,6 +26,9 @@ async function admin(req: Request) {
 }
 function dbError(error: { code?: string; message?: string } | null, fallback: string): void {
   if (!error) return;
+  logger.warn({ code: error.code, message: error.message }, "admin sales database refusal");
+  // Supabase's safe-update check (UPDATE without WHERE): fixed by script 018.
+  if (error.code === "21000") throw new HttpError(503, "Run script 018 (fix sales policy save) in Supabase, then save again.");
   if (error.code === "42501") throw new HttpError(403, "Only the verified Baksa operator can do this.");
   if (error.code === "22023") throw new HttpError(400, "One of the values is outside the allowed range.");
   if (error.code === "P0001" && error.message) throw new HttpError(409, error.message); // a business rule explains itself
