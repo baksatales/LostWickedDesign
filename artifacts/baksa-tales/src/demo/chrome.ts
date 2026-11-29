@@ -128,21 +128,38 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
         }
       });
       // Inject extra links that don't exist in the template
-      const addLink = (text: string, route: string) => {
+      const ICONS: Record<string, string> = {
+        '/admin/messages': '<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="m3 5.5 7 5.5 7-5.5"/>',
+        '/admin/sales': '<path d="M6 4.5h8M6 8h8M6 4.5c3.5 0 5 1.5 5 3.5S9.5 11.5 6 11.5l6 4.5"/>',
+      };
+      const addLink = (text: string, route: string, after?: string) => {
         if ($$<HTMLAnchorElement>(nav, 'a').some(l => l.getAttribute('data-route') === route)) return;
         const tpl = nav.querySelector('a');
         if (!tpl) return;
+        // Same shape as the design's links (class "it", icon + label), without its count badge or "on" state.
         const link = tpl.cloneNode(true) as HTMLAnchorElement;
-        link.textContent = text;
+        link.classList.remove('on'); link.removeAttribute('aria-current');
+        link.querySelectorAll('.ct').forEach(c => c.remove());
+        const label = link.querySelector('span');
+        if (label) label.textContent = text; else link.textContent = text;
+        const svg = link.querySelector('svg');
+        if (svg && ICONS[route]) svg.innerHTML = ICONS[route];
         link.setAttribute('href', routeHref(route));
         link.setAttribute('data-route', route);
-        nav.appendChild(link);
+        tid(link, `link-admin-nav-${route.split('/').pop()}`);
+        // Next to a related link when given (keeps the sidebar's sections), else at the end.
+        const anchor = after ? $$<HTMLAnchorElement>(nav, 'a').find(l => l.getAttribute('data-route') === after) : undefined;
+        if (anchor) anchor.after(link); else nav.appendChild(link);
       };
       addLink('Sales & payments', '/admin/sales');
+      addLink('Messages', '/admin/messages', '/admin/enquiries');
       addLink('Coupons', '/admin/coupons');
       addLink('Blog', '/admin/blog');
       // Clear all sample data for real users on every admin page
       clearAdminSampleData(root);
+      // The added pages borrow another page's layout: move the design's "on" mark to the right link.
+      const current = $$<HTMLAnchorElement>(nav, 'a').find(l => l.getAttribute('data-route') === ctx.path);
+      if (current) $$<HTMLAnchorElement>(nav, 'a').forEach(l => { l.classList.toggle('on', l === current); if (l === current) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); });
     }
     if (kind === 'maker' && nav) {
       const MAKER_HREF_MAP: Record<string, string> = {

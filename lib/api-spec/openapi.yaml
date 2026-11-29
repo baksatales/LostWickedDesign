@@ -147,6 +147,45 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminSalesOverview" }
+  /contact:
+    post:
+      operationId: sendContactMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContactMessageInput" }
+      responses:
+        "200":
+          description: Public. Saves one contact-form message for the team and returns its reference. Rate-limited.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContactMessageReceipt" }
+  /admin/messages:
+    get:
+      operationId: getAdminMessages
+      responses:
+        "200":
+          description: Admin-only. Latest contact-form messages, newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminMessages" }
+  /admin/messages/{id}:
+    patch:
+      operationId: updateAdminMessage
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminMessageUpdate" }
+      responses:
+        "200":
+          description: Status (and optional team note) saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
   /orders/track:
     post:
       operationId: trackOrder
@@ -1340,6 +1379,49 @@ components:
         payouts: { type: object, additionalProperties: true }
         payoutIssues: { type: array, items: { type: object, additionalProperties: true } }
         payments: { type: array, items: { type: object, additionalProperties: true } }
+    ContactMessageInput:
+      type: object
+      required: [topic, name, reach, message]
+      properties:
+        topic: { type: string, enum: [order, gift, corporate, selling, press, other] }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        reach: { type: string, minLength: 3, maxLength: 120 }
+        orderRef: { type: string, maxLength: 40 }
+        message: { type: string, minLength: 1, maxLength: 2000 }
+        website: { type: string, maxLength: 200, description: "Left empty by people; bots fill it in." }
+    ContactMessageReceipt:
+      type: object
+      required: [ref, message]
+      properties:
+        ref: { type: string }
+        message: { type: string }
+    AdminMessages:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            type: object
+            required: [id, ref, topic, name, reach, orderRef, message, status, note, createdAt]
+            properties:
+              id: { type: string }
+              ref: { type: string }
+              topic: { type: string }
+              name: { type: string }
+              reach: { type: string }
+              orderRef: { type: string }
+              message: { type: string }
+              status: { type: string, enum: [new, replied, closed] }
+              note: { type: string }
+              createdAt: { type: string }
+              updatedAt: { type: string }
+    AdminMessageUpdate:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [new, replied, closed] }
+        note: { type: string, maxLength: 1000 }
     TrackOrderInput:
       type: object
       required: [orderNumber, phone]

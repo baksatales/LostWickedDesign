@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -240,4 +240,26 @@ it("lets a shopper track a paid order only with its number and delivery phone, n
   expect(await track(ref, "9876543211")).toBeNull(); // wrong phone
   expect(await track("BT-000000-nope00", "9876543210")).toBeNull(); // wrong number
   expect(await track(ref, "123")).toBeNull();
+});
+
+it("saves contact messages only through the server and shows them only to the operator", async () => {
+  for (const who of [2, 3, "anon"] as const) {
+    await as(who);
+    await fails("select baksa_contact_submit('other','X','x@example.in','','Hi')", [], "42501");
+    await fails("select baksa_admin_contact_messages()", [], "42501");
+    await fails("select * from baksa_contact_messages", [], "42501");
+  }
+  await as("service");
+  const ref = await one<string>("select baksa_contact_submit('order','  Asha ','9876543210',' bt-261128-abc123 ','Where is my parcel?') r");
+  expect(ref).toMatch(/^BT-MSG-[0-9A-F]{6}$/);
+  await fails("select baksa_contact_submit('spam','A','x@example.in','','Hi')", [], "23514"); // unknown topic
+  await fails("select baksa_contact_submit('other','A','x@example.in','',repeat('a',2001))", [], "23514");
+  await as(1);
+  let inbox = await one<Record<string, unknown>[]>("select baksa_admin_contact_messages() r");
+  expect(inbox).toEqual([expect.objectContaining({ ref, topic: "order", name: "Asha", orderRef: "BT-261128-ABC123", status: "new", note: "" })]);
+  await db.query("select baksa_admin_contact_update($1,'replied','Called her back')", [inbox[0]!.id]);
+  inbox = await one<Record<string, unknown>[]>("select baksa_admin_contact_messages() r");
+  expect(inbox[0]).toMatchObject({ status: "replied", note: "Called her back" });
+  await fails("select baksa_admin_contact_update($1,'deleted','')", [inbox[0]!.id], "22023");
+  for (const who of [2, 3] as const) { await as(who); await fails("select baksa_admin_contact_update($1,'closed','')", [inbox[0]!.id], "42501"); }
 });

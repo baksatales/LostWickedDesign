@@ -10,6 +10,8 @@ import { bagCount, bagLines, bagTotals, formatINR, getState, imgUrl, isBagOpen, 
 import { hydrateAcademy, hydrateCorporate, hydrateFinder, hydrateMain, hydrateMakerStory, hydrateProduct, hydrateResults, hydrateSearch, hydrateShop, hydrateSell } from './pages/storefront';
 import { hydrateCheckout } from './pages/checkout';
 import { hydrateAdminSales } from './pages/admin-sales';
+import { hydrateAdminMessages } from './pages/admin-messages';
+import { hydrateContactForm } from './pages/contact-form';
 import { hydrateAdminOrdersLive } from './pages/admin-orders';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
 import { whatsappUrl, wireContactLinks } from './contact';
@@ -127,6 +129,7 @@ function resolve(path: string): RouteDef | null {
     '/admin/bea': { tpl: 'AdminBea', kind: 'admin', hydrate: hydrateAdminBea },
     '/admin/launch': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminLaunch },
     '/admin/sales': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminSales },
+    '/admin/messages': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminMessages },
     '/admin/team': { tpl: 'AdminTeam', kind: 'admin', hydrate: c => hydrateAdminTeam(c) },
     '/admin/dev': { tpl: 'AdminDevRequests', kind: 'admin', hydrate: hydrateAdminDev },
     '/admin/settings': { tpl: 'AdminSettings', kind: 'admin', hydrate: c => hydrateAdminSettings(c) },
@@ -166,7 +169,7 @@ function resolve(path: string): RouteDef | null {
     '/studio/versions': { tpl: 'StudioVersions', kind: 'none' },
     '/studio/pages': { tpl: 'StudioPages', kind: 'none' },
     '/faqs': { tpl: 'Faqs', kind: 'none' },
-    '/contact': { tpl: 'Contact', kind: 'none' },
+    '/contact': { tpl: 'Contact', kind: 'none', hydrate: hydrateContactForm },
     '/track': { tpl: 'TrackOrder', kind: 'none', hydrate: hydrateTrackOrder },
     '/shipping': { tpl: 'Shipping', kind: 'none' },
     '/returns': { tpl: 'Returns', kind: 'none' },

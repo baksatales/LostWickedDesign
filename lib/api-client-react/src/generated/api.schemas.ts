@@ -207,6 +207,91 @@ export interface AdminSalesOverview {
   payments: AdminSalesOverviewPaymentsItem[];
 }
 
+export type ContactMessageInputTopic = typeof ContactMessageInputTopic[keyof typeof ContactMessageInputTopic];
+
+
+export const ContactMessageInputTopic = {
+  order: 'order',
+  gift: 'gift',
+  corporate: 'corporate',
+  selling: 'selling',
+  press: 'press',
+  other: 'other',
+} as const;
+
+export interface ContactMessageInput {
+  topic: ContactMessageInputTopic;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /**
+     * @minLength 3
+     * @maxLength 120
+     */
+  reach: string;
+  /** @maxLength 40 */
+  orderRef?: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  message: string;
+  /**
+     * Left empty by people; bots fill it in.
+     * @maxLength 200
+     */
+  website?: string;
+}
+
+export interface ContactMessageReceipt {
+  ref: string;
+  message: string;
+}
+
+export type AdminMessagesMessagesItemStatus = typeof AdminMessagesMessagesItemStatus[keyof typeof AdminMessagesMessagesItemStatus];
+
+
+export const AdminMessagesMessagesItemStatus = {
+  new: 'new',
+  replied: 'replied',
+  closed: 'closed',
+} as const;
+
+export type AdminMessagesMessagesItem = {
+  id: string;
+  ref: string;
+  topic: string;
+  name: string;
+  reach: string;
+  orderRef: string;
+  message: string;
+  status: AdminMessagesMessagesItemStatus;
+  note: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+export interface AdminMessages {
+  messages: AdminMessagesMessagesItem[];
+}
+
+export type AdminMessageUpdateStatus = typeof AdminMessageUpdateStatus[keyof typeof AdminMessageUpdateStatus];
+
+
+export const AdminMessageUpdateStatus = {
+  new: 'new',
+  replied: 'replied',
+  closed: 'closed',
+} as const;
+
+export interface AdminMessageUpdate {
+  status: AdminMessageUpdateStatus;
+  /** @maxLength 1000 */
+  note?: string;
+}
+
 export interface TrackOrderInput {
   /**
      * @minLength 3

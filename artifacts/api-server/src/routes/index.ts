@@ -11,6 +11,7 @@ import beaChatRouter from "./bea-chat";
 import payoutsRouter from "./payouts";
 import adminSalesRouter from "./admin-sales";
 import trackRouter from "./track";
+import contactRouter from "./contact";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(beaChatRouter);
 router.use(payoutsRouter);
 router.use(adminSalesRouter);
 router.use(trackRouter);
+router.use(contactRouter);
 
 export default router;

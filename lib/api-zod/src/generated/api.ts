@@ -237,6 +237,70 @@ export const GetAdminSalesResponse = zod.object({
 })
 
 
+export const sendContactMessageBodyNameMax = 80;
+
+export const sendContactMessageBodyReachMin = 3;
+export const sendContactMessageBodyReachMax = 120;
+
+export const sendContactMessageBodyOrderRefMax = 40;
+
+export const sendContactMessageBodyMessageMax = 2000;
+
+export const sendContactMessageBodyWebsiteMax = 200;
+
+
+
+export const SendContactMessageBody = zod.object({
+  "topic": zod.enum(['order', 'gift', 'corporate', 'selling', 'press', 'other']),
+  "name": zod.string().min(1).max(sendContactMessageBodyNameMax),
+  "reach": zod.string().min(sendContactMessageBodyReachMin).max(sendContactMessageBodyReachMax),
+  "orderRef": zod.string().max(sendContactMessageBodyOrderRefMax).optional(),
+  "message": zod.string().min(1).max(sendContactMessageBodyMessageMax),
+  "website": zod.string().max(sendContactMessageBodyWebsiteMax).optional().describe('Left empty by people; bots fill it in.')
+})
+
+export const SendContactMessageResponse = zod.object({
+  "ref": zod.string(),
+  "message": zod.string()
+})
+
+
+export const GetAdminMessagesResponse = zod.object({
+  "messages": zod.array(zod.object({
+  "id": zod.string(),
+  "ref": zod.string(),
+  "topic": zod.string(),
+  "name": zod.string(),
+  "reach": zod.string(),
+  "orderRef": zod.string(),
+  "message": zod.string(),
+  "status": zod.enum(['new', 'replied', 'closed']),
+  "note": zod.string(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string().optional()
+}))
+})
+
+
+export const UpdateAdminMessageParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateAdminMessageBodyNoteMax = 1000;
+
+
+
+export const UpdateAdminMessageBody = zod.object({
+  "status": zod.enum(['new', 'replied', 'closed']),
+  "note": zod.string().max(updateAdminMessageBodyNoteMax).optional()
+})
+
+export const UpdateAdminMessageResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
+
+
 export const trackOrderBodyOrderNumberMin = 3;
 export const trackOrderBodyOrderNumberMax = 40;
 
