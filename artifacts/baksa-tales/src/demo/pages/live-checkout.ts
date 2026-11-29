@@ -4,7 +4,7 @@
  * Steps: sign in -> delivery address -> pay (Razorpay) -> thank you.
  */
 import { $, $$, type Ctx, esc, fieldError, setStyle, styleOf, tid } from '../dom';
-import { bagLines, formatINR, getState, imgUrl, normalisePhone, subscribe, update, validatePhone } from '../store';
+import { bagLines, formatINR, getState, imgUrl, normalisePhone, setBagOpen, subscribe, update, validatePhone } from '../store';
 import { stateFromPincode } from '../domain';
 import {
   checkoutKey, clearCheckoutKey, liveApi, LiveApiError, openPayment, supabaseClient,
@@ -61,6 +61,12 @@ export function hydrateLiveCheckout(ctx: Ctx) {
     const q = paidSummary?.quote ?? quote;
     const count = show.reduce((a, l) => a + l.qty, 0);
     headP.textContent = `${paidSummary ? 'Your order' : 'Your bag'}, ${count} item${count === 1 ? '' : 's'}`;
+    if (!paidSummary && show.length) {
+      const edit = document.createElement('a');
+      edit.href = '#bag'; edit.textContent = 'Edit bag'; tid(edit, 'link-edit-bag');
+      edit.setAttribute('style', 'margin-left: 12px; font-size: 13px; letter-spacing: 0; text-transform: none; color: #752F43; text-decoration: underline; text-underline-offset: 3px');
+      headP.appendChild(edit);
+    }
     $$(aside, '[data-row]').forEach(r => r.remove());
     show.forEach(l => {
       const r = rowTpl.cloneNode(true) as HTMLElement; r.setAttribute('data-row', ''); tid(r, `row-summary-${l.id}`);
@@ -286,8 +292,19 @@ export function hydrateLiveCheckout(ctx: Ctx) {
     else renderDone();
   }
 
-  aside.addEventListener('click', e => { const a = (e.target as Element).closest('a[href="#shop"]'); if (a) { e.preventDefault(); e.stopPropagation(); ctx.navigate('/shop'); } });
-  ctx.cleanups.push(subscribe(() => { if (step !== 'done') renderSummary(); }));
+  aside.addEventListener('click', e => {
+    const t = e.target as Element;
+    if (t.closest('a[href="#shop"]')) { e.preventDefault(); e.stopPropagation(); ctx.navigate('/shop'); }
+    else if (t.closest('a[href="#bag"]')) { e.preventDefault(); e.stopPropagation(); setBagOpen(true); }
+  });
+  // A change to the bag makes the shown total out of date: re-quote from the address step.
+  let bagKey = JSON.stringify(payload().lines);
+  ctx.cleanups.push(subscribe(() => {
+    if (step === 'done') return;
+    const now = JSON.stringify(payload().lines);
+    if (now !== bagKey) { bagKey = now; if (step === 'payment' && !busy) { quote = null; go('address'); return; } }
+    renderSummary();
+  }));
   render();
   void currentToken().then(t => { if (t) void loadAddresses(); });
 }

@@ -198,7 +198,14 @@ function resolve(path: string): RouteDef | null {
   };
   // Live mode: the working checkout (real accounts + Razorpay). The 4-step
   // Checkout1-4 designs remain static mock-ups in sample mode.
-  if (p === '/checkout' && isLiveMode()) return { tpl: 'CheckoutLive', kind: 'none', hydrate: hydrateCheckout };
+  if (p === '/checkout' || p.startsWith('/checkout/')) {
+    // Live mode: only the working checkout; the 4-step design pages send shoppers to it.
+    if (isLiveMode()) return p === '/checkout'
+      ? { tpl: 'CheckoutLive', kind: 'none', hydrate: hydrateCheckout }
+      : { tpl: 'CheckoutLive', kind: 'none', hydrate: c => { c.navigate('/checkout'); } };
+    // Still checking for live mode: show nothing yet rather than the sample design.
+    if (!isLiveSettled()) return { tpl: 'CheckoutLive', kind: 'none', hydrate: c => { c.root.style.visibility = 'hidden'; c.cleanups.push(() => { c.root.style.visibility = ''; }); } };
+  }
   if (fixed[p]) return fixed[p];
   const m = p.match(/^\/(?:product|shop)\/([^/]+)$/);
   if (m) return { tpl: 'Product', kind: 'store', hydrate: hydrateProduct, params: { slug: decodeURIComponent(m[1]) } };
@@ -1223,7 +1230,7 @@ function ApprovedRoutes() {
   return (
     <div className="bt-site-theme" style={publicTheme} {...siteThemeAttributes(siteDocument, siteSettingsActive)}>
       {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
-      <TemplatePage key={`${pageLocation}:${live ? 'live' : 'sample'}${!liveSettled && pageLocation.startsWith('/product/') ? ':pending' : ''}`} path={pageLocation} search={directBea ? '' : search} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
+      <TemplatePage key={`${pageLocation}:${live ? 'live' : 'sample'}${!liveSettled && (pageLocation.startsWith('/product/') || pageLocation.startsWith('/checkout')) ? ':pending' : ''}`} path={pageLocation} search={directBea ? '' : search} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
       {!pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <BagDrawer />}
       {!pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <BeaWidget autoOpenKey={autoOpenKey} autoOpenDetail={autoOpenDetail} />}
       <InformationDialog />
