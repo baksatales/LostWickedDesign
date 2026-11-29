@@ -6,6 +6,7 @@ import {
 } from "@workspace/api-zod";
 import { identity, HttpError, checkDb } from "../lib/supabase";
 import { isSafeImage } from "../lib/site-content";
+import { makerMediaBase } from "./maker-products";
 
 const router: IRouter = Router();
 const limits = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false,
@@ -123,10 +124,16 @@ router.put("/buyer/profile", limits, async (req, res) => {
   res.json({ id: user.id, message: "Profile saved." });
 });
 router.put("/maker/products/:id/images", limits, async (req, res) => {
-  const { db, roles } = await identity(req);
+  const { db, roles, user } = await identity(req);
   if (!roles.includes("maker")) throw new HttpError(403, "An approved maker account is required.");
   const productId = id(req.params.id), parsed = SaveProductImagesBody.safeParse(req.body);
   if (!parsed.success || parsed.data.images.some(image => !image || !isSafeImage(image))) throw new HttpError(400, "Add one to eight existing asset paths or full https image addresses.");
+  // Uploaded photos must come from this maker's own folder in our storage.
+  const shop = await db.from("makers").select("id").eq("owner_user_id", user.id).maybeSingle();
+  const base = shop.data ? makerMediaBase(String(shop.data.id)) : null;
+  if (parsed.data.images.some(image => /^https:/i.test(image) && (!base || !image.startsWith(base)))) {
+    throw new HttpError(400, "Upload photos here in the portal; links to other websites can't be used.");
+  }
   const { error } = await db.rpc("baksa_replace_product_images", { _product: productId, _images: [...new Set(parsed.data.images)] });
   rpcError(error);
   res.json({ id: productId, message: "Product images are saved in order. The listing is still private until reviewed." });

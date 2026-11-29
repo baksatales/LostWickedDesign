@@ -2268,6 +2268,30 @@ export const SaveMakerBrandResponse = zod.object({
 })
 
 
+export const GetMakerProductsResponse = zod.object({
+  "products": zod.array(zod.record(zod.string(), zod.unknown()))
+})
+
+
+export const SetMakerProductStockParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const setMakerProductStockBodyStockMin = 0;
+export const setMakerProductStockBodyStockMax = 10000;
+
+
+
+export const SetMakerProductStockBody = zod.object({
+  "stock": zod.number().int().min(setMakerProductStockBodyStockMin).max(setMakerProductStockBodyStockMax)
+})
+
+export const SetMakerProductStockResponse = zod.object({
+  "id": zod.string(),
+  "message": zod.string()
+})
+
+
 export const SaveProductImagesParams = zod.object({
   "id": zod.coerce.string().uuid()
 })
@@ -4442,6 +4466,13 @@ export const saveProductBodyDescriptionMax = 5000;
 
 export const saveProductBodyDispatchDaysMax = 60;
 
+export const saveProductBodyTechniqueMax = 200;
+
+export const saveProductBodySizeMax = 200;
+
+export const saveProductBodyCostPaiseMin = 0;
+export const saveProductBodyCostPaiseMax = 100000000;
+
 
 
 export const SaveProductBody = zod.object({
@@ -4449,10 +4480,16 @@ export const SaveProductBody = zod.object({
   "name": zod.string().min(1).max(saveProductBodyNameMax),
   "pricePaise": zod.number().int().min(saveProductBodyPricePaiseMin).max(saveProductBodyPricePaiseMax),
   "stock": zod.number().int().min(saveProductBodyStockMin).max(saveProductBodyStockMax),
-  "material": zod.string().min(1).max(saveProductBodyMaterialMax),
-  "description": zod.string().min(1).max(saveProductBodyDescriptionMax),
+  "material": zod.string().max(saveProductBodyMaterialMax).optional(),
+  "description": zod.string().max(saveProductBodyDescriptionMax).optional(),
   "dispatchDays": zod.number().int().min(1).max(saveProductBodyDispatchDaysMax),
-  "factualConfirmation": zod.boolean()
+  "factualConfirmation": zod.boolean(),
+  "gstPct": zod.union([zod.literal(0),zod.literal(3),zod.literal(5),zod.literal(12),zod.literal(18),zod.literal(28)]).optional(),
+  "technique": zod.string().max(saveProductBodyTechniqueMax).optional(),
+  "size": zod.string().max(saveProductBodySizeMax).optional(),
+  "madeToOrder": zod.boolean().optional(),
+  "corporateOk": zod.boolean().optional(),
+  "costPaise": zod.number().int().min(saveProductBodyCostPaiseMin).max(saveProductBodyCostPaiseMax).optional()
 })
 
 export const SaveProductResponse = zod.object({

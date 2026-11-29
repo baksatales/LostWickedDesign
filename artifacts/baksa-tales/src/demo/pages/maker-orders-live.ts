@@ -172,7 +172,7 @@ export function hydrateMakerOrdersLive(ctx: Ctx) {
       const n = a.querySelector('span'); if (n) n.textContent = String(counts[i]);
       tid(a, `tab-maker-orders-${i}`);
     });
-    if (navCount) navCount.textContent = String(counts[0]);
+    if (navCount) { navCount.setAttribute('data-live', ''); navCount.style.display = counts[0] ? '' : 'none'; navCount.textContent = String(counts[0]); }
     const shown = inTab(tab);
     if (open && !orders.some(o => o.id === open)) open = null;
     if (!open || !shown.some(o => o.id === open)) open = shown[0]?.id ?? null;

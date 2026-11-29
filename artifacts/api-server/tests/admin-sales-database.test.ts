@@ -58,6 +58,16 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     grant usage on schema auth,public to anon,authenticated,service_role;
+    -- Minimal stand-in for Supabase Storage (buckets, objects, foldername) so the media rules are tested.
+    create schema storage;
+    create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid default auth.uid());
+    create function storage.foldername(name text) returns text[] language sql immutable as $$
+      select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to anon,authenticated,service_role;
+    grant select,insert,update,delete on storage.objects to anon,authenticated;
+    grant execute on function storage.foldername(text) to anon,authenticated;
     grant execute on function auth.uid() to anon,authenticated,service_role;
   `);
   for (const name of ["001_schema", "002_security", "003_logic"]) {
@@ -66,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -392,4 +402,27 @@ it("takes one application per account and turns an approved one into an unpublis
   await as(6); const pending = (await apply(id(6))).rows[0] as { id: string };
   await as(1);
   await expect(db.query("select baksa_review_application($1,'approved','')", [pending.id])).rejects.toThrow(/verify their email/);
+});
+
+it("lets a maker upload photos only into their own shop's folder, and change live stock safely", async () => {
+  const upload = (path: string) => db.query(`insert into storage.objects(bucket_id,name) values('maker-media','${path}')`);
+  await as(2); // owner of Fixture maker id(20)
+  await upload(`${id(20)}/products/a.webp`);
+  await fails(`insert into storage.objects(bucket_id,name) values('maker-media','${id(21)}/products/b.webp')`, [], "42501"); // someone else's shop
+  await as(3); // a shopper
+  await fails(`insert into storage.objects(bucket_id,name) values('maker-media','${id(20)}/products/c.webp')`, [], "42501");
+  await as("anon");
+  expect((await db.query("select name from storage.objects where bucket_id='maker-media'")).rowCount).toBe(1); // public read
+  // New products get a web address from their name.
+  await as(2);
+  const draft = await one<string>(`insert into products(maker_id,name,price_paise,status) values('${id(20)}','Brass Diya — Set of 2',150000,'draft') returning slug r`);
+  expect(draft).toMatch(/^brass-diya-set-of-2-[0-9a-f]{6}$/);
+  // Live stock: the maker can change it without touching the approval; others can't.
+  await db.query("select baksa_maker_set_stock($1,9)", [PRODUCT]);
+  await fails("select baksa_maker_set_stock($1,-1)", [PRODUCT], "P0001");
+  await as(3);
+  await fails("select baksa_maker_set_stock($1,1)", [PRODUCT], "42501");
+  await db.exec("reset role");
+  const approvalStillValid = await one<boolean>(`select a.snapshot = baksa_sales_snapshot(a.product_id) r from baksa_sales_approvals a where a.product_id='${PRODUCT}'`);
+  expect(approvalStillValid).toBe(true);
 });

@@ -69,6 +69,8 @@ export function showMakerNotice(root: HTMLElement, navigate: Nav, access: Exclud
 
 /** Put the signed-in maker's own shop name in the sidebar (the design shows a sample maker). */
 export function showMakerShop(root: HTMLElement, access: Extract<MakerAccess, { state: 'ok' }>) {
+  // The design's sidebar badges are sample numbers; a page that has real counts marks its badge data-live.
+  root.querySelectorAll<HTMLElement>('aside nav a .ct').forEach(ct => { if (!ct.hasAttribute('data-live')) ct.style.display = 'none'; });
   const chip = root.querySelector<HTMLElement>('.shopchip');
   if (!chip) return;
   const name = chip.querySelector<HTMLElement>('div[style*="font-size:14px"]');

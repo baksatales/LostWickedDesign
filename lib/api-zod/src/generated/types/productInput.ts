@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ProductInputGstPct } from './productInputGstPct';
 
 export interface ProductInput {
   id?: string;
@@ -23,20 +24,26 @@ export interface ProductInput {
      * @maximum 100000
      */
   stock: number;
-  /**
-     * @minLength 1
-     * @maxLength 500
-     */
-  material: string;
-  /**
-     * @minLength 1
-     * @maxLength 5000
-     */
-  description: string;
+  /** @maxLength 500 */
+  material?: string;
+  /** @maxLength 5000 */
+  description?: string;
   /**
      * @minimum 1
      * @maximum 60
      */
   dispatchDays: number;
   factualConfirmation: boolean;
+  gstPct?: ProductInputGstPct;
+  /** @maxLength 200 */
+  technique?: string;
+  /** @maxLength 200 */
+  size?: string;
+  madeToOrder?: boolean;
+  corporateOk?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     */
+  costPaise?: number;
 }

@@ -1197,6 +1197,18 @@ export interface BriefInput {
   message: string;
 }
 
+export type ProductInputGstPct = typeof ProductInputGstPct[keyof typeof ProductInputGstPct];
+
+
+export const ProductInputGstPct = {
+  NUMBER_0: 0,
+  NUMBER_3: 3,
+  NUMBER_5: 5,
+  NUMBER_12: 12,
+  NUMBER_18: 18,
+  NUMBER_28: 28,
+} as const;
+
 export interface ProductInput {
   id?: string;
   /**
@@ -1214,22 +1226,36 @@ export interface ProductInput {
      * @maximum 100000
      */
   stock: number;
-  /**
-     * @minLength 1
-     * @maxLength 500
-     */
-  material: string;
-  /**
-     * @minLength 1
-     * @maxLength 5000
-     */
-  description: string;
+  /** @maxLength 500 */
+  material?: string;
+  /** @maxLength 5000 */
+  description?: string;
   /**
      * @minimum 1
      * @maximum 60
      */
   dispatchDays: number;
   factualConfirmation: boolean;
+  gstPct?: ProductInputGstPct;
+  /** @maxLength 200 */
+  technique?: string;
+  /** @maxLength 200 */
+  size?: string;
+  madeToOrder?: boolean;
+  corporateOk?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     */
+  costPaise?: number;
+}
+
+export interface StockInput {
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  stock: number;
 }
 
 export type ReviewInputDecision = typeof ReviewInputDecision[keyof typeof ReviewInputDecision];
@@ -2473,6 +2499,13 @@ export interface SampleAddressInput {
 export interface HealthStatus {
   status: string;
 }
+
+export type GetMakerProducts200ProductsItem = { [key: string]: unknown };
+
+export type GetMakerProducts200 = {
+  products: GetMakerProducts200ProductsItem[];
+  [key: string]: unknown;
+ };
 
 /**
  * @nullable
