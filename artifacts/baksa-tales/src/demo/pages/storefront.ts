@@ -704,7 +704,21 @@ export function hydrateSearch(ctx: Ctx) {
   if (!searchText || !resultsArea) { hydrateMain(ctx); return; }
 
   const render = (q: string) => {
-    if (!q) { searchText.textContent = ''; return; }
+    if (!q) {
+      // No search yet: drop the design's sample results and invite one.
+      searchText.textContent = '';
+      const bar = resultsArea.firstElementChild!;
+      const hint = document.createElement('p'); tid(hint, 'text-search-hint');
+      hint.style.cssText = 'margin:32px 0;color:#71645E;font-size:16px;font-weight:300';
+      hint.textContent = 'Type a gift, a maker or a material, and press Enter.';
+      resultsArea.replaceChildren(bar, hint);
+      const box = document.createElement('input'); tid(box, 'input-search-page');
+      box.type = 'search'; box.placeholder = 'Search gifts and makers'; box.setAttribute('aria-label', 'Search gifts and makers');
+      box.style.cssText = searchText.style.cssText + ';border:0;background:transparent;outline:none;min-width:0;color:#352C2B';
+      box.addEventListener('keydown', e => { if (e.key === 'Enter' && box.value.trim()) ctx.navigate(`/search?q=${encodeURIComponent(box.value.trim())}`); });
+      searchText.replaceWith(box);
+      return;
+    }
     const s = getState();
     const lq = q.trim().toLowerCase();
     const matches = liveProducts(s).filter(p =>
@@ -743,7 +757,7 @@ export function hydrateSearch(ctx: Ctx) {
     resultsArea.append(countP, list);
   };
 
-  if (initialQ) render(initialQ);
+  render(initialQ);
   hydrateMain(ctx);
 }
 

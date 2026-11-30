@@ -17,7 +17,7 @@ export async function shrinkPhoto(file: File, max = 1600): Promise<Blob> {
 }
 
 /** Uploads each photo into <folder>/<area>/; returns the public addresses and how many failed. */
-export async function uploadPhotos(files: File[], media: MediaTarget, area: 'products' | 'page'): Promise<{ urls: string[]; failed: number }> {
+export async function uploadPhotos(files: File[], media: MediaTarget, area: string): Promise<{ urls: string[]; failed: number }> {
   const supabase = await supabaseClient();
   if (!supabase) return { urls: [], failed: files.length };
   const urls: string[] = []; let failed = 0;

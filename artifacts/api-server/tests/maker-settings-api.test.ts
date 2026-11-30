@@ -152,3 +152,12 @@ it("keeps the overview and product list for admins", async () => {
   state.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "missing" } });
   expect((await (await call("/admin/dashboard")).json()).error).toMatch(/script 034/);
 });
+
+it("serves only published Journal stories and events, and an empty page before script 035", async () => {
+  state.rpc.mockResolvedValue({ data: null, error: null });
+  expect((await fetch(base + "/journal/warm-feet")).status).toBe(404); // not published
+  expect((await fetch(base + "/journal/Bad Slug!")).status).toBe(404);
+  state.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "missing" } });
+  expect(await (await fetch(base + "/events")).json()).toEqual([]);
+  expect((await call("/admin/content/journal")).status).toBe(403); // makers can't write the Journal
+});

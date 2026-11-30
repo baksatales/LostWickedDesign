@@ -25,8 +25,11 @@ import { hydrateAdminOpportunities, opportunitiesNav } from './pages/admin-oppor
 import { hydrateMakerBuzzLabLive } from './pages/maker-buzzlab-live';
 import { hydrateMakerGrowthLive } from './pages/maker-growth-live';
 import { hydrateAdminCourses } from './pages/admin-courses';
+import { adminContentLive, adminContentNav } from './pages/admin-content-live';
+import { buzzLabPublicLive, giftingEditLive, giftingStudioLive, homeMakerLive, moodPicksLive, sellMakersLive } from './pages/public-live';
 import { hydrateAdminOverviewLive } from './pages/admin-overview-live';
 import { hydrateAdminProductsLive } from './pages/admin-products-live';
+import { homeTalesLive, hydrateDsdtLive, hydrateEventsLive, hydrateJournalLive, hydrateJournalStoryLive } from './pages/editorial-live';
 import { hydrateSellLive } from './pages/sell-live';
 import { hydrateAdminApplicationsLive } from './pages/admin-applications-live';
 import { hydrateMakerAddProductLive } from './pages/maker-add-product-live';
@@ -151,6 +154,8 @@ function resolve(path: string): RouteDef | null {
     '/admin/media': { tpl: 'AdminMedia', kind: 'admin', hydrate: hydrateAdminMedia },
     '/admin/buzz-lab': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminCourses }, // courses on TagMango (script 033)
     '/admin/kala-samagam': { tpl: 'AdminKalaSamagam', kind: 'admin', hydrate: hydrateAdminTabs },
+    '/admin/events': { tpl: 'AdminLaunchChecks', kind: 'admin' }, // Event Spaces (script 035, live only)
+    '/admin/dsdt': { tpl: 'AdminLaunchChecks', kind: 'admin' }, // Dil Se Duniya Tak (script 035, live only)
     '/admin/analytics': { tpl: 'AdminAnalytics', kind: 'admin', hydrate: hydrateAdminTabs },
     '/admin/bea': { tpl: 'AdminBea', kind: 'admin', hydrate: hydrateAdminBea },
     '/admin/launch': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminLaunch },
@@ -160,6 +165,7 @@ function resolve(path: string): RouteDef | null {
     '/admin/opportunities': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminOpportunities },
     '/admin/team': { tpl: 'AdminTeam', kind: 'admin', hydrate: c => hydrateAdminTeam(c) },
     '/admin/dev': { tpl: 'AdminDevRequests', kind: 'admin', hydrate: hydrateAdminDev },
+    '/admin/dev-requests': { tpl: 'AdminDevRequests', kind: 'admin', hydrate: hydrateAdminDev },
     '/admin/settings': { tpl: 'AdminSettings', kind: 'admin', hydrate: c => hydrateAdminSettings(c) },
     '/admin/sign-in': { tpl: 'AdminSignIn', kind: 'admin' },
     '/studio': { tpl: 'Studio', kind: 'none' },
@@ -214,6 +220,7 @@ function resolve(path: string): RouteDef | null {
     '/the-gifting-edit': { tpl: 'TheGiftingEdit', kind: 'none' },
     '/dil-se-duniya-tak': { tpl: 'DilSeDuniyaTak', kind: 'none' },
     '/kala-samagam': { tpl: 'KalaSamagam', kind: 'none' },
+    '/events': { tpl: 'KalaSamagam', kind: 'none' },
     '/makers': { tpl: 'Makers', kind: 'store', hydrate: hydrateMakersDirectory },
     // Old wishlist address: the wishlist is the shop's saved view.
     '/wishlist': { tpl: 'Shop', kind: 'store', hydrate: c => { c.navigate('/shop?wishlist=1'); } },
@@ -729,7 +736,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     }
     const nav = (to: string) => { navRef.current(to); };
     // Live site: demo-only maker screens go to their real pages.
-    const liveRedirect: Record<string, string> = { '/maker/courses': '/maker/buzz-lab', '/maker/welcome': '/maker', '/maker/mobile': '/maker', '/admin/academy': '/admin/buzz-lab' };
+    const liveRedirect: Record<string, string> = { '/maker/courses': '/maker/buzz-lab', '/maker/welcome': '/maker', '/maker/mobile': '/maker', '/admin/academy': '/admin/buzz-lab',
+      '/admin/kala-samagam': '/admin/events', '/admin/journal/edit': '/admin/journal', '/admin/journal/categories': '/admin/journal' };
     if (rt?.supabaseUrl && liveRedirect[path.replace(/\/+$/, '')]) { navRef.current(liveRedirect[path.replace(/\/+$/, '')]!); return; }
     const ctx: Ctx = { root, navigate: nav, params: route.params ?? {}, path: path.replace(/\/+$/, '') || '/', search: new URLSearchParams(search), cleanups: [] };
     notePath(ctx.path); // where shoppers come from, for makers' Insights
@@ -764,7 +772,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     try { refreshProductCards(root); } catch (e) { console.error('product cards failed', e); }
     try {
       if (route.tpl === 'Sell') {
-        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateSellLive(ctx);
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) { hydrateSellLive(ctx); sellMakersLive(ctx); }
         else hydrateSell(ctx, '', '');
       } else if (route.tpl === 'AdminReviews') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminReviewsLive(ctx);
@@ -780,7 +788,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       } else if (route.tpl === 'AdminVendorApplications') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminApplicationsLive(ctx);
         else hydrateAdminVendorApplications(ctx, '', '');
-      } else if (route.tpl === 'AdminCoupons') {
+      } else if (route.tpl === 'AdminCoupons' && !rt?.supabaseUrl) {
         hydrateAdminCoupons(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'AdminSettings') {
         hydrateAdminSettings(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
@@ -818,6 +826,26 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       } else if (route.tpl === 'MakerInsights') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerInsightsLive(ctx);
         else hydrateMakerInsights(ctx, '', '');
+      } else if (rt?.supabaseUrl && route.tpl === 'Journal') {
+        hydrateJournalLive(ctx);
+      } else if (rt?.supabaseUrl && route.tpl === 'JournalStory') {
+        hydrateJournalStoryLive(ctx);
+      } else if (rt?.supabaseUrl && route.tpl === 'KalaSamagam') {
+        hydrateEventsLive(ctx);
+      } else if (rt?.supabaseUrl && route.tpl === 'DilSeDuniyaTak') {
+        hydrateDsdtLive(ctx);
+      } else if (rt?.supabaseUrl && /^Mood/.test(route.tpl ?? '')) {
+        route.hydrate?.(ctx); moodPicksLive(ctx);
+      } else if (rt?.supabaseUrl && route.tpl === 'TheGiftingEdit') {
+        route.hydrate?.(ctx); giftingEditLive(ctx);
+      } else if (rt?.supabaseUrl && route.tpl === 'BuzzLab') {
+        route.hydrate?.(ctx); buzzLabPublicLive(ctx);
+      } else if (rt?.supabaseUrl && route.tpl === 'GiftingStudio') {
+        route.hydrate?.(ctx); giftingStudioLive(ctx);
+      } else if (rt?.supabaseUrl && route.tpl === 'Home') {
+        route.hydrate?.(ctx); homeTalesLive(ctx); homeMakerLive(ctx);
+      } else if (rt?.supabaseUrl && path.startsWith('/admin') && adminContentLive(ctx, rt.supabaseUrl)) {
+        // Journal, Event Spaces, DSDT, Dev requests, Bea, Media, Analytics, Coupons on real data
       } else if (route.tpl === 'AdminOverview') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminOverviewLive(ctx); else route.hydrate?.(ctx);
       } else if (route.tpl === 'MakerBuzzLab') {
@@ -835,6 +863,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     } catch (e) { console.error('hydrate failed', route.tpl, e); }
     // Opportunities sits under Makers in the admin sidebar (the design has no item for it).
     if (path.startsWith('/admin') && path !== '/admin/opportunities' && rt?.supabaseUrl) { try { opportunitiesNav(root, nav, false); } catch { /* sidebar only */ } }
+    if (path.startsWith('/admin') && rt?.supabaseUrl) { try { adminContentNav(root, ctx.path); } catch { /* sidebar only */ } }
     // Live admin: the design's sidebar badge numbers are samples; pages with real counts mark theirs data-live.
     if (path.startsWith('/admin') && rt?.supabaseUrl) root.querySelectorAll<HTMLElement>('aside a.it .ct').forEach(ct => { if (!ct.hasAttribute('data-live')) ct.style.display = 'none'; });
     // Placeholder "/shop/[product]" card links → the real product (or the shop).
@@ -1143,7 +1172,7 @@ function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navi
           <span className="dd"><a href="/shop" onClick={e => nav(e, '/shop', navigate)}>The Baksa Edit<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp ddp2"><div><p className="ddh">Shop</p><a href="/shop" className="ddl" onClick={e=>nav(e,'/shop',navigate)}>Shop all</a><a href="/shop?sort=new" className="ddl" onClick={e=>nav(e,'/shop?sort=new',navigate)}>New arrivals</a><a href="/shop?sort=best" className="ddl" onClick={e=>nav(e,'/shop?sort=best',navigate)}>Best sellers</a></div><div><p className="ddh">Shop by mood</p><a href="/shop?mood=explorer" className="ddl" onClick={e=>nav(e,'/shop?mood=explorer',navigate)}>The Explorer</a><a href="/shop?mood=heart-giver" className="ddl" onClick={e=>nav(e,'/shop?mood=heart-giver',navigate)}>The Heart-Giver</a><a href="/shop?mood=showstopper" className="ddl" onClick={e=>nav(e,'/shop?mood=showstopper',navigate)}>The Showstopper</a><a href="/shop?mood=soul-soother" className="ddl" onClick={e=>nav(e,'/shop?mood=soul-soother',navigate)}>The Soul Soother</a><a href="/shop?mood=thoughtful-planner" className="ddl" onClick={e=>nav(e,'/shop?mood=thoughtful-planner',navigate)}>The Thoughtful Planner</a></div></div></span>
           <span className="dd"><a href="/gifting-studio" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp"><p className="ddh">Gifting Studio</p><a href="/gifting-studio" className="ddl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio</a><a href="/the-gifting-edit" className="ddl" onClick={e=>nav(e,'/the-gifting-edit',navigate)}>The Gifting Edit: for teams and bulk</a><a href="/gifting-studio#keepsake" className="ddl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Keepsake boxes</a></div></span>
           <a href="/makers" onClick={e=>nav(e,'/makers',navigate)}>Meet the Makers</a>
-          <span className="dd"><a href="#">Our World<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp"><p className="ddh">Our World</p><a href="/journal" className="ddl" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a><a href="/dil-se-duniya-tak" className="ddl" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/kala-samagam" className="ddl" onClick={e=>nav(e,'/kala-samagam',navigate)}>Kala Sam&#257;gam</a><a href="/buzz-lab" className="ddl" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/about" className="ddl" onClick={e=>nav(e,'/about',navigate)}>About us</a></div></span>
+          <span className="dd"><a href="#">Our World<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp"><p className="ddh">Our World</p><a href="/journal" className="ddl" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a><a href="/dil-se-duniya-tak" className="ddl" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/events" className="ddl" onClick={e=>nav(e,'/events',navigate)}>Event Spaces</a><a href="/buzz-lab" className="ddl" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/about" className="ddl" onClick={e=>nav(e,'/about',navigate)}>About us</a></div></span>
         </nav>
         <div className="bk-actions">
           <a className="bk-iconbtn" href="/shop?wishlist=1" onClick={e=>nav(e,'/shop?wishlist=1',navigate)} aria-label="Wishlist"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></a>
@@ -1155,7 +1184,7 @@ function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navi
         <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">The Baksa Edit<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><a href="/shop" className="bk-mpitem" onClick={e=>nav(e,'/shop',navigate)}>Shop all</a><a href="/shop?sort=new" className="bk-mpitem" onClick={e=>nav(e,'/shop?sort=new',navigate)}>New arrivals</a><a href="/shop?sort=best" className="bk-mpitem" onClick={e=>nav(e,'/shop?sort=best',navigate)}>Best sellers</a><a href="/shop?mood=explorer" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=explorer',navigate)}>The Explorer</a><a href="/shop?mood=heart-giver" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=heart-giver',navigate)}>The Heart-Giver</a><a href="/shop?mood=showstopper" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=showstopper',navigate)}>The Showstopper</a><a href="/shop?mood=soul-soother" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=soul-soother',navigate)}>The Soul Soother</a><a href="/shop?mood=thoughtful-planner" className="bk-mpitem" onClick={e=>nav(e,'/shop?mood=thoughtful-planner',navigate)}>The Thoughtful Planner</a></div></details>
         <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">Gifting Studio<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><a href="/gifting-studio" className="bk-mpitem" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio</a><a href="/the-gifting-edit" className="bk-mpitem" onClick={e=>nav(e,'/the-gifting-edit',navigate)}>The Gifting Edit</a><a href="/gifting-studio" className="bk-mpitem" onClick={e=>nav(e,'/gifting-studio',navigate)}>Keepsake boxes</a></div></details>
         <a href="/makers" className="bk-mplink" onClick={e=>nav(e,'/makers',navigate)}>Meet the Makers</a>
-        <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">Our World<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><a href="/journal" className="bk-mpitem" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a><a href="/dil-se-duniya-tak" className="bk-mpitem" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/kala-samagam" className="bk-mpitem" onClick={e=>nav(e,'/kala-samagam',navigate)}>Kala Sam&#257;gam</a><a href="/buzz-lab" className="bk-mpitem" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/about" className="bk-mpitem" onClick={e=>nav(e,'/about',navigate)}>About us</a></div></details>
+        <details className="bk-mpdd"><summary className="bk-mplink bk-mpsum">Our World<span className="bk-mpchev">+</span></summary><div className="bk-mpitems"><a href="/journal" className="bk-mpitem" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a><a href="/dil-se-duniya-tak" className="bk-mpitem" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/events" className="bk-mpitem" onClick={e=>nav(e,'/events',navigate)}>Event Spaces</a><a href="/buzz-lab" className="bk-mpitem" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/about" className="bk-mpitem" onClick={e=>nav(e,'/about',navigate)}>About us</a></div></details>
         <div className="bk-mpfoot"><a href="/account" onClick={e=>nav(e,'/account',navigate)}>Account</a><a href="/track" onClick={e=>nav(e,'/track',navigate)}>Track an order</a><a href={whatsappUrl()} target="_blank" rel="noopener noreferrer">WhatsApp us</a></div>
       </nav>}</header>
     </>
@@ -1215,7 +1244,7 @@ function PublicFooter({ navigate }: { navigate: (path: string) => void; siteDocu
         <div><p className="bk-foothead">Shop</p><div className="bk-footlinks"><a href="/shop" className="bk-fl" onClick={e=>nav(e,'/shop',navigate)}>The Baksa Edit</a><a href="/shop?sort=new" className="bk-fl" onClick={e=>nav(e,'/shop?sort=new',navigate)}>New arrivals</a><a href="/shop?sort=best" className="bk-fl" onClick={e=>nav(e,'/shop?sort=best',navigate)}>Best sellers</a><a href="/shop#moods" className="bk-fl" onClick={e=>nav(e,'/shop',navigate)}>Shop by mood</a><a href="/shop?wishlist=1" className="bk-fl" onClick={e=>nav(e,'/shop?wishlist=1',navigate)}>Wishlist</a></div></div>
         <div><p className="bk-foothead">Gifting</p><div className="bk-footlinks"><a href="/gifting-studio" className="bk-fl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Gifting Studio</a><a href="/the-gifting-edit" className="bk-fl" onClick={e=>nav(e,'/the-gifting-edit',navigate)}>The Gifting Edit</a><a href="/gifting-studio" className="bk-fl" onClick={e=>nav(e,'/gifting-studio',navigate)}>Keepsake boxes</a><a href="/account" className="bk-fl" onClick={e=>nav(e,'/account',navigate)}>Gift reminders</a></div></div>
         <div><p className="bk-foothead">Makers</p><div className="bk-footlinks"><a href="/makers" className="bk-fl" onClick={e=>nav(e,'/makers',navigate)}>Meet the makers</a><a href="/sell" className="bk-fl" onClick={e=>nav(e,'/sell',navigate)}>Sell with Baksa</a><a href="/maker/sign-in" className="bk-fl" onClick={e=>nav(e,'/maker/sign-in',navigate)}>Maker sign in</a></div></div>
-        <div><p className="bk-foothead">Our world</p><div className="bk-footlinks"><a href="/about" className="bk-fl" onClick={e=>nav(e,'/about',navigate)}>About us</a><a href="/dil-se-duniya-tak" className="bk-fl" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/kala-samagam" className="bk-fl" onClick={e=>nav(e,'/kala-samagam',navigate)}>Kala Sam&#257;gam</a><a href="/buzz-lab" className="bk-fl" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/journal" className="bk-fl" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a></div></div>
+        <div><p className="bk-foothead">Our world</p><div className="bk-footlinks"><a href="/about" className="bk-fl" onClick={e=>nav(e,'/about',navigate)}>About us</a><a href="/dil-se-duniya-tak" className="bk-fl" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/events" className="bk-fl" onClick={e=>nav(e,'/events',navigate)}>Event Spaces</a><a href="/buzz-lab" className="bk-fl" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/journal" className="bk-fl" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a></div></div>
         <div><p className="bk-foothead">Help</p><div className="bk-footlinks"><a href="/faqs" className="bk-fl" onClick={e=>nav(e,'/faqs',navigate)}>FAQs</a><a href="/track" className="bk-fl" onClick={e=>nav(e,'/track',navigate)}>Track an order</a><a href="/shipping" className="bk-fl" onClick={e=>nav(e,'/shipping',navigate)}>Shipping</a><a href="/returns" className="bk-fl" onClick={e=>nav(e,'/returns',navigate)}>Returns and refunds</a><a href="/contact" className="bk-fl" onClick={e=>nav(e,'/contact',navigate)}>Contact us</a></div></div>
         <div><p className="bk-foothead">Policies</p><div className="bk-footlinks"><a href="/terms" className="bk-fl" onClick={e=>nav(e,'/terms',navigate)}>Terms and conditions</a><a href="/privacy" className="bk-fl" onClick={e=>nav(e,'/privacy',navigate)}>Privacy</a><a href="/cookies" className="bk-fl" onClick={e=>nav(e,'/cookies',navigate)}>Cookies</a><a href="/disclaimer" className="bk-fl" onClick={e=>nav(e,'/disclaimer',navigate)}>Disclaimer</a></div></div>
       </div>
@@ -1273,7 +1302,7 @@ function ApprovedRoutes() {
     '/curated-brands': '/makers', '/aboutus': '/about', '/blog': '/journal',
     '/order-tracking': '/track', '/my-account': '/account',
     '/best-seller': '/shop?sort=best', '/new-arrivals': '/shop?sort=new',
-    '/gifting-studio/corporate': '/the-gifting-edit', '/corporate': '/the-gifting-edit',
+    '/gifting-studio/corporate': '/the-gifting-edit', '/corporate': '/the-gifting-edit', '/kala-samagam': '/events',
     '/academy': '/buzz-lab', '/gift-finder': '/home',
     '/shop-cart': '/shop',
   };

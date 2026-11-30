@@ -3,6 +3,7 @@
  * Point each such card at the real product it shows (matched by the product
  * name inside the card), or at the shop when that product isn't on sale.
  */
+import { isLiveMode } from './live';
 import { formatINR, getState, imgUrl, liveProducts, makerById } from './store';
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -43,12 +44,16 @@ export function wireProductCardLinks(root: HTMLElement) {
 export function refreshProductCards(root: HTMLElement) {
   const s = getState();
   const onSale = liveProducts(s);
-  if (!onSale.length) return;
   const cards = [
     ...Array.from(root.querySelectorAll<HTMLElement>('a.find')).filter(c => c.querySelector('.fnm')),
     ...Array.from(root.querySelectorAll<HTMLElement>('div.lp')).filter(c => c.querySelector('.pn')),
   ];
   if (!cards.length) return;
+  if (!onSale.length) {
+    // Live shop with nothing on sale yet: no sample pieces; hide their sections.
+    if (isLiveMode()) for (const c of cards) { c.style.display = 'none'; const sec = c.closest('section'); if (sec && !Array.from(sec.querySelectorAll<HTMLElement>('a.find, div.lp')).some(x => x.style.display !== 'none')) sec.style.display = 'none'; }
+    return;
+  }
   const nameEl = (c: HTMLElement) => c.querySelector('.fnm, .pn');
   const brandOf = (id: string) => norm(makerById(s, id)?.brand);
   // The design may shorten names ("The Essential Box" for "The Mushhk Essential Box").

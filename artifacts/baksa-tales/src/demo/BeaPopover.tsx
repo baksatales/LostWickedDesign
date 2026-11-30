@@ -63,11 +63,20 @@ function subscribeHistory(fn: () => void) {
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 
+/** A random id for this conversation (no account or contact details), so the team can read what shoppers ask. */
+function beaSession(): string {
+  try {
+    let v = sessionStorage.getItem('baksa-bea-session');
+    if (!v) { const b = new Uint8Array(12); crypto.getRandomValues(b); v = 'bea-' + Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); sessionStorage.setItem('baksa-bea-session', v); }
+    return v;
+  } catch { return ''; }
+}
+
 async function sendToOllama(messages: ChatMessage[]): Promise<string> {
   const res = await fetch(`${API_BASE}/bea/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, session: beaSession() }),
   });
   const data = await res.json() as { reply?: string; error?: string };
   if (!res.ok || data.error) throw new Error(data.error ?? 'Unexpected error');

@@ -14,7 +14,7 @@ const directoryFields = ",category,spotlight,spotlight_sponsored";
 const pageFields = ",started_year,workshop_images"; // script 025
 const holidayFields = ",holiday_from,holiday_until,holiday_message,holiday_orders"; // script 026
 
-async function catalogData() {
+export async function catalogData() {
   let ready = false;
   try { ready = await securityReady(); } catch { ready = false; }
   if (!ready) {

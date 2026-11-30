@@ -61,7 +61,7 @@ beforeAll(async () => {
     -- Minimal stand-in for Supabase Storage (buckets, objects, foldername) so the media rules are tested.
     create schema storage;
     create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-    create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid default auth.uid());
+    create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid default auth.uid(), created_at timestamptz default now(), metadata jsonb);
     create function storage.foldername(name text) returns text[] language sql immutable as $$
       select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
     alter table storage.objects enable row level security;
@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -711,4 +711,57 @@ it("gives the Baksa team a real overview and product list, and nobody else", asy
   await as(1);
   expect((await one<Record<string, any>[]>("select baksa_admin_products() r"))[0].sale).toBe("changed"); // price changed since approval
   for (const who of [2, 3, "anon"] as const) { await as(who); await fails("select baksa_admin_overview()"); await fails("select baksa_admin_products()"); }
+});
+
+it("lets only the Baksa team write the Journal, events, DSDT and dev requests, and shows the public only what's published", async () => {
+  const body = "Puj knits every pair by hand in Hyderabad. ".repeat(10);
+  await as(2); await fails("select baksa_admin_save_story(null,'A story','Maker stories','',$1,null,null,'',true)", [body], "42501");
+  await as(1);
+  await fails("select baksa_admin_save_story(null,'A story','Maker stories','','Too short',null,null,'',true)", [], "P0001"); // too short to publish
+  const draft = await one<{ slug: string; id: string }>("select baksa_admin_save_story(null,'Warm feet, happy hearts','Maker stories','Socks with a story',$1,null,$2,'Preeti',false) r", [body, id(20)]);
+  expect(draft.slug).toBe("warm-feet-happy-hearts");
+  const twin = await one<{ slug: string }>("select baksa_admin_save_story(null,'Warm feet, happy hearts','Maker stories','',$1,null,null,'',false) r", [body]);
+  expect(twin.slug).toBe("warm-feet-happy-hearts-2");
+  await as("anon");
+  expect(await one<unknown[]>("select baksa_journal_list() r")).toEqual([]); // drafts are private
+  expect(await one<unknown>("select baksa_journal_story('warm-feet-happy-hearts') r")).toBeNull();
+  await as(1); await db.query("select baksa_admin_save_story($1,'Warm feet, happy hearts','Maker stories','Socks with a story',$2,null,$3,'Preeti',true)", [draft.id, body, id(20)]);
+  await as("anon");
+  expect(await one<Record<string, unknown>[]>("select baksa_journal_list() r")).toEqual([expect.objectContaining({ title: "Warm feet, happy hearts", maker: { id: id(20), brand: "Fixture maker" }, readMinutes: 1 })]);
+  expect(await one<Record<string, unknown>>("select baksa_journal_story('warm-feet-happy-hearts') r")).toMatchObject({ body });
+  await fails("select * from baksa_journal", [], "42501");
+  // Events and DSDT: published only, links checked.
+  await as(1);
+  await fails("select baksa_admin_save_event(null,'Kala Samāgam','','','2026-12-20','','','',array['http://insecure'],'','','',true)", [], "P0001");
+  await db.query("select baksa_admin_save_event(null,'Kala Samāgam','A craft carnival','20–22 Dec','2026-12-20','Select Citywalk','New Delhi','Three days.',array['https://x/a.webp'],'https://tickets.example','Get passes','40 makers',true)");
+  await db.query("select baksa_admin_save_event(null,'Draft fair','','','2027-01-10','','','',array[]::text[],'','','',false)");
+  await fails("select baksa_admin_save_dsdt(null,'episode','Episode 1','Puj','Socksify','Hyderabad','12 min','','https://vimeo.com/1','','','','',0,true)", [], "P0001");
+  await db.query("select baksa_admin_save_dsdt(null,'trailer','Season 1 trailer','','','','2 min','','https://www.youtube.com/watch?v=abc','','','','',0,true)");
+  await as("anon");
+  expect((await one<{ name: string }[]>("select baksa_events_list() r")).map(e => e.name)).toEqual(["Kala Samāgam"]);
+  expect(await one<Record<string, unknown>[]>("select baksa_dsdt_list() r")).toEqual([expect.objectContaining({ kind: "trailer", videoUrl: "https://www.youtube.com/watch?v=abc" })]);
+  // Dev requests: admins only, Jira link checked.
+  await as(2); await fails("select baksa_admin_dev_requests()", [], "42501");
+  await as(1);
+  await fails("select baksa_admin_save_dev_request(null,'bug','Bag button','','jira.example/1','open')", [], "P0001");
+  await db.query("select baksa_admin_save_dev_request(null,'bug','Bag button misaligned on mobile','','https://baksa.atlassian.net/browse/BT-1','open')");
+  expect(await one<Record<string, unknown>[]>("select baksa_admin_dev_requests() r")).toEqual([expect.objectContaining({ kind: "bug", jiraUrl: "https://baksa.atlassian.net/browse/BT-1", by: "operator@example.invalid" })]);
+  // Bea log: written by the site, read only by admins.
+  await as("anon");
+  await db.query("select baksa_bea_log('session-aaaa1111', $1::jsonb)", [JSON.stringify([{ role: "user", content: "Gift for my mum?" }, { role: "assistant", content: "Socks!" }])]);
+  await fails("select baksa_admin_bea()", [], "42501");
+  await as(1);
+  expect(await one<Record<string, unknown>[]>("select baksa_admin_bea() r")).toEqual([expect.objectContaining({ session: "session-aaaa1111", turns: 1 })]);
+  // Media library: makers' and the team's uploads, admins only.
+  await db.exec("reset role");
+  await db.query("insert into storage.objects(bucket_id,name,metadata) values('maker-media',$1,'{\"size\":1200}'),('site-media','journal/cover.webp','{\"size\":900}')", [`${id(20)}/products/a.webp`]);
+  await as(1);
+  const media = await one<{ by: string; area: string; bucket: string }[]>("select baksa_admin_media() r");
+  expect(media.map(x => [x.bucket, x.by, x.area]).sort()).toEqual([["maker-media", "Fixture maker", "products"], ["site-media", "Baksa team", "journal"]]);
+  await as(2); await fails("select baksa_admin_media()", [], "42501");
+  await as(1);
+  const an = await one<Record<string, any>>("select baksa_admin_analytics((now() at time zone 'Asia/Kolkata')::date - 6) r");
+  expect(an.days).toHaveLength(7);
+  expect(an).toMatchObject({ beaChats: 1 });
+  await as(3); await fails("select baksa_admin_analytics(null)", [], "42501");
 });
