@@ -1533,6 +1533,11 @@ components:
               hasPhoto: { type: boolean }
               hasStory: { type: boolean }
               liveProducts: { type: integer }
+              trusted: { type: boolean, description: Verified badge (script 030). }
+              gstRegistered: { type: boolean }
+              gstin: { type: string }
+              state: { type: string }
+              email: { type: string }
     AdminMakerListingInput:
       type: object
       required: [category, spotlight, sponsored]

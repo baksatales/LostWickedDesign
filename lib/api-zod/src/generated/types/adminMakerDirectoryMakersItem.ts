@@ -20,4 +20,10 @@ export type AdminMakerDirectoryMakersItem = {
   hasPhoto: boolean;
   hasStory: boolean;
   liveProducts: number;
+  /** Verified badge (script 030). */
+  trusted?: boolean;
+  gstRegistered?: boolean;
+  gstin?: string;
+  state?: string;
+  email?: string;
 };

@@ -287,7 +287,12 @@ export const GetAdminMakerDirectoryResponse = zod.object({
   "sponsored": zod.boolean(),
   "hasPhoto": zod.boolean(),
   "hasStory": zod.boolean(),
-  "liveProducts": zod.number().int()
+  "liveProducts": zod.number().int(),
+  "trusted": zod.boolean().optional().describe('Verified badge (script 030).'),
+  "gstRegistered": zod.boolean().optional(),
+  "gstin": zod.string().optional(),
+  "state": zod.string().optional(),
+  "email": zod.string().optional()
 }))
 })
 

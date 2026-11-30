@@ -50,4 +50,20 @@ router.patch("/admin/makers/:id/listing", writes, async (req, res): Promise<void
     message: v.spotlight ? (v.sponsored ? "Saved. In the spotlight, labelled Sponsored." : "Saved. In the spotlight on the Makers page.") : "Saved." }));
 });
 
+// Live or hidden, Verified badge, GST and state (script 030).
+router.patch("/admin/makers/:id/controls", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const params = SetAdminMakerListingParams.safeParse(req.params);
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  if (!params.success || typeof b.published !== "boolean" || typeof b.trusted !== "boolean" || typeof b.gstRegistered !== "boolean") {
+    throw new HttpError(400, "Choose whether the shop is live, verified and GST-registered.");
+  }
+  const result = await db.rpc("baksa_admin_update_maker", { _maker: params.data.id, _published: b.published, _trusted: b.trusted,
+    _gst_registered: b.gstRegistered, _gstin: typeof b.gstin === "string" ? b.gstin.slice(0, 20) : "", _state: typeof b.state === "string" ? b.state.slice(0, 60) : "" });
+  if (["PGRST202", "42883"].includes(result.error?.code ?? "")) throw new HttpError(503, "Run script 030 (maker controls) in Supabase first.");
+  if (result.error?.code === "P0001" && result.error.message) throw new HttpError(400, result.error.message);
+  dbError(result.error, "The maker could not be updated. Nothing was changed.");
+  res.json({ id: params.data.id, message: b.published ? "Saved. The shop is live." : "Saved. The shop is hidden from customers." });
+});
+
 export default router;

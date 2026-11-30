@@ -17,6 +17,7 @@ import { hydrateContactForm } from './pages/contact-form';
 import { hydrateAdminOrdersLive } from './pages/admin-orders';
 import { hydrateMakerOrdersLive } from './pages/maker-orders-live';
 import { makerAccess, showMakerNotice, showMakerShop } from './maker-access';
+import { wireMakerHeader } from './maker-header';
 import { hydrateSellLive } from './pages/sell-live';
 import { hydrateAdminApplicationsLive } from './pages/admin-applications-live';
 import { hydrateMakerAddProductLive } from './pages/maker-add-product-live';
@@ -725,7 +726,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       root.style.visibility = 'hidden';
       void makerAccess().then(access => {
         if (!current) return;
-        if (access.state === 'ok') showMakerShop(root, access);
+        if (access.state === 'ok') { showMakerShop(root, access); wireMakerHeader(root, nav); }
         else showMakerNotice(root, nav, access);
         root.style.visibility = '';
       });
