@@ -26,6 +26,8 @@ import { hydrateMakerPageLive } from './pages/maker-page-live';
 import { hydrateMakerSettingsLive } from './pages/maker-settings-live';
 import { hydrateMakerEarningsLive } from './pages/maker-earnings-live';
 import { hydrateMakerHomeLive } from './pages/maker-home-live';
+import { hydrateMakerMessagesLive } from './pages/maker-messages-live';
+import { hydrateAdminMakerMessages } from './pages/admin-maker-messages';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
 import { whatsappUrl, wireContactLinks } from './contact';
 import { hydrateTrackOrder } from './pages/track-order';
@@ -144,6 +146,7 @@ function resolve(path: string): RouteDef | null {
     '/admin/launch': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminLaunch },
     '/admin/sales': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminSales },
     '/admin/messages': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminMessages },
+    '/admin/messages/makers': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminMakerMessages },
     '/admin/team': { tpl: 'AdminTeam', kind: 'admin', hydrate: c => hydrateAdminTeam(c) },
     '/admin/dev': { tpl: 'AdminDevRequests', kind: 'admin', hydrate: hydrateAdminDev },
     '/admin/settings': { tpl: 'AdminSettings', kind: 'admin', hydrate: c => hydrateAdminSettings(c) },
@@ -674,7 +677,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     const root = ref.current; if (!root || !route) return;
     // For portal routes that need Supabase, wait until runtime is available to avoid
     // rendering the page with sampleApi data first and then replacing it with real data.
-    const isSupabasePortal = ['AdminOrders', 'AdminMakers', 'MakerProducts', 'MakerHome', 'MakerOrders', 'MakerSettings', 'MakerEarnings', 'MakerGrowth', 'MakerOpportunities', 'MakerInsights', 'MakerPageEditor'].includes(route.tpl ?? '');
+    const isSupabasePortal = ['AdminOrders', 'AdminMakers', 'MakerProducts', 'MakerHome', 'MakerOrders', 'MakerSettings', 'MakerEarnings', 'MakerGrowth', 'MakerOpportunities', 'MakerInsights', 'MakerPageEditor', 'MakerMessages'].includes(route.tpl ?? '');
     const rt = runtimeRef.current;
     if (isSupabasePortal && !rt?.supabaseUrl) return;
     // Guard all admin routes (except the sign-in page itself) behind a session check.
@@ -798,6 +801,9 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         hydrateMakerOpportunities(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'MakerInsights') {
         hydrateMakerInsights(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+      } else if (route.tpl === 'MakerMessages') {
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerMessagesLive(ctx);
+        else hydrateMakerMessages(ctx);
       } else if (route.tpl === 'MakerPageEditor') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerPageLive(ctx);
         else hydrateMakerPageEditor(ctx, '', '');

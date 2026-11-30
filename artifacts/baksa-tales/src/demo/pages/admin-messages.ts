@@ -5,6 +5,7 @@
  * session only, every action re-checked server-side.
  */
 import { $, $$, type Ctx, esc, tid } from '../dom';
+import { markMessagesNav, messageTabs } from './admin-maker-messages';
 import { liveApi, supabaseClient } from '../live-api';
 
 interface Msg {
@@ -23,6 +24,7 @@ export function hydrateAdminMessages(ctx: Ctx) {
   const content = $<HTMLElement>(ctx.root, '.content');
   if (!content) return;
   tid(content, 'admin-messages');
+  markMessagesNav(ctx.root);
   let token = '';
   let messages: Msg[] = [];
   let view: 'open' | 'all' = 'open';
@@ -31,7 +33,7 @@ export function hydrateAdminMessages(ctx: Ctx) {
 
   const head = (counts = '') => `<div class="ph"><div class="t"><div class="row" style="gap:14px"><span class="eb">People</span></div>
     <h1>Messages</h1><p class="sub">Notes from the Contact page. Reply on WhatsApp or email, then mark them replied.${counts}</p></div>
-    <div class="row"><button type="button" class="btn g" data-act="reload" data-testid="button-messages-reload">Refresh</button></div></div>`;
+    <div class="row"><button type="button" class="btn g" data-act="reload" data-testid="button-messages-reload">Refresh</button></div></div>${messageTabs('contact')}`;
   const notice = (text: string) => `<div class="card"><p style="margin:0;font-size:14px" data-testid="text-messages-notice">${esc(text)}</p></div>`;
 
   async function auth() {
@@ -94,6 +96,7 @@ export function hydrateAdminMessages(ctx: Ctx) {
 
   function wire() {
     $(content!, '[data-act="reload"]')?.addEventListener('click', () => { void load(); });
+    $$<HTMLAnchorElement>(content!, '[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); ctx.navigate(a.getAttribute('data-go')!); }));
     $$<HTMLAnchorElement>(content!, 'a[data-view]').forEach(a => a.addEventListener('click', e => {
       e.preventDefault(); e.stopPropagation(); view = a.getAttribute('data-view') as typeof view; open = null; render();
     }));

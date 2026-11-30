@@ -84,3 +84,19 @@ it("gives a signed-in buyer their own orders", async () => {
   expect(state.rpc).toHaveBeenLastCalledWith("baksa_buyer_orders");
   expect((await fetch(base + "/account/orders")).status).toBe(401); // not signed in
 });
+
+it("sends maker messages through the database, and keeps the team inbox for admins", async () => {
+  state.rpc.mockResolvedValue({ data: "11111111-1111-4111-8111-111111111111", error: null });
+  await call("/maker/messages", "POST", { subject: "  Price  ", body: " Can I change it? ", makerId: "22222222-2222-4222-8222-222222222222" });
+  // A maker can't choose another shop: the maker id is never passed on.
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_thread_post", { _thread: null, _maker: null, _subject: "Price", _body: "Can I change it?" });
+  expect((await call("/admin/maker-messages")).status).toBe(403);
+  expect((await call("/maker/messages/not-a-uuid")).status).toBe(404);
+  state.rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "Write a message first" } });
+  expect((await (await call("/maker/messages", "POST", { subject: "Hi", body: "" })).json()).error).toBe("Write a message first");
+  state.role = "admin";
+  expect((await call("/admin/maker-messages", "POST", { body: "Hello" })).status).toBe(400); // to whom?
+  state.rpc.mockResolvedValue({ data: null, error: null });
+  expect((await call("/admin/maker-messages/11111111-1111-4111-8111-111111111111", "PATCH", { status: "closed" })).status).toBe(200);
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_thread_status", { _thread: "11111111-1111-4111-8111-111111111111", _status: "closed" });
+});

@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -549,4 +549,44 @@ it("shows a buyer only their own paid purchases, with each piece's progress and 
   // The maker (who could also shop) and anyone else see none of it.
   for (const who of [2, 4] as const) { await as(who); expect(await one<unknown[]>("select baksa_buyer_orders() r")).toEqual([]); }
   await as("anon"); await fails("select baksa_buyer_orders()", [], "42501");
+});
+
+it("keeps a maker's conversation with the Baksa team between them, with unread counts on each side", async () => {
+  type T = { id: string; subject: string; unread: number; status: string; brand: string; last: { body: string; fromTeam: boolean; author: string } };
+  await as(2);
+  await fails("select baksa_thread_post(null,null,'','Hello')", [], "P0001"); // a new conversation needs a subject
+  await fails("select baksa_thread_post(null,null,'Help','   ')", [], "P0001"); // and a message
+  const tid = await one<string>("select baksa_thread_post(null,null,'Changing a price','Can I change the price of my socks?') r");
+  expect(await one<T[]>("select baksa_maker_threads() r")).toEqual([expect.objectContaining({ id: tid, subject: "Changing a price", unread: 0, status: "open" })]);
+  await as(1); // the team sees it as unread, opens it, replies
+  const [a] = await one<T[]>("select baksa_admin_threads() r");
+  expect(a).toMatchObject({ id: tid, brand: "Fixture maker", unread: 1, last: { fromTeam: false } });
+  await db.query("select baksa_thread_open($1)", [tid]);
+  expect((await one<T[]>("select baksa_admin_threads() r"))[0]!.unread).toBe(0);
+  await db.query("select baksa_thread_post($1,null,null,'Yes: send us the new price here.')", [tid]);
+  await db.query("select baksa_thread_status($1,'closed')", [tid]);
+  await as(2);
+  const [m] = await one<T[]>("select baksa_maker_threads() r");
+  expect(m).toMatchObject({ unread: 1, status: "closed", last: { fromTeam: true, body: "Yes: send us the new price here." } });
+  expect(m!.last.author).toMatch(/ · Baksa$/);
+  const opened = await one<{ messages: { fromTeam: boolean }[] }>("select baksa_thread_open($1) r", [tid]);
+  expect(opened.messages.map(x => x.fromTeam)).toEqual([false, true]);
+  await db.query("select baksa_thread_post($1,null,null,'₹999 please')", [tid]); // replying reopens it
+  expect((await one<T[]>("select baksa_maker_threads() r"))[0]).toMatchObject({ unread: 0, status: "open" });
+  await fails("select baksa_thread_status($1,'closed')", [tid], "42501"); // only the team closes
+  // The team can start a conversation with a maker.
+  await as(1);
+  await db.query("select baksa_thread_post(null,$1,'Your December edit','Would you like to be in it?')", [id(20)]);
+  await as(2);
+  expect((await one<T[]>("select baksa_maker_threads() r")).map(t => [t.subject, t.unread])).toEqual([["Your December edit", 1], ["Changing a price", 0]]);
+  // Nobody else can read or write in it.
+  for (const who of [3, 4] as const) {
+    await as(who);
+    await fails("select baksa_thread_open($1)", [tid], "42501");
+    await fails("select baksa_thread_post($1,null,null,'hi')", [tid], "42501");
+    await fails("select baksa_maker_threads()", [], "42501");
+    await fails("select baksa_admin_threads()", [], "42501");
+  }
+  await as("anon"); await fails("select baksa_thread_open($1)", [tid]);
+  await as(3); await fails("select * from baksa_thread_messages", [], "42501");
 });

@@ -7,6 +7,7 @@
  */
 import { esc, type Nav } from './dom';
 import { liveApi, supabaseClient } from './live-api';
+import { refreshBadge } from './pages/maker-messages-live';
 
 export type MakerAccess =
   | { state: 'ok'; brand: string; published: boolean; admin: boolean }
@@ -73,6 +74,7 @@ export function showMakerShop(root: HTMLElement, access: Extract<MakerAccess, { 
   // The design's frame is only as tall as its content; fill the window so the sidebar runs to the bottom.
   const app = root.querySelector<HTMLElement>('.app'); if (app) app.style.minHeight = '100vh';
   root.querySelectorAll<HTMLElement>('aside nav a .ct').forEach(ct => { if (!ct.hasAttribute('data-live')) ct.style.display = 'none'; });
+  void refreshBadge(root); // unread messages from the Baksa team
   const chip = root.querySelector<HTMLElement>('.shopchip');
   if (!chip) return;
   const name = chip.querySelector<HTMLElement>('div[style*="font-size:14px"]');
