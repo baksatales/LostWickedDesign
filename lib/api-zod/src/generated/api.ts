@@ -292,7 +292,8 @@ export const GetAdminMakerDirectoryResponse = zod.object({
   "gstRegistered": zod.boolean().optional(),
   "gstin": zod.string().optional(),
   "state": zod.string().optional(),
-  "email": zod.string().optional()
+  "email": zod.string().optional(),
+  "growthUntil": zod.string().nullish().describe('Growth Studio active until (script 033).')
 }))
 })
 

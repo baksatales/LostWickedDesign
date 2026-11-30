@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -662,4 +662,30 @@ it("lets the Baksa team offer opportunities, and only the chosen maker answer th
   await as(2);
   expect((await one<O[]>("select baksa_maker_opportunities() r")).find(o => o.id === journal.id)!.expired).toBe(true);
   await fails("select baksa_maker_answer_opportunity($1,true,null,'')", [journal.id], "P0001");
+});
+
+it("lists TagMango courses for makers, and serves Growth Studio data only while a maker's upgrade is active", async () => {
+  type G = { active: boolean; products: { name: string; costPaise: number | null }[]; rates: { commissionPct: number } };
+  const save = (published: boolean, url = "https://baksatales.tagmango.com/course/photos") =>
+    db.query("select baksa_admin_save_course(null,'Product photos on a phone','live',149900,'Sat 7 Dec, 11 am','90 min',30,'Learn to shoot.',null,$1,$2,0)", [url, published]);
+  await as(2); await fails("select baksa_admin_save_course(null,'x','live',0,'','',null,'',null,'https://a',true,0)", [], "42501");
+  await as(1);
+  await fails("select baksa_admin_save_course(null,'Photos','live',100,'','',null,'',null,'not-a-link',true,0)", [], "P0001");
+  await save(true); await save(false); // a draft stays hidden
+  await as(2);
+  const courses = await one<{ title: string; url: string; pricePaise: number }[]>("select baksa_maker_courses() r");
+  expect(courses).toEqual([expect.objectContaining({ title: "Product photos on a phone", url: "https://baksatales.tagmango.com/course/photos", pricePaise: 149900 })]);
+  await as(3); await fails("select baksa_maker_courses()", [], "42501");
+  // Growth Studio: off until the team switches it on, and off again after the date.
+  await as(2);
+  expect(await one<G>("select baksa_maker_growth() r")).toMatchObject({ active: false, products: [] });
+  await fails("select baksa_admin_set_growth($1,(now()+interval '1 year')::date)", [id(20)], "42501");
+  await as(1); await db.query("select baksa_admin_set_growth($1,(now()+interval '1 year')::date)", [id(20)]);
+  await as(2);
+  const g = await one<G>("select baksa_maker_growth() r");
+  expect(g.active).toBe(true);
+  expect(g.products.map(p => p.name)).toContain("Fixture object");
+  expect(g.rates.commissionPct).toBe(12);
+  await as(1); await db.query("select baksa_admin_set_growth($1,(now()-interval '1 day')::date)", [id(20)]);
+  await as(2); expect(await one<G>("select baksa_maker_growth() r")).toMatchObject({ active: false, products: [] });
 });

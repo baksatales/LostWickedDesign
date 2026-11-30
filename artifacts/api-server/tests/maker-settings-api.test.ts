@@ -131,3 +131,15 @@ it("lets a maker answer an opportunity and only admins post them", async () => {
   expect(r.message).toBe("Sent to 2 makers.");
   expect(state.rpc).toHaveBeenLastCalledWith("baksa_admin_post_opportunity", expect.objectContaining({ _makers: [id], _answer_by: "2026-12-05", _ready_by: null }));
 });
+
+it("keeps course editing and Growth Studio switches for admins", async () => {
+  state.rpc.mockResolvedValue({ data: null, error: null });
+  expect((await call("/admin/courses", "POST", { title: "Photos" })).status).toBe(403);
+  expect((await call("/admin/makers/33333333-3333-4333-8333-333333333333/growth", "PUT", { until: "2027-11-30" })).status).toBe(403);
+  state.role = "admin";
+  expect((await call("/admin/makers/33333333-3333-4333-8333-333333333333/growth", "PUT", { until: "next year" })).status).toBe(400);
+  const r = await (await call("/admin/makers/33333333-3333-4333-8333-333333333333/growth", "PUT", { until: "2027-11-30" })).json();
+  expect(r.message).toBe("Growth Studio is on until 30 November 2027.");
+  await call("/admin/courses", "POST", { title: " Photos ", format: "live", pricePaise: 149900, url: "https://x.tagmango.com/c", published: true });
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_admin_save_course", expect.objectContaining({ _title: "Photos", _price_paise: 149900, _published: true, _id: null }));
+});

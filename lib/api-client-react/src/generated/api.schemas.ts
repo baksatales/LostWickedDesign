@@ -287,6 +287,11 @@ export type AdminMakerDirectoryMakersItem = {
   gstin?: string;
   state?: string;
   email?: string;
+  /**
+     * Growth Studio active until (script 033).
+     * @nullable
+     */
+  growthUntil?: string | null;
 };
 
 export interface AdminMakerDirectory {

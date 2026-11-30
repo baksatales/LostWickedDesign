@@ -38,6 +38,19 @@ export function wireMakerHeader(root: HTMLElement, navigate: Nav) {
   if (!top || top.hasAttribute('data-live')) return;
   top.setAttribute('data-live', '');
   $<HTMLElement>(top, '.lang')?.remove();
+  // Growth Studio under The Buzz Lab in the sidebar (the design has no item for it).
+  const navLinks = $$<HTMLAnchorElement>(root, 'aside nav a');
+  const buzz = navLinks.find(a => /Buzz Lab/.test(a.textContent ?? ''));
+  if (buzz && !navLinks.some(a => a.getAttribute('data-route') === '/maker/growth')) {
+    const g = buzz.cloneNode(true) as HTMLAnchorElement;
+    g.setAttribute('data-route', '/maker/growth'); g.href = '/maker/growth'; g.setAttribute('data-testid', 'link-nav-growth');
+    const label = $$<HTMLElement>(g, 'span').find(sp => /Buzz Lab/.test(sp.textContent ?? '')); if (label) label.textContent = 'Growth Studio';
+    g.querySelector('.ct')?.remove();
+    const here = location.pathname.replace(/\/+$/, '') === '/maker/growth';
+    g.classList.toggle('on', here); if (here) buzz.classList.remove('on');
+    g.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); navigate('/maker/growth'); }, true);
+    buzz.after(g);
+  }
   // Sidebar help: Bea isn't in the portal.
   const help = $<HTMLElement>(root, 'aside .help');
   const helpText = help ? $$<HTMLElement>(help, 'div').find(d => /Ask Bea/.test(d.textContent ?? '')) : null;

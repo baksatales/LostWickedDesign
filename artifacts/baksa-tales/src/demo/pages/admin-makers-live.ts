@@ -11,7 +11,7 @@ import { STATES } from './sell-live';
 interface Row {
   id: string; brand: string; founder: string; craft: string; city: string; category: string | null;
   published: boolean; spotlight: boolean; sponsored: boolean; hasPhoto: boolean; hasStory: boolean; liveProducts: number;
-  trusted?: boolean; gstRegistered?: boolean; gstin?: string; state?: string; email?: string;
+  trusted?: boolean; gstRegistered?: boolean; gstin?: string; state?: string; email?: string; growthUntil?: string | null;
 }
 const CATS: [string, string][] = [['home', 'Home'], ['textiles', 'Textiles'], ['food', 'Food'], ['wellness', 'Wellness'], ['jewellery', 'Jewellery']];
 const slug = (brand: string) => brand.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -92,6 +92,12 @@ export function hydrateAdminMakersLive(ctx: Ctx) {
           <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
             <label style="font-size:12.5px;font-weight:500">GSTIN<input data-c="gstin" value="${esc(m.gstin ?? '')}" maxlength="15" placeholder="07ABCDE1234F1Z5" data-testid="input-gstin-${esc(m.id)}" style="${box};width:100%;margin-top:5px;text-transform:uppercase"></label>
             <label style="font-size:12.5px;font-weight:500">Ships from<select data-c="state" data-testid="select-state-${esc(m.id)}" style="${box};width:100%;margin-top:5px"><option value="">Choose a state</option>${STATES.map(st => `<option${st === m.state ? ' selected' : ''}>${esc(st)}</option>`).join('')}</select></label></div></div></div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid #EDE3D8;max-width:860px"><div style="font-size:13.5px;font-weight:500">Growth Studio</div>
+        <p style="font-size:12px;color:#8A7C75;margin:2px 0 8px">Yearly upgrade: the calculator and product summary. ${saved.growthUntil ? `Active until ${esc(new Date(`${saved.growthUntil}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }))}.` : 'Off.'}</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><input type="date" data-growth value="${esc(saved.growthUntil ?? '')}" data-testid="input-growth-${esc(m.id)}" style="${box}">
+          <button type="button" class="btn g s" data-growth-year data-testid="button-growth-year-${esc(m.id)}">One year from today</button>
+          <button type="button" class="btn g s" data-growth-save data-testid="button-growth-save-${esc(m.id)}">Save Growth Studio</button>
+          ${saved.growthUntil ? `<button type="button" class="btn g s" data-growth-off>Switch off</button>` : ''}</div></div>
       <div style="margin-top:14px"><button type="button" class="btn p s" data-save-controls data-testid="button-save-controls-${esc(m.id)}">Save</button></div></td></tr>`;
   }
   async function saveControls(m: Row, tr: HTMLElement) {
@@ -102,6 +108,14 @@ export function hydrateAdminMakersLive(ctx: Ctx) {
       const r = await liveApi<{ message: string }>(await auth(), `/admin/makers/${m.id}/controls`, { method: 'PATCH', body });
       flash = { id: m.id, text: r.message }; managing = null; typed = null;
     } catch (e) { flash = { id: m.id, text: e instanceof Error ? e.message : 'That did not work. Nothing was changed.' }; typed = body; }
+    await load();
+  }
+
+  async function saveGrowth(m: Row, until: string | null) {
+    try {
+      const r = await liveApi<{ message: string }>(await auth(), `/admin/makers/${m.id}/growth`, { method: 'PUT', body: { until } });
+      flash = { id: m.id, text: r.message };
+    } catch (e) { flash = { id: m.id, text: e instanceof Error ? e.message : 'Growth Studio could not be updated.' }; }
     await load();
   }
 
@@ -126,6 +140,11 @@ export function hydrateAdminMakersLive(ctx: Ctx) {
       $<HTMLElement>(tr, '[data-manage]')?.addEventListener('click', e => { e.preventDefault(); managing = managing === m.id ? null : m.id; typed = null; render(); });
       const ctl = $<HTMLElement>(content!, `tr[data-controls="${m.id}"]`);
       $<HTMLElement>(ctl ?? tr, '[data-save-controls]')?.addEventListener('click', () => { if (ctl) void saveControls(m, ctl); });
+      if (ctl) {
+        $<HTMLElement>(ctl, '[data-growth-year]')?.addEventListener('click', () => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); const el = $<HTMLInputElement>(ctl, '[data-growth]'); if (el) el.value = d.toISOString().slice(0, 10); });
+        $<HTMLElement>(ctl, '[data-growth-save]')?.addEventListener('click', () => void saveGrowth(m, $<HTMLInputElement>(ctl, '[data-growth]')?.value || null));
+        $<HTMLElement>(ctl, '[data-growth-off]')?.addEventListener('click', () => void saveGrowth(m, null));
+      }
     });
     $<HTMLInputElement>(content!, '[data-field="no-spotlight"]')?.addEventListener('change', () => {
       const current = rows.find(r => r.spotlight); if (current) void save(current, { spotlight: false, sponsored: false });

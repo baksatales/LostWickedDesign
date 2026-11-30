@@ -22,6 +22,9 @@ import { notePath } from './track';
 import { hydrateMakerInsightsLive } from './pages/maker-insights-live';
 import { hydrateMakerOpportunitiesLive } from './pages/maker-opportunities-live';
 import { hydrateAdminOpportunities, opportunitiesNav } from './pages/admin-opportunities';
+import { hydrateMakerBuzzLabLive } from './pages/maker-buzzlab-live';
+import { hydrateMakerGrowthLive } from './pages/maker-growth-live';
+import { hydrateAdminCourses } from './pages/admin-courses';
 import { hydrateSellLive } from './pages/sell-live';
 import { hydrateAdminApplicationsLive } from './pages/admin-applications-live';
 import { hydrateMakerAddProductLive } from './pages/maker-add-product-live';
@@ -118,7 +121,7 @@ function resolve(path: string): RouteDef | null {
     '/maker/products': { tpl: 'MakerProducts', kind: 'maker', hydrate: hydrateMakerProducts },
     '/maker/products/new': { tpl: 'MakerAddProduct', kind: 'maker', hydrate: hydrateMakerAddProduct },
     '/maker/earnings': { tpl: 'MakerEarnings', kind: 'maker', hydrate: hydrateMakerEarnings },
-    '/maker/growth': { tpl: 'MakerGrowth', kind: 'maker', hydrate: hydrateMakerGrowth },
+    '/maker/growth': { tpl: 'MakerBuzzLab', kind: 'maker', hydrate: hydrateMakerGrowth }, // drawn in the portal frame (live)
     '/maker/insights': { tpl: 'MakerInsights', kind: 'maker', hydrate: hydrateMakerInsights },
     '/maker/opportunities': { tpl: 'MakerOpportunities', kind: 'maker', hydrate: hydrateMakerOpportunities },
     '/maker/courses': { tpl: 'MakerOpportunities', kind: 'maker', hydrate: hydrateMakerOpportunities },
@@ -144,7 +147,7 @@ function resolve(path: string): RouteDef | null {
     '/admin/journal/edit': { tpl: 'AdminJournalEditor', kind: 'admin', hydrate: hydrateAdminJournalEditor },
     '/admin/journal/categories': { tpl: 'AdminJournalCategories', kind: 'admin', hydrate: hydrateAdminJournalCategories },
     '/admin/media': { tpl: 'AdminMedia', kind: 'admin', hydrate: hydrateAdminMedia },
-    '/admin/buzz-lab': { tpl: 'AdminBuzzLab', kind: 'admin', hydrate: hydrateAdminTabs },
+    '/admin/buzz-lab': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminCourses }, // courses on TagMango (script 033)
     '/admin/kala-samagam': { tpl: 'AdminKalaSamagam', kind: 'admin', hydrate: hydrateAdminTabs },
     '/admin/analytics': { tpl: 'AdminAnalytics', kind: 'admin', hydrate: hydrateAdminTabs },
     '/admin/bea': { tpl: 'AdminBea', kind: 'admin', hydrate: hydrateAdminBea },
@@ -683,7 +686,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     const root = ref.current; if (!root || !route) return;
     // For portal routes that need Supabase, wait until runtime is available to avoid
     // rendering the page with sampleApi data first and then replacing it with real data.
-    const isSupabasePortal = ['AdminOrders', 'AdminMakers', 'MakerProducts', 'MakerHome', 'MakerOrders', 'MakerSettings', 'MakerEarnings', 'MakerGrowth', 'MakerOpportunities', 'MakerInsights', 'MakerPageEditor', 'MakerMessages'].includes(route.tpl ?? '');
+    const isSupabasePortal = ['AdminOrders', 'AdminMakers', 'MakerProducts', 'MakerHome', 'MakerOrders', 'MakerSettings', 'MakerEarnings', 'MakerGrowth', 'MakerOpportunities', 'MakerInsights', 'MakerPageEditor', 'MakerMessages', 'MakerBuzzLab'].includes(route.tpl ?? '');
     const rt = runtimeRef.current;
     if (isSupabasePortal && !rt?.supabaseUrl) return;
     // Guard all admin routes (except the sign-in page itself) behind a session check.
@@ -810,6 +813,9 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       } else if (route.tpl === 'MakerInsights') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerInsightsLive(ctx);
         else hydrateMakerInsights(ctx, '', '');
+      } else if (route.tpl === 'MakerBuzzLab') {
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) { if (ctx.path === '/maker/growth') hydrateMakerGrowthLive(ctx); else hydrateMakerBuzzLabLive(ctx); }
+        else route.hydrate?.(ctx);
       } else if (route.tpl === 'MakerMessages') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerMessagesLive(ctx);
         else hydrateMakerMessages(ctx);
