@@ -23,8 +23,12 @@ const first = (name: string) => name.trim().split(/\s+/)[0] || 'the buyer';
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What needs the maker, most urgent first. Exported for tests. */
-export function homeTasks(orders: MakerOrder[], products: MakerProductsPayload['products'], page: Page | null, settings: Settings | null, today = todayIST()): Task[] {
+export function homeTasks(orders: MakerOrder[], products: MakerProductsPayload['products'], page: Page | null, settings: Settings | null, today = todayIST(),
+  threads: { id: string; subject: string; unread: number; last: { author: string } | null }[] = [],
+  opps: { title: string; status: string; expired: boolean; answerBy: string | null }[] = []): Task[] {
   const t: Task[] = [];
+  for (const m of threads.filter(x => x.unread)) t.push({ tone: 'hot', title: `${m.last?.author ?? 'The Baksa team'} replied`, detail: m.subject, action: 'Read it', go: `/maker/messages?thread=${m.id}` });
+  for (const o of opps.filter(x => x.status === 'open' && !x.expired)) t.push({ tone: 'do', title: `New opportunity: ${o.title}`, detail: o.answerBy ? `Answer by ${day(o.answerBy)}` : 'From the Baksa team', action: 'See it', go: '/maker/opportunities' });
   const paid = orders.filter(o => o.paymentStatus === 'paid');
   for (const o of paid) {
     const late = o.dispatchBy < today;
@@ -81,16 +85,18 @@ export function hydrateMakerHomeLive(ctx: Ctx) {
     if (!t) { body.innerHTML = '<div class="card"><p class="muted">Sign in with your maker account.</p></div>'; return; }
     const opt = <T,>(p: Promise<T>) => p.catch(() => null);
     // Products is the one that must work; the rest fill in what they can (e.g. before a script is run).
-    const [prod, ord, page, settings, earn] = await Promise.all([
+    const [prod, ord, page, settings, earn, msgs, opps] = await Promise.all([
       liveApi<MakerProductsPayload>(t, '/maker/products/list').catch((e: unknown) => e instanceof Error ? e : new Error('')),
       opt(liveApi<{ orders: MakerOrder[] }>(t, '/maker/orders')), opt(liveApi<Page>(t, '/maker/page')),
       opt(liveApi<Settings>(t, '/maker/settings')), opt(liveApi<Earnings>(t, '/maker/earnings')),
+      opt(liveApi<{ threads: { id: string; subject: string; unread: number; last: { author: string } | null }[] }>(t, '/maker/messages')),
+      opt(liveApi<{ opportunities: { title: string; status: string; expired: boolean; answerBy: string | null }[] }>(t, '/maker/opportunities')),
     ]);
     if (prod instanceof Error) { body.innerHTML = `<div class="card"><p class="muted" data-testid="text-home-error">${esc(prod.message || 'Your dashboard could not be loaded.')}</p></div>`; return; }
     const orders = ord?.orders ?? [];
     const name = page?.current.displayName?.trim() || prod.maker.brand;
     if (h1) h1.innerHTML = `Namaste, <em>${esc(name)}.</em>`;
-    const tasks = homeTasks(orders, prod.products, page, settings);
+    const tasks = homeTasks(orders, prod.products, page, settings, undefined, msgs?.threads ?? [], opps?.opportunities ?? []);
     if (sub) sub.textContent = !tasks.length ? 'Nothing needs you right now. Everything is buzzing along nicely.'
       : `${tasks.length === 1 ? 'One little thing needs' : `${plural(tasks.length, 'little thing')} need`} you today.${tasks.some(x => x.tone === 'hot') ? '' : ' Everything else is buzzing along nicely.'}`;
 

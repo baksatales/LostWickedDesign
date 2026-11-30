@@ -35,3 +35,13 @@ describe('maker home', () => {
     expect(s.map(x => x.ok)).toEqual([true, true, true, false, true]);
   });
 });
+
+describe('maker home reminders', () => {
+  it('lists unread replies first and open opportunities, but not closed ones', () => {
+    const t = homeTasks([], [product({})], null, settings(true), '2026-11-30',
+      [{ id: 't1', subject: 'Changing a price', unread: 1, last: { author: 'Preeti · Baksa' } }, { id: 't2', subject: 'Old', unread: 0, last: null }],
+      [{ title: 'Diwali boxes', status: 'open', expired: false, answerBy: '2026-12-04' }, { title: 'Old stall', status: 'open', expired: true, answerBy: '2026-11-01' }]);
+    expect(t.map(x => x.title)).toEqual(['Preeti · Baksa replied', 'New opportunity: Diwali boxes']);
+    expect(t[0]!.go).toBe('/maker/messages?thread=t1');
+  });
+});

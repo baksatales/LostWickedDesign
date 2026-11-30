@@ -20,6 +20,8 @@ import { makerAccess, showMakerNotice, showMakerShop } from './maker-access';
 import { wireMakerHeader } from './maker-header';
 import { notePath } from './track';
 import { hydrateMakerInsightsLive } from './pages/maker-insights-live';
+import { hydrateMakerOpportunitiesLive } from './pages/maker-opportunities-live';
+import { hydrateAdminOpportunities, opportunitiesNav } from './pages/admin-opportunities';
 import { hydrateSellLive } from './pages/sell-live';
 import { hydrateAdminApplicationsLive } from './pages/admin-applications-live';
 import { hydrateMakerAddProductLive } from './pages/maker-add-product-live';
@@ -150,6 +152,7 @@ function resolve(path: string): RouteDef | null {
     '/admin/sales': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminSales },
     '/admin/messages': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminMessages },
     '/admin/messages/makers': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminMakerMessages },
+    '/admin/opportunities': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminOpportunities },
     '/admin/team': { tpl: 'AdminTeam', kind: 'admin', hydrate: c => hydrateAdminTeam(c) },
     '/admin/dev': { tpl: 'AdminDevRequests', kind: 'admin', hydrate: hydrateAdminDev },
     '/admin/settings': { tpl: 'AdminSettings', kind: 'admin', hydrate: c => hydrateAdminSettings(c) },
@@ -802,7 +805,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       } else if (route.tpl === 'MakerGrowth') {
         hydrateMakerGrowth(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'MakerOpportunities') {
-        hydrateMakerOpportunities(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey && ctx.path === '/maker/opportunities') hydrateMakerOpportunitiesLive(ctx);
+        else hydrateMakerOpportunities(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'MakerInsights') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerInsightsLive(ctx);
         else hydrateMakerInsights(ctx, '', '');
@@ -816,6 +820,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         route.hydrate?.(ctx);
       }
     } catch (e) { console.error('hydrate failed', route.tpl, e); }
+    // Opportunities sits under Makers in the admin sidebar (the design has no item for it).
+    if (path.startsWith('/admin') && path !== '/admin/opportunities' && rt?.supabaseUrl) { try { opportunitiesNav(root, nav, false); } catch { /* sidebar only */ } }
     // Placeholder "/shop/[product]" card links → the real product (or the shop).
     try { wireProductCardLinks(root); } catch (e) { console.error('product links failed', e); }
     try { wireContactLinks(root); } catch (e) { console.error('contact links failed', e); }

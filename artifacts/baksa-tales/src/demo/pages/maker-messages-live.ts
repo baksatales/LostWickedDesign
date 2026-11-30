@@ -147,6 +147,8 @@ export function hydrateMakerMessagesLive(ctx: Ctx) {
     try {
       if (!(await token())) { main.innerHTML = '<p class="muted">Sign in with your maker account.</p>'; list.innerHTML = ''; return; }
       await loadList();
+      const subject = ctx.search.get('subject');
+      if (subject) { composing = true; renderList(); renderMain(); const el = $<HTMLInputElement>(main, '[data-subject]'); if (el) el.value = subject.slice(0, 120); $<HTMLTextAreaElement>(main, '[data-body]')?.focus(); return; }
       const want = ctx.search.get('thread');
       const first = threads.find(t => t.id === want) ?? threads.find(t => t.unread) ?? threads[0];
       if (first) await openThread(first.id); else renderMain();

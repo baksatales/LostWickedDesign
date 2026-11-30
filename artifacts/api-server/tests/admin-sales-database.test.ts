@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -632,4 +632,34 @@ it("counts product views and bag adds privately, once a day per visitor, and giv
   expect(p!.keepPaise).toBe(p!.receivePaise - 4000);
   expect((i.weeks as unknown[]).length).toBeGreaterThan(3);
   for (const who of [3, "anon"] as const) { await as(who); await fails("select baksa_maker_insights(null)", [], "42501"); }
+});
+
+it("lets the Baksa team offer opportunities, and only the chosen maker answer them, once, by the date", async () => {
+  type O = { id: string; status: string; quotePaise: number | null; outcome: string; expired: boolean; brand: string };
+  const today = await one<string>("select to_char((now() at time zone 'Asia/Kolkata')::date,'YYYY-MM-DD') r");
+  await as(2);
+  await fails("select baksa_admin_post_opportunity(array[$1]::uuid[],'event','Stall','A stall at the fair',null,null,null)", [id(20)], "42501");
+  await as(1);
+  await fails("select baksa_admin_post_opportunity(array[]::uuid[],'event','Stall','A stall at the fair',null,null,null)", [], "P0001");
+  await fails("select baksa_admin_post_opportunity(array[$1]::uuid[],'event','Stall','A stall at the fair',null,null,$2::date - 1)", [id(20), today], "P0001");
+  expect(await one<number>("select baksa_admin_post_opportunity(array[$1]::uuid[],'corporate_brief','120 Diwali gift boxes','A company in Gurugram. Baksa handles the client.',120,$2::date + 20,$2::date + 3) r", [id(20), today])).toBe(1);
+  await db.query("select baksa_admin_post_opportunity(array[$1]::uuid[],'journal','Be in the Journal','A 30-minute call for your story.',null,null,null)", [id(20)]);
+  await as(2);
+  const list = await one<(O & { title: string })[]>("select baksa_maker_opportunities() r");
+  const brief = list.find(o => o.title === "120 Diwali gift boxes")!, journal = list.find(o => o.title === "Be in the Journal")!;
+  await fails("select baksa_maker_answer_opportunity($1,true,null,'')", [brief.id], "P0001"); // a yes to a brief needs a price
+  await db.query("select baksa_maker_answer_opportunity($1,true,45000,'Can do in 3 weeks')", [brief.id]);
+  await fails("select baksa_maker_answer_opportunity($1,false,null,'')", [brief.id], "P0001"); // answered once
+  await db.query("select baksa_maker_answer_opportunity($1,false,null,'Busy this month')", [journal.id]);
+  for (const who of [3, 4] as const) { await as(who); await fails("select baksa_maker_answer_opportunity($1,true,1000,'')", [brief.id], "42501"); await fails("select * from opportunities", [], "42501"); }
+  await as(1);
+  await db.query("select baksa_admin_update_opportunity($1,'In production · due 4 Dec',false)", [brief.id]);
+  await fails("select baksa_admin_update_opportunity($1,null,true)", [brief.id], "P0001"); // answered: can't withdraw
+  const all = await one<O[]>("select baksa_admin_opportunities() r");
+  expect(all.find(o => o.id === brief.id)).toMatchObject({ status: "yes", quotePaise: 45000, outcome: "In production · due 4 Dec", brand: "Fixture maker" });
+  // A passed answer-by date closes the door.
+  await db.exec("reset role"); await db.query("update opportunities set status='open', answer_by=(now() at time zone 'Asia/Kolkata')::date - 1 where id=$1", [journal.id]);
+  await as(2);
+  expect((await one<O[]>("select baksa_maker_opportunities() r")).find(o => o.id === journal.id)!.expired).toBe(true);
+  await fails("select baksa_maker_answer_opportunity($1,true,null,'')", [journal.id], "P0001");
 });

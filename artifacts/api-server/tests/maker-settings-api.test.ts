@@ -118,3 +118,16 @@ it("gives a maker insights from the start of the month, quarter or financial yea
   await call("/maker/insights");
   expect(state.rpc.mock.lastCall![1]._from).toMatch(/^\d{4}-\d{2}-01$/);
 });
+
+it("lets a maker answer an opportunity and only admins post them", async () => {
+  state.rpc.mockResolvedValue({ data: null, error: null });
+  const id = "33333333-3333-4333-8333-333333333333";
+  expect((await call(`/maker/opportunities/${id}/answer`, "POST", { yes: "maybe" })).status).toBe(400);
+  await call(`/maker/opportunities/${id}/answer`, "POST", { yes: true, quotePaise: 45000, note: " 3 weeks " });
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_maker_answer_opportunity", { _opp: id, _yes: true, _quote_paise: 45000, _note: "3 weeks" });
+  expect((await call("/admin/opportunities", "POST", { makerIds: [id] })).status).toBe(403);
+  state.role = "admin"; state.rpc.mockResolvedValue({ data: 2, error: null });
+  const r = await (await call("/admin/opportunities", "POST", { makerIds: [id, "bad"], kind: "event", title: "Stall", detail: "A stall at the fair", answerBy: "2026-12-05", readyBy: "5 Dec" })).json();
+  expect(r.message).toBe("Sent to 2 makers.");
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_admin_post_opportunity", expect.objectContaining({ _makers: [id], _answer_by: "2026-12-05", _ready_by: null }));
+});
