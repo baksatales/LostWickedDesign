@@ -10,8 +10,39 @@ const limit = rateLimit({
   message: { error: 'Too many requests. Please wait a minute.' },
 });
 
+// Bea's AI service. On the server: set ANTHROPIC_API_KEY (Claude Haiku 5.5 by default, BEA_MODEL to change).
+// Without a key, a local Ollama is used (for development on a laptop).
 const OLLAMA_URL = process.env.OLLAMA_BASE_URL ?? 'http://localhost:11434';
 const MODEL = process.env.OLLAMA_MODEL ?? 'llama3.2:3b';
+const anthropicKey = () => (process.env.ANTHROPIC_API_KEY ?? '').trim();
+const CLAUDE_MODEL = () => (process.env.BEA_MODEL ?? '').trim() || 'claude-haiku-5-5';
+type Turn = { role: string; content: string };
+
+/** One reply from the configured AI service; throws with a short reason when it fails. */
+export async function beaReply(system: string, messages: Turn[], fetcher: typeof fetch = fetch): Promise<string> {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30_000);
+  try {
+    if (anthropicKey()) {
+      const r = await fetcher('https://api.anthropic.com/v1/messages', {
+        method: 'POST', signal: ctl.signal,
+        headers: { 'content-type': 'application/json', 'x-api-key': anthropicKey(), 'anthropic-version': '2023-06-01' },
+        // The system prompt (with the catalogue) is the same for every shopper: cache it.
+        body: JSON.stringify({ model: CLAUDE_MODEL(), max_tokens: 400,
+          system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages }),
+      });
+      if (!r.ok) throw new Error(`anthropic ${r.status}`);
+      const data = await r.json() as { content?: { type: string; text?: string }[] };
+      return (data.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join('').trim();
+    }
+    const r = await fetcher(`${OLLAMA_URL}/api/chat`, {
+      method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: MODEL, stream: false, options: { temperature: 0.75, num_predict: 400 }, messages: [{ role: 'system', content: system }, ...messages] }),
+    });
+    if (!r.ok) throw new Error(`ollama ${r.status}`);
+    const data = await r.json() as { message?: { content?: string } };
+    return data.message?.content?.trim() ?? '';
+  } finally { clearTimeout(t); }
+}
 
 const SYSTEM_PROMPT = `You are Bea, the personal gifting concierge for Baksa Tales — a premium Indian handmade gifts marketplace. You are warm, witty, and gently editorial. You speak like a clever best friend who also happens to know every artisan in the country personally. You love a good pun or wordplay — use it naturally, not forcibly, to make the conversation feel alive and personal.
 
@@ -87,25 +118,7 @@ router.post('/bea/chat', limit, async (req, res) => {
   }
 
   try {
-    const upstream = await fetch(`${OLLAMA_URL}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: MODEL,
-        stream: false,
-        options: { temperature: 0.75, num_predict: 400 },
-        messages: [{ role: 'system', content: SYSTEM_PROMPT.replace('{{CATALOG}}', await catalogText()) }, ...safe],
-      }),
-    });
-
-    if (!upstream.ok) {
-      req.log.warn({ status: upstream.status }, 'Ollama returned non-200');
-      res.status(502).json({ error: 'Bea is thinking… try again in a moment.' });
-      return;
-    }
-
-    const data = await upstream.json() as { message?: { content?: string } };
-    const reply = data.message?.content?.trim();
+    const reply = await beaReply(SYSTEM_PROMPT.replace('{{CATALOG}}', await catalogText()), safe);
     if (!reply) throw new Error('empty reply');
 
     res.json({ reply });
@@ -116,7 +129,7 @@ router.post('/bea/chat', limit, async (req, res) => {
         .then(r => { if (r.error && !['PGRST202', '42883'].includes(r.error.code ?? '')) req.log.warn({ code: r.error.code }, 'bea log refused'); }, () => {});
     }
   } catch (err) {
-    req.log.warn({ err }, 'bea-chat ollama error');
+    req.log.warn({ err: err instanceof Error ? err.message : 'unknown' }, 'bea-chat AI service error');
     res.status(502).json({ error: 'Bea is unavailable right now. Please try again shortly.' });
   }
 });

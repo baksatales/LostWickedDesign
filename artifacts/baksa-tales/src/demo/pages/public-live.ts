@@ -153,9 +153,12 @@ export function buzzLabPublicLive(ctx: Ctx) {
   scrubPlaceholders(ctx.root);
 }
 
-// Gifting Studio: the keepsake box price is still to be set.
+// Gifting Studio: keepsake boxes are customised, so the price depends on the design and quantity.
 export function giftingStudioLive(ctx: Ctx) {
-  $$<HTMLElement>(ctx.root, 'li').forEach(li => { if (li.textContent?.includes('₹[price]')) li.lastChild && (li.lastChild.textContent = (li.lastChild.textContent ?? '').replace(/:\s*₹\[price\]/, ', ask us for the price')); });
+  $$<HTMLElement>(ctx.root, 'li').forEach(li => {
+    const t = li.lastChild;
+    if (t && /₹\[price\]/.test(t.textContent ?? '')) t.textContent = 'Customised for your gift: the price depends on the design and quantity';
+  });
   scrubPlaceholders(ctx.root);
 }
 

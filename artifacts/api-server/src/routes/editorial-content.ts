@@ -16,10 +16,10 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : 0);
 const date = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
-function dbError(error: { code?: string; message?: string } | null, fallback: string): void {
+function dbError(error: { code?: string; message?: string } | null, fallback: string, script = "035 (journal, events and admin content)"): void {
   if (!error) return;
   logger.warn({ code: error.code, message: error.message }, "editorial refused");
-  if (["PGRST202", "42883"].includes(error.code ?? "")) throw new HttpError(503, "Run script 035 (journal, events and admin content) in Supabase first.");
+  if (["PGRST202", "42883"].includes(error.code ?? "")) throw new HttpError(503, `Run script ${script} in Supabase first.`);
   if (error.code === "42501") throw new HttpError(403, "Only the Baksa team can do this.");
   if (error.code === "P0001" && error.message) throw new HttpError(400, error.message);
   if (error.code === "P0002") throw new HttpError(404, "That item no longer exists.");
@@ -119,5 +119,33 @@ router.get("/admin/content/analytics", async (req, res): Promise<void> => {
   const from = new Date(Date.now() + 5.5 * 3600_000 - (days - 1) * 864e5).toISOString().slice(0, 10);
   const r = await db.rpc("baksa_admin_analytics", { _from: from }); dbError(r.error, "Analytics could not be loaded.");
   res.json({ ...(r.data as object), period: days });
+});
+
+// Team and integrations (script 036) ------------------------------------------------
+router.get("/admin/content/team", async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const r = await db.rpc("baksa_admin_team"); dbError(r.error, "The team could not be loaded.", "036 (team)");
+  res.json(r.data ?? []);
+});
+router.post("/admin/content/team", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const r = await db.rpc("baksa_admin_add_admin", { _email: text((req.body ?? {}).email, 200) }); dbError(r.error, "They could not be added.", "036 (team)");
+  res.json({ message: "Added. They now open the admin portal when they sign in at /admin/sign-in." });
+});
+router.delete("/admin/content/team/:id", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const who = uuid(req.params.id); if (!who) throw new HttpError(404, "That person is not on the team.");
+  const r = await db.rpc("baksa_admin_remove_admin", { _user: who }); dbError(r.error, "They could not be removed.", "036 (team)");
+  res.json({ message: "Removed from the team. Their account stays; it just no longer opens the admin portal." });
+});
+/** Which outside services the server is set up to use (never the keys themselves). */
+router.get("/admin/content/integrations", async (req, res): Promise<void> => {
+  await admin(req);
+  const set = (k: string) => (process.env[k] ?? "").trim().length > 0;
+  res.json({
+    bea: set("ANTHROPIC_API_KEY") ? `Claude (${(process.env["BEA_MODEL"] ?? "").trim() || "claude-haiku-5-5"})` : set("OLLAMA_BASE_URL") ? "Ollama" : "",
+    email: set("ZEPTOMAIL_TOKEN") || set("SMTP_HOST"),
+    writingAssistant: set("AI_INTEGRATIONS_OPENAI_API_KEY"),
+  });
 });
 export default router;

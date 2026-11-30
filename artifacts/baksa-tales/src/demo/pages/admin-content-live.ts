@@ -43,6 +43,7 @@ function failed(content: HTMLElement, e: unknown, what: string) {
 
 /** Sidebar on the live site: "Kala Samāgam" becomes Event Spaces, plus a Dil Se Duniya Tak item; marks the current page. */
 export function adminContentNav(root: HTMLElement, path: string) {
+  root.querySelectorAll('aside a[data-route="/admin/blog"]').forEach(a => a.remove()); // the Journal replaces the sample blog
   const links = $$<HTMLAnchorElement>(root, 'aside a.it');
   const kala = links.find(a => ['/admin/kala-samagam', '/admin/events'].includes(a.getAttribute('data-route') ?? ''));
   if (kala) {
@@ -57,7 +58,7 @@ export function adminContentNav(root: HTMLElement, path: string) {
     }
   }
   const p = path === '/admin/dev' ? '/admin/dev-requests' : path;
-  const mine = ['/admin/journal', '/admin/events', '/admin/dsdt', '/admin/dev-requests', '/admin/bea', '/admin/media', '/admin/analytics', '/admin/coupons'].includes(p);
+  const mine = ['/admin/journal', '/admin/events', '/admin/dsdt', '/admin/dev-requests', '/admin/bea', '/admin/media', '/admin/analytics', '/admin/coupons', '/admin/enquiries', '/admin/team', '/admin/settings'].includes(p);
   if (mine) $$<HTMLAnchorElement>(root, 'aside a.it').forEach(a => a.classList.toggle('on', a.getAttribute('data-route') === p));
 }
 
@@ -348,9 +349,117 @@ function coupons(ctx: Ctx) {
     + '<div class="card" style="text-align:center;padding:40px 24px" data-testid="text-coupons-empty"><h3>No coupons yet</h3><p class="muted sm" style="max-width:460px;margin:10px auto 0">Coupons aren’t switched on at checkout yet. When you need one for a campaign, add it as a Dev request with its Jira ticket and it will be built for you.</p><button type="button" class="btn g s" data-route="/admin/dev-requests" style="margin-top:16px">Go to Dev requests</button></div>';
 }
 
+
+// Corporate enquiries ---------------------------------------------------------------------------------
+interface Brief { id: string; ref: string; purpose: string; company: string; quantity: number; budgetPaise: number; neededBy: string; stage: string; contactName: string; reach: string; message: string; customization?: string; deliveryCities?: string; referenceUrl?: string }
+const STAGES: [string, string][] = [['new', 'New'], ['contacted', 'Talking'], ['proposal', 'Quote sent'], ['won', 'Won'], ['lost', 'Lost']];
+function enquiries(ctx: Ctx) {
+  const content = $<HTMLElement>(ctx.root, '.content'); if (!content) return;
+  tid(content, 'admin-enquiries');
+  let briefs: Brief[] = []; let stage = 'all'; let open = ''; let msg: { text: string; ok: boolean } | null = null; let busy = false;
+  const reachLinks = (r: string) => {
+    if (/@/.test(r)) return `<a class="btn g s" href="mailto:${esc(r)}">Email</a>`;
+    const digits = r.replace(/\D/g, ''); if (digits.length < 10) return '';
+    const wa = digits.length === 10 ? `91${digits}` : digits;
+    return `<a class="btn g s" href="tel:+${esc(wa)}">Call</a><a class="btn g s" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`;
+  };
+  const render = () => {
+    const shown = briefs.filter(b => stage === 'all' || b.stage === stage);
+    const b = briefs.find(x => x.id === open) ?? shown[0];
+    const tab = (k: string, t: string) => `<a href="#" data-stage="${k}" class="${stage === k ? 'on' : ''}">${t} (${k === 'all' ? briefs.length : briefs.filter(x => x.stage === k).length})</a>`;
+    const row = (k: string, v: string) => v ? `<div class="row" style="justify-content:space-between;padding:9px 0;border-bottom:1px solid #F0E8DE;font-size:13.5px;gap:16px"><span class="muted">${k}</span><span style="text-align:right">${v}</span></div>` : '';
+    const detail = b ? `<div class="card" data-testid="card-enquiry"><div class="ch"><h3>${esc(b.company)}</h3><span class="xs muted">${esc(b.ref)}</span></div>
+      ${row('Contact', esc(b.contactName))}${row('Reach them', esc(b.reach))}${row('Occasion', esc(b.purpose))}${row('How many', String(b.quantity))}${row('Budget each', formatINR(b.budgetPaise))}
+      ${row('Needed by', esc(day(b.neededBy)))}${row('Branding / customising', esc(b.customization ?? ''))}${row('Deliver to', esc(b.deliveryCities ?? ''))}${row('Reference', b.referenceUrl ? ext(b.referenceUrl, 'Open link') : '')}
+      ${b.message ? `<p style="margin:14px 0 0;font-size:13.5px;white-space:pre-wrap">${esc(b.message)}</p>` : ''}
+      <div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap">${reachLinks(b.reach)}<a class="btn g s" href="#" data-route="/admin/opportunities">Share with makers</a></div>
+      <div class="cap" style="margin-top:18px">Stage</div><div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${STAGES.map(([k, t]) => `<button type="button" class="btn ${b.stage === k ? 'p' : 'g'} s" data-set="${k}" data-testid="button-stage-${k}">${t}</button>`).join('')}</div>
+      ${msg ? `<div class="note ${msg.ok ? 's' : 'b'}" style="margin-top:12px"><div>${esc(msg.text)}</div></div>` : ''}
+      <p class="xs muted" style="margin-top:14px">Quotes are sent by you directly for now; changing the stage doesn’t email anyone.</p></div>` : '';
+    content.innerHTML = page(content, 'People', 'Corporate enquiries', 'Briefs companies send from The Gifting Edit. Match makers through Opportunities and reply to them directly.')
+      + `<div class="tabs">${tab('all', 'All')}${STAGES.map(([k, t]) => tab(k, t)).join('')}</div>`
+      + (briefs.length ? `<div class="grid g2" style="align-items:start"><div class="card tight"><table><thead><tr><th>Company</th><th>Gifts</th><th>Needed by</th></tr></thead><tbody>${shown.map(x => `<tr data-id="${esc(x.id)}" style="cursor:pointer${x.id === b?.id ? ';background:#FAF6EF' : ''}" data-testid="row-enquiry-${esc(x.ref)}"><td><b style="font-weight:500">${esc(x.company)}</b>${sub(x.purpose)}</td><td>${x.quantity} × ${formatINR(x.budgetPaise)}</td><td>${esc(day(x.neededBy))}${sub(STAGES.find(s => s[0] === x.stage)?.[1])}</td></tr>`).join('') || '<tr><td colspan="3" class="muted" style="padding:18px">None at this stage.</td></tr>'}</tbody></table></div>${detail}</div>`
+        : '<div class="card" style="text-align:center;padding:36px 24px"><p class="muted" data-testid="text-enquiries-empty">No enquiries yet. Briefs sent from The Gifting Edit appear here.</p></div>');
+    $$<HTMLAnchorElement>(content, '[data-stage]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); stage = a.getAttribute('data-stage')!; open = ''; msg = null; render(); }));
+    $$<HTMLElement>(content, 'tr[data-id]').forEach(tr => tr.addEventListener('click', () => { open = tr.getAttribute('data-id')!; msg = null; render(); }));
+    $$<HTMLButtonElement>(content, '[data-set]').forEach(btn => btn.addEventListener('click', () => void (async () => {
+      if (busy || !b) return; busy = true;
+      try { const r = await liveApi<{ message: string }>(await token(), `/admin/briefs/${b.id}`, { method: 'PATCH', body: { stage: btn.getAttribute('data-set') } }); b.stage = btn.getAttribute('data-set')!; open = b.id; msg = { text: r.message, ok: true }; }
+      catch (e) { msg = { text: e instanceof Error ? e.message : 'The stage could not be saved.', ok: false }; }
+      finally { busy = false; render(); }
+    })()));
+  };
+  content.innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+  void (async () => { briefs = (await liveApi<{ briefs: Brief[] }>(await token(), '/operations')).briefs ?? []; render(); })().catch(e => failed(content, e, 'Enquiries'));
+}
+
+// Team and roles ----------------------------------------------------------------------------------------
+interface Member { userId: string; email: string; name: string; lastSignIn: string | null; me: boolean }
+function team(ctx: Ctx) {
+  const content = $<HTMLElement>(ctx.root, '.content'); if (!content) return;
+  tid(content, 'admin-team');
+  let members: Member[] = []; let adding = false; let msg: { text: string; ok: boolean } | null = null; let busy = false;
+  const render = () => {
+    content.innerHTML = page(content, 'System', 'Team and roles', 'Everyone who can open this admin portal. Each person signs in with their own account.', `<button type="button" class="btn p" data-add data-testid="button-add-admin">Add someone</button>`)
+      + (adding ? `<div class="card" style="margin-bottom:18px" data-testid="card-add-admin"><h3>Add someone to the team</h3><p class="sm muted" style="margin:6px 0 12px">They need a Baksa account with a confirmed email first (they can create one at /sign-in). They’ll have full admin access.</p>
+        <div class="row" style="gap:10px"><input data-email type="email" placeholder="name@example.com" style="${box};max-width:360px" data-testid="input-admin-email"><button type="button" class="btn p s" data-save data-testid="button-save-admin">Add</button><button type="button" class="btn g s" data-cancel>Cancel</button></div></div>` : '')
+      + (msg ? `<div class="note ${msg.ok ? 's' : 'b'}" style="margin:0 0 14px" data-testid="text-team-flash"><div>${esc(msg.text)}</div></div>` : '')
+      + `<div class="card tight"><table><thead><tr><th>Person</th><th>Role</th><th>Last signed in</th><th></th></tr></thead><tbody>${members.map(m => `<tr data-testid="row-admin-${esc(m.email)}"><td><b style="font-weight:500">${esc(m.name || m.email)}</b>${m.name ? sub(m.email) : ''}${m.me ? sub('You') : ''}</td><td>Admin</td><td>${esc(day(m.lastSignIn) || '—')}</td><td style="text-align:right">${m.me ? '' : `<button type="button" class="btn g s" data-remove="${esc(m.userId)}" data-name="${esc(m.name || m.email)}">Remove</button>`}</td></tr>`).join('')}</tbody></table></div>
+      <p class="xs muted" style="margin-top:14px">Every team member has full access today. Separate roles (for example a writer who only edits the Journal) can be added later as a Dev request.</p>`;
+    $<HTMLElement>(content, '[data-add]')?.addEventListener('click', () => { adding = true; msg = null; render(); $<HTMLInputElement>(content, '[data-email]')?.focus(); });
+    $<HTMLElement>(content, '[data-cancel]')?.addEventListener('click', () => { adding = false; render(); });
+    $<HTMLElement>(content, '[data-save]')?.addEventListener('click', () => void call('POST', '/admin/content/team', { email: $<HTMLInputElement>(content, '[data-email]')?.value ?? '' }));
+    $$<HTMLButtonElement>(content, '[data-remove]').forEach(b => b.addEventListener('click', () => {
+      if (window.confirm(`Remove ${b.getAttribute('data-name')} from the team? They won't be able to open the admin portal.`)) void call('DELETE', `/admin/content/team/${b.getAttribute('data-remove')}`);
+    }));
+  };
+  const call = async (method: string, path: string, body?: unknown) => {
+    if (busy) return; busy = true;
+    try { const r = await liveApi<{ message: string }>(await token(), path, { method, ...(body ? { body } : {}) }); msg = { text: r.message, ok: true }; adding = false; await load(); }
+    catch (e) { msg = { text: e instanceof Error ? e.message : 'That didn’t work.', ok: false }; render(); }
+    finally { busy = false; }
+  };
+  const load = async () => { members = await liveApi<Member[]>(await token(), '/admin/content/team'); render(); };
+  content.innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+  load().catch(e => failed(content, e, 'The team'));
+}
+
+// Settings -------------------------------------------------------------------------------------------------
+function settings(ctx: Ctx) {
+  const content = $<HTMLElement>(ctx.root, '.content'); if (!content) return;
+  tid(content, 'admin-settings');
+  content.innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+  void (async () => {
+    const t = await token();
+    const [sales, integ] = await Promise.all([
+      liveApi<{ setup: { provider: string; checkoutEnabled: boolean; blockers: string[]; routeEnabled: boolean }; policy: Record<string, number | boolean | null>; rates: Record<string, number> | null }>(t, '/admin/sales'),
+      liveApi<{ bea: string; email: boolean; writingAssistant: boolean }>(t, '/admin/content/integrations').catch(() => ({ bea: '', email: false, writingAssistant: false })),
+    ]);
+    const r = sales.rates ?? {}; const p = sales.policy ?? {};
+    const row = (k: string, v: string, note = '') => `<div class="row" style="justify-content:space-between;padding:11px 0;border-bottom:1px solid #F0E8DE;gap:16px"><span style="font-size:13.5px">${k}${note ? sub(note) : ''}</span><span style="font-size:13.5px;font-weight:500;text-align:right" data-testid="text-setting-${esc(k.toLowerCase().replace(/[^a-z]+/g, '-'))}">${v}</span></div>`;
+    const pct = (v: unknown) => typeof v === 'number' ? `${v} %` : '—';
+    const on = (ok: boolean, yes: string, no = 'Not connected') => ok ? `<span class="pill t-ok">${esc(yes)}</span>` : `<span class="pill" style="background:#F0E8DE;color:#71645E">${esc(no)}</span>`;
+    const mode = sales.setup.provider.replace('razorpay_', '');
+    content.innerHTML = page(content, 'System', 'Settings', 'How the shop runs behind the scenes, as it is set up today.')
+      + `<div class="grid g2" style="align-items:start"><div class="card"><div class="ch"><h3>Money and tax</h3><a href="#" data-route="/admin/sales" class="xs" style="color:#752F43">Change in Sales &amp; payments</a></div>
+        ${row('Baksa commission', pct(r.commissionPct), 'Taken on the price before GST')}${row('GST on commission', pct(r.commissionGstPct))}${row('TCS', pct(r.tcsPct), 'Collected under GST section 52')}${row('Payment fee', pct(r.paymentFeePct))}
+        ${row('Return window', typeof r.returnWindowDays === 'number' ? `${r.returnWindowDays} days` : '—')}${row('Shipping fee', typeof p.shippingFeePaise === 'number' ? formatINR(p.shippingFeePaise) : 'Not set')}${row('Free shipping over', typeof p.freeShippingOverPaise === 'number' ? formatINR(p.freeShippingOverPaise) : '—')}
+        <p class="xs muted" style="margin-top:12px">New rates apply to orders placed after you save; earlier orders keep their split.</p></div>
+        <div class="card"><div class="ch"><h3>Payments</h3></div>${row('Razorpay', sales.setup.provider === 'not_connected' ? on(false, '') : on(true, mode === 'live' ? 'Live' : 'Test mode'))}
+        ${row('Checkout', on(sales.setup.checkoutEnabled, 'Open', 'Closed'))}${row('Automatic maker payouts (Route)', on(sales.setup.routeEnabled, 'On', 'Off'))}
+        ${sales.setup.blockers.length ? `<div class="note b" style="margin-top:12px"><div>${sales.setup.blockers.map(esc).join('<br>')}</div></div>` : ''}</div>
+        <div class="card"><div class="ch"><h3>Integrations</h3></div>${row('Supabase', on(true, 'Connected'), 'Accounts, shop data, photos')}${row('Bea', on(!!integ.bea, integ.bea || ''), 'AI service for the gifting chat')}
+        ${row('Order emails', on(integ.email, 'Connected'), 'Needs an email service, e.g. Zoho ZeptoMail')}${row('TagMango', on(true, 'Course links'), 'Buzz Lab courses link out to TagMango')}
+        ${row('Shiprocket', on(false, ''))}${row('WhatsApp Business', on(false, ''))}${row('Google Analytics', on(false, ''), 'Site analytics are built in (Analytics page)')}</div>
+        <div class="card"><div class="ch"><h3>Legal pages</h3></div><p class="sm muted" style="margin-bottom:8px">Check these before going live.</p>
+        ${[['Terms', '/terms'], ['Privacy', '/privacy'], ['Returns', '/returns'], ['Shipping', '/shipping'], ['Cookies', '/cookies'], ['Disclaimer', '/disclaimer']].map(([n, u]) => row(n!, `<a href="${u}" target="_blank" rel="noopener" style="color:#752F43">Open</a>`)).join('')}</div></div>`;
+  })().catch(e => failed(content, e, 'Settings'));
+}
+
 const pages: Record<string, (ctx: Ctx) => void> = {
   '/admin/journal': journal, '/admin/events': events, '/admin/dsdt': dsdt, '/admin/dev-requests': devRequests, '/admin/dev': devRequests,
   '/admin/bea': bea, '/admin/media': media, '/admin/analytics': analytics, '/admin/coupons': coupons,
+  '/admin/enquiries': enquiries, '/admin/team': team, '/admin/settings': settings,
 };
 /** Live admin: draws the content page for this path; false when the path isn't one of these. */
 export function adminContentLive(ctx: Ctx, supabaseUrl: string): boolean {

@@ -26,6 +26,7 @@ import { hydrateMakerBuzzLabLive } from './pages/maker-buzzlab-live';
 import { hydrateMakerGrowthLive } from './pages/maker-growth-live';
 import { hydrateAdminCourses } from './pages/admin-courses';
 import { adminContentLive, adminContentNav } from './pages/admin-content-live';
+import { hydrateStudioLive } from './pages/studio-live';
 import { buzzLabPublicLive, giftingEditLive, giftingStudioLive, homeMakerLive, moodPicksLive, sellMakersLive } from './pages/public-live';
 import { hydrateAdminOverviewLive } from './pages/admin-overview-live';
 import { hydrateAdminProductsLive } from './pages/admin-products-live';
@@ -701,7 +702,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     // Guard all admin routes (except the sign-in page itself) behind a session check.
     // Always enforce — even when Supabase isn't configured yet — so the portal is never
     // shown with hardcoded demo data to an unauthenticated user.
-    const isAdminRoute = path.startsWith('/admin') && path !== '/admin/sign-in';
+    const isAdminRoute = (path.startsWith('/admin') || (!!rt?.supabaseUrl && path.startsWith('/studio'))) && path !== '/admin/sign-in';
     if (isAdminRoute) {
       const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
       let hasSession = false;
@@ -790,9 +791,9 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         else hydrateAdminVendorApplications(ctx, '', '');
       } else if (route.tpl === 'AdminCoupons' && !rt?.supabaseUrl) {
         hydrateAdminCoupons(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
-      } else if (route.tpl === 'AdminSettings') {
+      } else if (route.tpl === 'AdminSettings' && !rt?.supabaseUrl) {
         hydrateAdminSettings(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
-      } else if (route.tpl === 'AdminTeam') {
+      } else if (route.tpl === 'AdminTeam' && !rt?.supabaseUrl) {
         hydrateAdminTeam(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'AdminPayouts') {
         hydrateAdminPayouts(ctx);
@@ -844,6 +845,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         route.hydrate?.(ctx); giftingStudioLive(ctx);
       } else if (rt?.supabaseUrl && route.tpl === 'Home') {
         route.hydrate?.(ctx); homeTalesLive(ctx); homeMakerLive(ctx);
+      } else if (rt?.supabaseUrl && path.startsWith('/studio') && hydrateStudioLive(ctx)) {
+        // Site Studio: live previews of every page
       } else if (rt?.supabaseUrl && path.startsWith('/admin') && adminContentLive(ctx, rt.supabaseUrl)) {
         // Journal, Event Spaces, DSDT, Dev requests, Bea, Media, Analytics, Coupons on real data
       } else if (route.tpl === 'AdminOverview') {

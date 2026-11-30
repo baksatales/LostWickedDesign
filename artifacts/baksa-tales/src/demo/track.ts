@@ -38,6 +38,7 @@ function visitor(): string {
 export function trackProduct(productId: string, kind: 'view' | 'bag') {
   const v = visitor();
   if (!v || !/^[0-9a-f-]{36}$/i.test(productId)) return; // sample pieces aren't counted
+  try { if (window.self !== window.top) return; } catch { return; } // Site Studio previews aren't shoppers
   const source = sourceFor(previous, fromBea);
   if (kind === 'view') fromBea = false;
   void (async () => {

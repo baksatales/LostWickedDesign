@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -764,4 +764,19 @@ it("lets only the Baksa team write the Journal, events, DSDT and dev requests, a
   expect(an.days).toHaveLength(7);
   expect(an).toMatchObject({ beaChats: 1 });
   await as(3); await fails("select baksa_admin_analytics(null)", [], "42501");
+});
+
+it("team: admins see the team, add a confirmed account, and can't remove themselves or the last admin", async () => {
+  await as(2); await fails("select baksa_admin_team()", [], "42501"); await fails("select baksa_admin_add_admin('buyer@example.invalid')", [], "42501");
+  await as(1);
+  expect((await one<{ email: string; me: boolean }[]>("select baksa_admin_team() r")).map(x => [x.email, x.me])).toEqual([["operator@example.invalid", true]]);
+  await fails("select baksa_admin_add_admin('nobody@example.invalid')", [], "P0001");
+  await fails("select baksa_admin_remove_admin($1)", [id(1)], "P0001");
+  await db.query("select baksa_admin_add_admin(' Buyer@Example.invalid ')");
+  await fails("select baksa_admin_add_admin('buyer@example.invalid')", [], "P0001");
+  expect((await one<{ email: string }[]>("select baksa_admin_team() r")).map(x => x.email)).toEqual(["operator@example.invalid", "buyer@example.invalid"]);
+  await as(3); await fails("select baksa_admin_remove_admin($1)", [id(3)], "P0001"); // not themselves
+  await db.query("select baksa_admin_remove_admin($1)", [id(1)]);
+  await fails("select baksa_admin_remove_admin($1)", [id(1)], "P0002");
+  await db.exec("reset role"); await db.query("insert into user_roles values($1,'admin')", [id(1)]); await db.query("delete from user_roles where user_id=$1 and role='admin'", [id(3)]);
 });
