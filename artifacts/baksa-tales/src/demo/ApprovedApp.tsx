@@ -728,6 +728,9 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       root.querySelectorAll('header').forEach(header => header.remove());
     }
     const nav = (to: string) => { navRef.current(to); };
+    // Live site: demo-only maker screens go to their real pages.
+    const liveRedirect: Record<string, string> = { '/maker/courses': '/maker/buzz-lab', '/maker/welcome': '/maker', '/maker/mobile': '/maker', '/admin/academy': '/admin/buzz-lab' };
+    if (rt?.supabaseUrl && liveRedirect[path.replace(/\/+$/, '')]) { navRef.current(liveRedirect[path.replace(/\/+$/, '')]!); return; }
     const ctx: Ctx = { root, navigate: nav, params: route.params ?? {}, path: path.replace(/\/+$/, '') || '/', search: new URLSearchParams(search), cleanups: [] };
     notePath(ctx.path); // where shoppers come from, for makers' Insights
     // Live site: the maker portal is only for approved makers (role + linked shop).

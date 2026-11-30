@@ -69,6 +69,7 @@ export function hydrateMakerHomeLive(ctx: Ctx) {
   const eb = $(head, '.eb'); const now = new Date();
   if (eb) eb.textContent = `${DAYS[now.getDay()]}, ${now.getDate()} ${now.toLocaleDateString('en-IN', { month: 'long' })}`;
   const h1 = $(head, 'h1'), sub = $(head, '.sub');
+  if (h1) h1.innerHTML = 'Namaste.'; // the design's sample name never shows
   Array.from(content.children).forEach(el => { if (el !== head) el.remove(); });
   const body = document.createElement('div'); tid(body, 'maker-home'); content.appendChild(body);
   body.innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
