@@ -25,6 +25,7 @@ import { hydrateAdminReviewsLive } from './pages/admin-reviews-live';
 import { hydrateMakerPageLive } from './pages/maker-page-live';
 import { hydrateMakerSettingsLive } from './pages/maker-settings-live';
 import { hydrateMakerEarningsLive } from './pages/maker-earnings-live';
+import { hydrateMakerHomeLive } from './pages/maker-home-live';
 import { refreshProductCards, wireProductCardLinks } from './product-links';
 import { whatsappUrl, wireContactLinks } from './contact';
 import { hydrateTrackOrder } from './pages/track-order';
@@ -780,7 +781,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerAddProductLive(ctx);
         else hydrateMakerAddProduct(ctx, '', '');
       } else if (route.tpl === 'MakerHome') {
-        hydrateMakerHome(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerHomeLive(ctx);
+        else hydrateMakerHome(ctx, '', '');
       } else if (route.tpl === 'MakerOrders') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerOrdersLive(ctx);
         else hydrateMakerOrders(ctx, '', '');

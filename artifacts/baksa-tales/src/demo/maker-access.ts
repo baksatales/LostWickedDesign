@@ -70,6 +70,8 @@ export function showMakerNotice(root: HTMLElement, navigate: Nav, access: Exclud
 /** Put the signed-in maker's own shop name in the sidebar (the design shows a sample maker). */
 export function showMakerShop(root: HTMLElement, access: Extract<MakerAccess, { state: 'ok' }>) {
   // The design's sidebar badges are sample numbers; a page that has real counts marks its badge data-live.
+  // The design's frame is only as tall as its content; fill the window so the sidebar runs to the bottom.
+  const app = root.querySelector<HTMLElement>('.app'); if (app) app.style.minHeight = '100vh';
   root.querySelectorAll<HTMLElement>('aside nav a .ct').forEach(ct => { if (!ct.hasAttribute('data-live')) ct.style.display = 'none'; });
   const chip = root.querySelector<HTMLElement>('.shopchip');
   if (!chip) return;

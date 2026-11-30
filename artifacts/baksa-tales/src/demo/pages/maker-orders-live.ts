@@ -238,5 +238,5 @@ export function hydrateMakerOrdersLive(ctx: Ctx) {
   }));
 
   message('Loading your orders…');
-  void load();
+  void load(ctx.search.get('open') ?? undefined); // Home links straight to an order
 }
