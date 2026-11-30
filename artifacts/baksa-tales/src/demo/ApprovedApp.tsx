@@ -18,6 +18,8 @@ import { hydrateAdminOrdersLive } from './pages/admin-orders';
 import { hydrateMakerOrdersLive } from './pages/maker-orders-live';
 import { makerAccess, showMakerNotice, showMakerShop } from './maker-access';
 import { wireMakerHeader } from './maker-header';
+import { notePath } from './track';
+import { hydrateMakerInsightsLive } from './pages/maker-insights-live';
 import { hydrateSellLive } from './pages/sell-live';
 import { hydrateAdminApplicationsLive } from './pages/admin-applications-live';
 import { hydrateMakerAddProductLive } from './pages/maker-add-product-live';
@@ -719,6 +721,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     }
     const nav = (to: string) => { navRef.current(to); };
     const ctx: Ctx = { root, navigate: nav, params: route.params ?? {}, path: path.replace(/\/+$/, '') || '/', search: new URLSearchParams(search), cleanups: [] };
+    notePath(ctx.path); // where shoppers come from, for makers' Insights
     // Live site: the maker portal is only for approved makers (role + linked shop).
     // Keep the page hidden until that is confirmed, so others never see a sample portal.
     if (isMakerRoute && rt?.supabaseUrl && rt?.supabaseAnonKey) {
@@ -801,7 +804,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       } else if (route.tpl === 'MakerOpportunities') {
         hydrateMakerOpportunities(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'MakerInsights') {
-        hydrateMakerInsights(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerInsightsLive(ctx);
+        else hydrateMakerInsights(ctx, '', '');
       } else if (route.tpl === 'MakerMessages') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerMessagesLive(ctx);
         else hydrateMakerMessages(ctx);

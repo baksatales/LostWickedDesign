@@ -1,3 +1,4 @@
+import { noteBea } from './track';
 import { useCallback, useEffect, useReducer, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useLocation } from 'wouter';
 
@@ -261,7 +262,7 @@ function BeaPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
                   </p>
                   {slug && (
                     <button type="button" className="bt-bea-product-link"
-                      onClick={() => { onClose(); navigate(`/product/${slug}`); window.scrollTo({ top: 0 }); }}>
+                      onClick={() => { onClose(); noteBea(); navigate(`/product/${slug}`); window.scrollTo({ top: 0 }); }}>
                       View this piece →
                     </button>
                   )}

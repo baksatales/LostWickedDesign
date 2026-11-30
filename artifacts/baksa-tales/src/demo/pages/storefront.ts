@@ -11,6 +11,7 @@ import { sampleApi, submitSampleCorporateEnquiry } from '../sample-api';
 import { isLiveMode, isLiveSettled } from '../live';
 import { hydrateLiveShop } from './live-shop';
 import { awayText, fillProductLive } from './product-live';
+import { trackProduct } from '../track';
 import { fillMakerPageLive, hydrateMakersDirectoryLive } from './makers-live';
 
 /** POST a vendor application to Supabase. Called from hydrateSell. */
@@ -41,7 +42,7 @@ function paintHeart(el: Element | null, saved: boolean) {
   if (el && el.tagName === 'BUTTON') el.setAttribute('aria-pressed', String(saved));
 }
 
-function bagAndOpen(id: string, qty = 1) { update(s => addToBag(s, id, qty)); setBagOpen(true); }
+function bagAndOpen(id: string, qty = 1) { update(s => addToBag(s, id, qty)); setBagOpen(true); if (isLiveMode()) trackProduct(id, 'bag'); }
 
 /* ------------------------------------------------------------------ Main */
 export function hydrateMain(ctx: Ctx) {
@@ -250,6 +251,7 @@ export function hydrateProduct(ctx: Ctx) {
   if (isLiveMode()) {
     // Real pieces: every part of the page comes from this product and its own maker.
     fillProductLive(ctx, p, m, s0);
+    trackProduct(p.id, 'view');
     if (h1) h1.textContent = p.name;
   } else if (!isSource) {
     const others = liveProducts(s0).filter(x => x.makerId === p.makerId && x.id !== p.id).map(x => x.img);

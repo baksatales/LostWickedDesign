@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -610,4 +610,26 @@ it("lets only the Baksa team hide or show a shop, mark it verified and set its G
   await db.query("select baksa_admin_update_maker($1,true,true,false,'07ABCDE1234F1Z5','Delhi','')", [id(20)]); // empty name keeps it
   const [after] = (await one<Record<string, unknown>[]>("select baksa_admin_maker_directory() r")).filter(x => x.id === id(20));
   expect(after).toMatchObject({ brand: "Fixture Studio", published: true, gstRegistered: false, gstin: "" }); // not registered: GSTIN cleared
+});
+
+it("counts product views and bag adds privately, once a day per visitor, and gives the maker their insights", async () => {
+  const track = (kind: string, source: string, visitor: string) => db.query("select baksa_track_product($1,$2,$3,$4)", [PRODUCT, kind, source, visitor]);
+  await as("anon");
+  await track("view", "home", "visitor-aaaa1111"); await track("view", "home", "visitor-aaaa1111"); // same visitor, same day: once
+  await track("view", "shop", "visitor-bbbb2222"); await track("bag", "shop", "visitor-bbbb2222");
+  await track("view", "evil'); drop table x;--", "visitor-cccc3333"); // unknown source: "other"
+  await track("view", "home", "bad id"); // invalid visitor id: ignored
+  await fails("select * from baksa_product_events", [], "42501"); // nobody reads the raw counter
+  await as(2); await track("view", "home", "maker-own-9999"); // the maker's own visits don't count
+  const { checkoutId: _c, order, total } = await bound(1, 3, "order_Insight01");
+  await as("service"); await confirm(order, "pay_Insight01", total);
+  await db.exec("reset role"); await db.query("insert into product_costs(product_id,cost_paise) values($1,4000) on conflict (product_id) do update set cost_paise=4000", [PRODUCT]);
+  await as(2);
+  const i = await one<Record<string, any>>("select baksa_maker_insights((now() at time zone 'Asia/Kolkata')::date - 30) r");
+  expect(i).toMatchObject({ views: 3, bagAdds: 1, sold: 1, orders: 1, sources: { home: 1, shop: 1, other: 1 } });
+  const [p] = i.products as Record<string, number>[];
+  expect(p).toMatchObject({ views: 3, bagAdds: 1, sold: 1, costPaise: 4000, pricePaise: 10000 });
+  expect(p!.keepPaise).toBe(p!.receivePaise - 4000);
+  expect((i.weeks as unknown[]).length).toBeGreaterThan(3);
+  for (const who of [3, "anon"] as const) { await as(who); await fails("select baksa_maker_insights(null)", [], "42501"); }
 });

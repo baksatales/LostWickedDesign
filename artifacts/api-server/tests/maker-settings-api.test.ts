@@ -13,7 +13,7 @@ vi.mock("../src/lib/supabase", async importOriginal => {
     q.maybeSingle = result; q.single = result; q.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => result().then(ok, bad);
     return q;
   };
-  return { ...actual, salesDevelopmentAuthorized: () => true, identity: async (req: Request) => {
+  return { ...actual, connection: () => ({ rpc: state.rpc }), salesDevelopmentAuthorized: () => true, identity: async (req: Request) => {
     if (!req.get("authorization")) throw new actual.HttpError(401, "Sign in");
     return { db: { rpc: state.rpc, from }, roles: [state.role], user: { id: "u1" } };
   } };
@@ -99,4 +99,22 @@ it("sends maker messages through the database, and keeps the team inbox for admi
   state.rpc.mockResolvedValue({ data: null, error: null });
   expect((await call("/admin/maker-messages/11111111-1111-4111-8111-111111111111", "PATCH", { status: "closed" })).status).toBe(200);
   expect(state.rpc).toHaveBeenLastCalledWith("baksa_thread_status", { _thread: "11111111-1111-4111-8111-111111111111", _status: "closed" });
+});
+
+it("counts product views quietly, ignoring bad input, and never fails a shopper", async () => {
+  const send = (body: unknown) => fetch(base + "/track/product", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  expect((await send({ productId: "nope", kind: "view", visitor: "visitor-aaaa1111" })).status).toBe(204);
+  expect(state.rpc).not.toHaveBeenCalled();
+  state.rpc.mockRejectedValue(new Error("database down"));
+  expect((await send({ productId: "50000000-0000-4000-8000-000000000050", kind: "view", source: "home", visitor: "visitor-aaaa1111" })).status).toBe(204);
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_track_product", { _product: "50000000-0000-4000-8000-000000000050", _kind: "view", _source: "home", _visitor: "visitor-aaaa1111" });
+});
+
+it("gives a maker insights from the start of the month, quarter or financial year", async () => {
+  state.rpc.mockResolvedValue({ data: { views: 3 }, error: null });
+  const body = await (await call("/maker/insights?period=year")).json();
+  expect(body).toMatchObject({ period: "year", views: 3 });
+  expect(state.rpc.mock.lastCall![1]._from).toMatch(/^\d{4}-04-01$/);
+  await call("/maker/insights");
+  expect(state.rpc.mock.lastCall![1]._from).toMatch(/^\d{4}-\d{2}-01$/);
 });
