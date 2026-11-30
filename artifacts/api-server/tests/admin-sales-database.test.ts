@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -688,4 +688,27 @@ it("lists TagMango courses for makers, and serves Growth Studio data only while 
   expect(g.rates.commissionPct).toBe(12);
   await as(1); await db.query("select baksa_admin_set_growth($1,(now()-interval '1 day')::date)", [id(20)]);
   await as(2); expect(await one<G>("select baksa_maker_growth() r")).toMatchObject({ active: false, products: [] });
+});
+
+it("gives the Baksa team a real overview and product list, and nobody else", async () => {
+  const { order, total } = await bound(2, 3, "order_Overview01");
+  await as("service"); await confirm(order, "pay_Overview01", total);
+  await db.exec("reset role"); await db.query("update orders set created_at = now() - interval '20 days' where checkout_id in (select id from checkouts where provider_ref = 'pay_Overview01')"); // past its dispatch date
+  await as("anon"); await db.query("select baksa_track_product($1,'view','home','visitor-over0001')", [PRODUCT]);
+  await as(1);
+  const o = await one<Record<string, any>>("select baksa_admin_overview() r");
+  expect(o.salesMonth).toBeGreaterThanOrEqual(total);
+  expect(o.ordersMonth).toBeGreaterThanOrEqual(1);
+  expect(o.visitorsMonth).toBeGreaterThanOrEqual(1);
+  expect(o.attention.lateOrders).toEqual(expect.arrayContaining([expect.objectContaining({ product: "Fixture object", maker: "Fixture maker" })]));
+  expect(o.bestSellers[0]).toMatchObject({ product: "Fixture object" });
+  expect((o.weeks as unknown[]).length).toBeGreaterThanOrEqual(7);
+  expect(o.activity.some((a: { kind: string }) => a.kind === "order")).toBe(true);
+  const [p] = await one<Record<string, any>[]>("select baksa_admin_products() r");
+  expect(p).toMatchObject({ name: "Fixture object", maker: "Fixture maker", status: "live", sale: "approved" });
+  expect(p.sold30).toBeGreaterThanOrEqual(2);
+  await db.exec("reset role"); await db.query("update products set price_paise = price_paise + 100 where id=$1", [PRODUCT]);
+  await as(1);
+  expect((await one<Record<string, any>[]>("select baksa_admin_products() r"))[0].sale).toBe("changed"); // price changed since approval
+  for (const who of [2, 3, "anon"] as const) { await as(who); await fails("select baksa_admin_overview()"); await fails("select baksa_admin_products()"); }
 });

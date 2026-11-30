@@ -22,6 +22,7 @@ import makerMessagesRouter from "./maker-messages";
 import makerInsightsRouter from "./maker-insights";
 import opportunitiesRouter from "./opportunities";
 import buzzGrowthRouter from "./buzz-growth";
+import adminDashboardRouter from "./admin-dashboard";
 import adminMakersRouter from "./admin-makers";
 
 const router: IRouter = Router();
@@ -50,5 +51,6 @@ router.use(makerMessagesRouter);
 router.use(makerInsightsRouter);
 router.use(opportunitiesRouter);
 router.use(buzzGrowthRouter);
+router.use(adminDashboardRouter);
 
 export default router;

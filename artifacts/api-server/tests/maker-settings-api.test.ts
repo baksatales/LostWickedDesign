@@ -143,3 +143,12 @@ it("keeps course editing and Growth Studio switches for admins", async () => {
   await call("/admin/courses", "POST", { title: " Photos ", format: "live", pricePaise: 149900, url: "https://x.tagmango.com/c", published: true });
   expect(state.rpc).toHaveBeenLastCalledWith("baksa_admin_save_course", expect.objectContaining({ _title: "Photos", _price_paise: 149900, _published: true, _id: null }));
 });
+
+it("keeps the overview and product list for admins", async () => {
+  expect((await call("/admin/dashboard")).status).toBe(403);
+  expect((await call("/admin/catalogue")).status).toBe(403);
+  state.role = "admin"; state.rpc.mockResolvedValue({ data: [{ name: "Socks" }], error: null });
+  expect(await (await call("/admin/catalogue")).json()).toEqual({ products: [{ name: "Socks" }] });
+  state.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "missing" } });
+  expect((await (await call("/admin/dashboard")).json()).error).toMatch(/script 034/);
+});

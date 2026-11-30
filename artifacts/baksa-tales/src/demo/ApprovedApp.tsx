@@ -25,6 +25,8 @@ import { hydrateAdminOpportunities, opportunitiesNav } from './pages/admin-oppor
 import { hydrateMakerBuzzLabLive } from './pages/maker-buzzlab-live';
 import { hydrateMakerGrowthLive } from './pages/maker-growth-live';
 import { hydrateAdminCourses } from './pages/admin-courses';
+import { hydrateAdminOverviewLive } from './pages/admin-overview-live';
+import { hydrateAdminProductsLive } from './pages/admin-products-live';
 import { hydrateSellLive } from './pages/sell-live';
 import { hydrateAdminApplicationsLive } from './pages/admin-applications-live';
 import { hydrateMakerAddProductLive } from './pages/maker-add-product-live';
@@ -686,7 +688,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     const root = ref.current; if (!root || !route) return;
     // For portal routes that need Supabase, wait until runtime is available to avoid
     // rendering the page with sampleApi data first and then replacing it with real data.
-    const isSupabasePortal = ['AdminOrders', 'AdminMakers', 'MakerProducts', 'MakerHome', 'MakerOrders', 'MakerSettings', 'MakerEarnings', 'MakerGrowth', 'MakerOpportunities', 'MakerInsights', 'MakerPageEditor', 'MakerMessages', 'MakerBuzzLab'].includes(route.tpl ?? '');
+    const isSupabasePortal = ['AdminOrders', 'AdminMakers', 'MakerProducts', 'MakerHome', 'MakerOrders', 'MakerSettings', 'MakerEarnings', 'MakerGrowth', 'MakerOpportunities', 'MakerInsights', 'MakerPageEditor', 'MakerMessages', 'MakerBuzzLab', 'AdminOverview', 'AdminProducts'].includes(route.tpl ?? '');
     const rt = runtimeRef.current;
     if (isSupabasePortal && !rt?.supabaseUrl) return;
     // Guard all admin routes (except the sign-in page itself) behind a session check.
@@ -784,7 +786,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       } else if (route.tpl === 'AdminPayouts') {
         hydrateAdminPayouts(ctx);
       } else if (route.tpl === 'AdminProducts') {
-        hydrateAdminProducts(ctx);
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminProductsLive(ctx); else hydrateAdminProducts(ctx);
       } else if (route.tpl === 'AdminMakers') {
         hydrateAdminMakers(ctx);
       } else if (route.tpl === 'MakerProducts') {
@@ -813,6 +815,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       } else if (route.tpl === 'MakerInsights') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerInsightsLive(ctx);
         else hydrateMakerInsights(ctx, '', '');
+      } else if (route.tpl === 'AdminOverview') {
+        if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminOverviewLive(ctx); else route.hydrate?.(ctx);
       } else if (route.tpl === 'MakerBuzzLab') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) { if (ctx.path === '/maker/growth') hydrateMakerGrowthLive(ctx); else hydrateMakerBuzzLabLive(ctx); }
         else route.hydrate?.(ctx);
@@ -828,6 +832,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     } catch (e) { console.error('hydrate failed', route.tpl, e); }
     // Opportunities sits under Makers in the admin sidebar (the design has no item for it).
     if (path.startsWith('/admin') && path !== '/admin/opportunities' && rt?.supabaseUrl) { try { opportunitiesNav(root, nav, false); } catch { /* sidebar only */ } }
+    // Live admin: the design's sidebar badge numbers are samples; pages with real counts mark theirs data-live.
+    if (path.startsWith('/admin') && rt?.supabaseUrl) root.querySelectorAll<HTMLElement>('aside a.it .ct').forEach(ct => { if (!ct.hasAttribute('data-live')) ct.style.display = 'none'; });
     // Placeholder "/shop/[product]" card links → the real product (or the shop).
     try { wireProductCardLinks(root); } catch (e) { console.error('product links failed', e); }
     try { wireContactLinks(root); } catch (e) { console.error('contact links failed', e); }
