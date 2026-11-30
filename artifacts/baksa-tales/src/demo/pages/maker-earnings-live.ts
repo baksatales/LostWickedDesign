@@ -51,6 +51,7 @@ export function hydrateMakerEarningsLive(ctx: Ctx) {
   let data: Earnings | null = null;
   let tab: 'orders' | 'payouts' = 'orders';
   let open: string | null = null;
+  let bankSent: { last4: string } | null = null; // bank details sent from Settings, waiting for the Baksa team
 
   const auth = async () => {
     const supabase = await supabaseClient();
@@ -88,7 +89,7 @@ export function hydrateMakerEarningsLive(ctx: Ctx) {
     const dates = new Map<string, Line[]>();
     by('window').forEach(o => { const k = o.payoutAfter ?? ''; dates.set(k, [...(dates.get(k) ?? []), o]); });
     const calendar = [
-      ...(by('due').length ? [`<div class="li"><span class="thumb" style="background:#FBF1D9;color:#7A5A12;font-size:18px">✓</span><div style="flex:1"><div style="font-size:13.5px">Ready to send</div><div class="xs muted">${by('due').length} order${by('due').length === 1 ? '' : 's'}${d.accountReady ? ' · on the next payout run' : ' · after your bank details are set up'}</div></div><span>${formatINR(sum(by('due'), 'payout'))}</span></div>`] : []),
+      ...(by('due').length ? [`<div class="li"><span class="thumb" style="background:#FBF1D9;color:#7A5A12;font-size:18px">✓</span><div style="flex:1"><div style="font-size:13.5px">Ready to send</div><div class="xs muted">${by('due').length} order${by('due').length === 1 ? '' : 's'}${d.accountReady ? ' · on the next payout run' : bankSent ? ' · once your payouts are set up' : ' · after you add your bank details'}</div></div><span>${formatINR(sum(by('due'), 'payout'))}</span></div>`] : []),
       ...[...dates.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, ls]) => {
         const dt = new Date(`${k}T00:00:00`);
         return `<div class="li"><span class="thumb" style="background:#F8ECE7;color:#752F43;flex-direction:column;line-height:1.05"><b style="font-weight:500;font-size:15px">${dt.getDate()}</b><span style="font-size:10px">${dt.toLocaleDateString('en-IN', { month: 'short' })}</span></span><div style="flex:1"><div style="font-size:13.5px">From ${day(k)}</div><div class="xs muted">${ls.length} order${ls.length === 1 ? '' : 's'} · after the return window</div></div><span>${formatINR(sum(ls, 'payout'))}</span></div>`;
@@ -112,7 +113,9 @@ export function hydrateMakerEarningsLive(ctx: Ctx) {
   }
 
   function account(d: Earnings) {
-    return d.accountReady ? '' : `<div class="note b" data-testid="text-earnings-no-account" style="margin-bottom:18px"><div><b style="font-weight:500">Add your bank details to get paid.</b> Money for delivered orders waits safely until then. <a class="lnk" href="/maker/settings" data-go="/maker/settings">Go to Settings</a></div></div>`;
+    if (d.accountReady) return '';
+    if (bankSent) return `<div class="note l" data-testid="text-earnings-setting-up" style="margin-bottom:18px"><div><b style="font-weight:500">Your payouts are being set up.</b> The Baksa team has your bank details${bankSent.last4 ? ` (account ending ${esc(bankSent.last4)})` : ''}. Money for delivered orders waits safely until it’s done.</div></div>`;
+    return `<div class="note b" data-testid="text-earnings-no-account" style="margin-bottom:18px"><div><b style="font-weight:500">Add your bank details to get paid.</b> Money for delivered orders waits safely until then. <a class="lnk" href="/maker/settings" data-go="/maker/settings">Go to Settings</a></div></div>`;
   }
 
   const th = (t: string, right = false) => `<th style="text-align:${right ? 'right' : 'left'};padding:12px 16px;font-size:11.5px;font-weight:500;color:#8A7C75;border-bottom:1px solid #F0E8DE">${t}</th>`;
@@ -170,7 +173,10 @@ export function hydrateMakerEarningsLive(ctx: Ctx) {
     try {
       const t = await auth();
       if (!t) { body.innerHTML = '<div class="card"><p class="muted">Sign in with your maker account.</p></div>'; return; }
-      data = await liveApi<Earnings>(t, '/maker/earnings');
+      const [e, settings] = await Promise.all([liveApi<Earnings>(t, '/maker/earnings'),
+        liveApi<{ payout?: { details?: { last4?: string } | null } }>(t, '/maker/settings').catch(() => null)]);
+      data = e;
+      bankSent = settings?.payout?.details ? { last4: settings.payout.details.last4 ?? '' } : null;
       if (download) download.style.display = data.orders.length ? '' : 'none';
       render();
     } catch (e) { body.innerHTML = `<div class="card"><p class="muted" data-testid="text-earnings-error">${esc(e instanceof Error ? e.message : 'Your earnings could not be loaded.')}</p></div>`; }
