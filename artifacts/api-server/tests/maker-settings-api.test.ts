@@ -66,3 +66,13 @@ it("refuses a checkout total for a maker who has paused their shop", async () =>
   expect((await res.json()).error).toMatch(/Socksify is taking a short break until 8 December/);
   expect(state.rpc).not.toHaveBeenCalledWith("baksa_sales_quote", expect.anything());
 });
+
+it("gives a maker their earnings, and says which script to run if it's missing", async () => {
+  state.rpc.mockResolvedValue({ data: { orders: [], accountReady: false }, error: null });
+  expect(await (await call("/maker/earnings")).json()).toMatchObject({ orders: [] });
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_maker_earnings");
+  state.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "missing" } });
+  const res = await call("/maker/earnings");
+  expect(res.status).toBe(503);
+  expect((await res.json()).error).toMatch(/script 027/);
+});

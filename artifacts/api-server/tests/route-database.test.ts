@@ -66,7 +66,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "027_maker_earnings"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -206,4 +206,49 @@ it("skips payouts that were never sent when the checkout is refunded first", asy
   await one("select baksa_route_plan($1) r", [checkoutId]);
   expect(await one("select baksa_route_cancel_unsent($1) r", [payment])).toBe(1);
   expect((await transfers())[0]).toMatchObject({ status: "skipped" });
+});
+
+it("shows a maker where each order's money is, from sale to payout, and only to that maker", async () => {
+  await as(1); await setAccount("acc_Fixture0001");
+  const { checkoutId } = await paid(2);
+  type E = { accountReady: boolean; rates: { commissionPct: number; returnWindowDays: number }; orders: { stage: string; releasedAt: string | null; payoutAfter: string | null; split: Record<string, number> }[] };
+  const earnings = async () => { await as(2); return one<E>("select baksa_maker_earnings() r"); };
+  let e = await earnings();
+  expect(e).toMatchObject({ accountReady: true, rates: { commissionPct: 20, returnWindowDays: 7 } });
+  expect(e.orders).toHaveLength(1);
+  expect(e.orders[0]).toMatchObject({ stage: "progress", releasedAt: null, payoutAfter: null });
+  const before = e.orders[0]!.split;
+  expect(before.sale).toBe(20000);
+  expect(before.sale - before.commission - before.commissionGst - before.tcs - before.paymentFee).toBe(before.payout);
+  // Once planned, the frozen split is the same one the page showed.
+  await as("service");
+  const [p] = await one<{ id: string }[]>("select baksa_route_plan($1) r", [checkoutId]);
+  await db.query("select baksa_route_created($1,'trf_Fixture0001')", [p!.id]);
+  expect((await earnings()).orders[0]!.split).toEqual(before);
+  expect((await transfers())[0]!.amount_paise).toBe(before.payout);
+  const deliver = async (sql: string) => { await db.exec("reset role"); await db.query(`update orders set status='delivered', delivered_on=${sql} where checkout_id=$1`, [checkoutId]); };
+  await deliver("(now() at time zone 'Asia/Kolkata')::date - 2");
+  e = await earnings();
+  expect(e.orders[0]!.stage).toBe("window");
+  expect(e.orders[0]!.payoutAfter).toBe(await one<string>("select to_char((now() at time zone 'Asia/Kolkata')::date + 6,'YYYY-MM-DD') r"));
+  await deliver("(now() at time zone 'Asia/Kolkata')::date - 10");
+  expect((await earnings()).orders[0]!.stage).toBe("due");
+  await as("service");
+  await db.query("select baksa_route_released($1)", [p!.id]);
+  e = await earnings();
+  expect(e.orders[0]!.stage).toBe("paid");
+  expect(e.orders[0]!.releasedAt).toBeTruthy();
+  // Nobody else sees it.
+  await as(4); await fails("select baksa_maker_earnings()", [], "42501");
+  await as("anon"); await fails("select baksa_maker_earnings()", [], "42501");
+  await as(2); await fails("select baksa_route_released($1)", [p!.id], "42501");
+});
+
+it("counts a refunded order as nothing to pay", async () => {
+  const { checkoutId } = await paid(1);
+  await db.exec("reset role");
+  await db.query("update checkouts set payment_status='refunded' where id=$1", [checkoutId]);
+  await as(2);
+  const e = await one<{ orders: { stage: string }[] }>("select baksa_maker_earnings() r");
+  expect(e.orders.map(o => o.stage)).toEqual(["refunded"]);
 });
