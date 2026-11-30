@@ -15,6 +15,8 @@ export interface DemoMaker extends Maker {
   category?: MakerCategory | null; spotlight?: boolean; sponsored?: boolean;
   /** Year the maker started, and up to six workshop photos (script 025). */
   startedYear?: number | null; workshopImages?: string[];
+  /** Holiday mode while the break is on (script 026). */
+  away?: { until: string; message: string; takeOrders: boolean } | null;
 }
 
 export interface DemoProduct extends Product {

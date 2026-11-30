@@ -1,0 +1,68 @@
+import { beforeAll, afterAll, beforeEach, expect, it, vi } from "vitest";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Request } from "express";
+
+const state = vi.hoisted(() => ({ rpc: vi.fn(), role: "maker", results: {} as Record<string, unknown> }));
+vi.mock("../src/lib/supabase", async importOriginal => {
+  const actual = await importOriginal<typeof import("../src/lib/supabase")>();
+  const from = (table: string) => {
+    const q: Record<string, unknown> = {};
+    const result = () => Promise.resolve(state.results[table] ?? { data: null, error: null });
+    for (const m of ["select", "eq", "in", "order", "limit", "returns"]) q[m] = () => q;
+    q.maybeSingle = result; q.single = result; q.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => result().then(ok, bad);
+    return q;
+  };
+  return { ...actual, salesDevelopmentAuthorized: () => true, identity: async (req: Request) => {
+    if (!req.get("authorization")) throw new actual.HttpError(401, "Sign in");
+    return { db: { rpc: state.rpc, from }, roles: [state.role], user: { id: "u1" } };
+  } };
+});
+import app from "../src/app";
+
+let server: Server, base: string;
+const call = (path: string, method = "GET", body?: unknown) => fetch(base + path, { method,
+  headers: { authorization: "Bearer signed.fixture.jwt", "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+beforeAll(async () => {
+  server = createServer(app);
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+});
+afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); });
+beforeEach(() => {
+  state.role = "maker"; state.rpc.mockReset(); state.rpc.mockResolvedValue({ data: "saved", error: null });
+  state.results = { makers: { data: { id: "20000000-0000-4000-8000-000000000020", brand: "Socksify", gst_registered: false, state: "Telangana", published: true }, error: null } };
+});
+
+it("checks the two account numbers match before sending bank details anywhere", async () => {
+  const res = await call("/maker/settings/payout", "POST", { holder: "Puj", accountNumber: "123456789012", confirmAccountNumber: "123456789013", ifsc: "HDFC0001234", pan: "" });
+  expect(res.status).toBe(400);
+  expect(state.rpc).not.toHaveBeenCalled();
+  await call("/maker/settings/payout", "POST", { holder: "Puj", accountNumber: "1234 5678 9012", confirmAccountNumber: "123456789012", ifsc: "HDFC0001234", pan: "" });
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_maker_submit_payout", { _holder: "Puj", _account: "1234 5678 9012", _ifsc: "HDFC0001234", _pan: "" });
+});
+
+it("saves pickup and holiday settings, refusing malformed dates first", async () => {
+  expect((await call("/maker/settings", "PUT", { holidayFrom: "30/11/2026" })).status).toBe(400);
+  await call("/maker/settings", "PUT", { pickupAddress: "12 Lane 3", pickupDays: "Mon to Sat", dispatchDays: 4, holidayFrom: "2026-12-01", holidayUntil: "2026-12-08", holidayMessage: "", holidayTakeOrders: true });
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_maker_save_settings", expect.objectContaining({ _dispatch_days: 4, _holiday_from: "2026-12-01", _holiday_orders: true }));
+  state.rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "Those dates are in the past" } });
+  expect((await (await call("/maker/settings", "PUT", {})).json()).error).toBe("Those dates are in the past");
+});
+
+it("shows full bank details only to admins", async () => {
+  expect((await call("/admin/payout-details")).status).toBe(403);
+  state.role = "admin";
+  state.rpc.mockResolvedValue({ data: [{ brand: "Socksify", accountNumber: "123456789012" }], error: null });
+  expect((await (await call("/admin/payout-details")).json()).details[0]).toMatchObject({ brand: "Socksify" });
+});
+
+it("refuses a checkout total for a maker who has paused their shop", async () => {
+  state.role = "buyer";
+  state.results.products = { data: [{ maker_id: "m1", makers: { brand: "Socksify", holiday_until: "2026-12-08" } }], error: null };
+  state.rpc.mockImplementation(async (fn: string) => fn === "baksa_maker_paused" ? { data: true, error: null } : { data: null, error: null });
+  const res = await call("/sales/quote", "POST", { lines: [{ productId: "50000000-0000-4000-8000-000000000050", quantity: 1 }], addressId: "43000000-0000-4000-8000-000000000043" });
+  expect(res.status).toBe(409);
+  expect((await res.json()).error).toMatch(/Socksify is taking a short break until 8 December/);
+  expect(state.rpc).not.toHaveBeenCalledWith("baksa_sales_quote", expect.anything());
+});

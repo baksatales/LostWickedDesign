@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { MakerAway } from './makerAway';
 import type { MakerCategory } from './makerCategory';
 
 export interface Maker {
@@ -32,4 +33,9 @@ export interface Maker {
   /** @nullable */
   startedYear?: number | null;
   workshopImages?: string[];
+  /**
+     * Set while the maker is on a break (holiday mode).
+     * @nullable
+     */
+  away?: MakerAway;
 }

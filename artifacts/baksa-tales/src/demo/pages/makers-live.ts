@@ -5,6 +5,7 @@
 import { $, $$, type Ctx, esc, tid } from '../dom';
 import { formatINR, getState, imgUrl, liveProducts } from '../store';
 import type { DemoMaker, DemoProduct } from '../catalog';
+import { awayText } from './product-live';
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 const CATEGORY_LABEL: Record<string, string> = { home: 'Home', textiles: 'Textiles', food: 'Food', wellness: 'Wellness', jewellery: 'Jewellery' };
@@ -142,6 +143,12 @@ export function fillMakerPageLive(ctx: Ctx, slug: string): boolean {
   if (craftLine) { craftLine.textContent = [m.craft, m.city, m.startedYear ? `since ${m.startedYear}` : ''].filter(Boolean).join(' · '); tid(craftLine, 'text-maker-craft'); }
   const quote = craftLine?.nextElementSibling as HTMLElement | null;
   if (quote) { quote.textContent = m.tagline ? `“${m.tagline}”` : ''; show(quote, !!m.tagline); }
+  if (m.away && h1 && !$(root, '[data-testid="text-maker-away"]')) {
+    const n = document.createElement('p');
+    n.textContent = awayText(m); n.setAttribute('data-testid', 'text-maker-away');
+    n.style.cssText = 'margin:14px 0 4px;padding:10px 14px;border-radius:10px;background:#EEEAF3;font-size:14px;line-height:1.5;color:#3A1824;max-width:560px;letter-spacing:0;text-transform:none';
+    craftLine?.after(n);
+  }
   const intro = quote?.nextElementSibling as HTMLElement | null;
   // The intro uses the bio, or the opening of the story; "How it began" then carries on from there (never repeats it).
   const ownBio = !!m.bio && m.bio !== m.story;

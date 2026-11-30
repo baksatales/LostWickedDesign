@@ -1970,6 +1970,15 @@ components:
         sponsored: { type: boolean, description: The spotlight is paid; shown as "Sponsored". }
         startedYear: { type: integer, nullable: true }
         workshopImages: { type: array, items: { type: string } }
+        away:
+          type: object
+          nullable: true
+          description: Set while the maker is on a break (holiday mode).
+          required: [until, message, takeOrders]
+          properties:
+            until: { type: string, description: Last day of the break (YYYY-MM-DD). }
+            message: { type: string }
+            takeOrders: { type: boolean, description: Orders are still taken and shipped after the break. }
     Product:
       type: object
       required: [id, slug, makerId, name, pricePaise, image, category, material, description, dispatchDays, stock, sample]

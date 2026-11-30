@@ -60,6 +60,7 @@ export * from './giftMatch';
 export * from './giftResults';
 export * from './healthStatus';
 export * from './maker';
+export * from './makerAway';
 export * from './makerBrandInput';
 export * from './makerCategory';
 export * from './makerPayoutAccountInput';

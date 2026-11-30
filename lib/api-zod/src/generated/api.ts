@@ -2356,7 +2356,12 @@ export const GetCatalogResponse = zod.object({
   "spotlight": zod.boolean().optional(),
   "sponsored": zod.boolean().optional().describe('The spotlight is paid; shown as "Sponsored".'),
   "startedYear": zod.number().int().nullish(),
-  "workshopImages": zod.array(zod.string()).optional()
+  "workshopImages": zod.array(zod.string()).optional(),
+  "away": zod.object({
+  "until": zod.string().describe('Last day of the break (YYYY-MM-DD).'),
+  "message": zod.string(),
+  "takeOrders": zod.boolean().describe('Orders are still taken and shipped after the break.')
+}).nullish().describe('Set while the maker is on a break (holiday mode).')
 }))
 })
 
@@ -2544,7 +2549,12 @@ export const GetWorkspaceResponse = zod.object({
   "spotlight": zod.boolean().optional(),
   "sponsored": zod.boolean().optional().describe('The spotlight is paid; shown as "Sponsored".'),
   "startedYear": zod.number().int().nullish(),
-  "workshopImages": zod.array(zod.string()).optional()
+  "workshopImages": zod.array(zod.string()).optional(),
+  "away": zod.object({
+  "until": zod.string().describe('Last day of the break (YYYY-MM-DD).'),
+  "message": zod.string(),
+  "takeOrders": zod.boolean().describe('Orders are still taken and shipped after the break.')
+}).nullish().describe('Set while the maker is on a break (holiday mode).')
 }).optional(),
   "makerProfile": zod.object({
   "bio": zod.string(),

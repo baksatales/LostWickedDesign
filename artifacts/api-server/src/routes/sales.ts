@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { Router, type IRouter, type Request } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
@@ -102,6 +103,24 @@ export async function salesReadinessReport() {
 router.get("/sales/readiness", async (_req, res): Promise<void> => {
   res.json(GetSalesReadinessResponse.parse(await salesReadinessReport()));
 });
+/** Holiday mode (script 026): refuse pieces from a maker who has paused their shop. */
+async function refusePaused(db: SupabaseClient, productIds: string[]): Promise<void> {
+  type Row = { maker_id: string; makers: { brand: string; holiday_until: string | null } | { brand: string; holiday_until: string | null }[] | null };
+  let rows: { data: Row[] | null; error: unknown };
+  try { rows = await db.from("products").select("maker_id,makers(brand,holiday_until)").in("id", productIds).returns<Row[]>(); }
+  catch { return; } // never block a sale on this check failing
+  if (rows.error || !Array.isArray(rows.data)) return;
+  const list = rows.data;
+  for (const makerId of new Set(list.map(r => r.maker_id))) {
+    const paused = await db.rpc("baksa_maker_paused", { _maker: makerId }).then(r => r, () => null);
+    if (!paused || paused.error || paused.data !== true) continue; // before script 026, or not paused
+    const row = list.find(r => r.maker_id === makerId)!;
+    const m = Array.isArray(row.makers) ? row.makers[0] : row.makers;
+    const back = m?.holiday_until ? new Date(`${m.holiday_until}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long" }) : "";
+    throw new HttpError(409, `${m?.brand ?? "One of the makers"} is taking a short break${back ? ` until ${back}` : ""}. Remove their pieces from your bag to continue.`);
+  }
+}
+
 router.post("/sales/quote", writes, async (req, res): Promise<void> => {
   const { db } = await salesIdentity(req);
   const parsed = QuoteSalesOrderBody.safeParse(req.body);
@@ -110,6 +129,7 @@ router.post("/sales/quote", writes, async (req, res): Promise<void> => {
     req.body.lines.some((line: Record<string, unknown>) => Object.keys(line).some(key => !["productId", "quantity"].includes(key)))) {
     throw new HttpError(400, "Send only product references, whole quantities and your saved address reference.");
   }
+  await refusePaused(db, parsed.data.lines.map(l => l.productId));
   const { data, error } = await db.rpc("baksa_sales_quote", { _lines: parsed.data.lines, _address: parsed.data.addressId });
   rpcError(error);
   res.json(QuoteSalesOrderResponse.parse(data));
@@ -145,6 +165,7 @@ router.post("/sales/checkouts", writes, async (req, res): Promise<void> => {
   if (gst && (!GSTIN.test(gst.gstin) || gst.businessName.length < 2)) {
     throw new HttpError(400, "Check the GSTIN (15 characters, like 07ABCDE1234F1Z5) and the business name.");
   }
+  await refusePaused(db, parsed.data.lines.map(l => l.productId));
   const cfg = paymentsRequired(); // before reserving, so stock is never held without a way to pay
   const service = serviceConnection();
   const reserved = await db.rpc("baksa_sales_reserve", {

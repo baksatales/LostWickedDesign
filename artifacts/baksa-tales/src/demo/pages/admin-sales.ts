@@ -49,10 +49,24 @@ export function hydrateAdminSales(ctx: Ctx) {
     token = d.session?.access_token ?? '';
     return token;
   }
+  interface BankDetail { makerId: string; holder: string; accountNumber: string | null; ifsc: string; pan: string | null; last4: string; panLast4: string | null; submittedAt: string; wipedAt: string | null; email: string | null }
+  let bank: Record<string, BankDetail> = {};
+  const bankLine = (id: string) => {
+    const d = bank[id];
+    if (!d) return '';
+    const when = new Date(d.submittedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    if (d.wipedAt || !d.accountNumber) return `<div class="xs muted" style="margin-top:4px" data-testid="text-bank-${esc(id)}">Bank account ending ${esc(d.last4)} · full number deleted after set-up</div>`;
+    return `<div class="xs" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#FBF7F1;line-height:1.6" data-testid="text-bank-${esc(id)}">
+      <b style="font-weight:500">Bank details from the maker</b> (sent ${esc(when)})<br>${esc(d.holder)} · A/c <span style="user-select:all">${esc(d.accountNumber)}</span> · IFSC <span style="user-select:all">${esc(d.ifsc)}</span>${d.pan ? ` · PAN <span style="user-select:all">${esc(d.pan)}</span>` : ''}${d.email ? ` · ${esc(d.email)}` : ''}<br>
+      <span class="muted">Use these to create the Linked Account in Razorpay. Saving the acc_ id deletes the full numbers here.</span></div>`;
+  };
   async function load() {
     try {
       if (!(await auth())) { content!.innerHTML = head + notice('Sign in with your real Baksa operator account to use this screen. It does not use sample data.'); return; }
       data = await liveApi<Overview>(token, '/admin/sales');
+      // Bank details makers sent from Settings (script 026). Optional: the screen works without them.
+      bank = await liveApi<{ details: BankDetail[] }>(token, '/admin/payout-details')
+        .then(r => Object.fromEntries(r.details.map(d => [d.makerId, d])), () => ({}));
       render();
     } catch (e) {
       content!.innerHTML = head + notice(e instanceof Error ? e.message : 'This screen could not be loaded.');
@@ -130,7 +144,7 @@ export function hydrateAdminSales(ctx: Ctx) {
     const rows = o.makers.map(m => {
       const id = s(m.id);
       return `<div class="row" style="justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #F0E8DE" data-testid="row-maker-${esc(id)}">
-        <div><div style="font-size:13.5px">${esc(s(m.brand))}</div><div class="xs muted">${m.payoutAccount ? `Razorpay ${esc(s(m.payoutAccount))}` : 'No payout account yet'}${n(m.waitingManual) ? ` · ${n(m.waitingManual)} payout(s) waiting` : ''}</div></div>
+        <div><div style="font-size:13.5px">${esc(s(m.brand))}</div><div class="xs muted">${m.payoutAccount ? `Razorpay ${esc(s(m.payoutAccount))}` : 'No payout account yet'}${n(m.waitingManual) ? ` · ${n(m.waitingManual)} payout(s) waiting` : ''}</div>${bankLine(id)}</div>
         <div class="row" style="gap:8px"><input data-account="${esc(id)}" data-testid="input-account-${esc(id)}" placeholder="acc_…" style="height:34px;width:170px;border:1px solid #E8DDD1;border-radius:10px;padding:0 10px;font-size:13px">
         <button type="button" class="btn g s" data-act="save-account" data-id="${esc(id)}" data-testid="button-save-account-${esc(id)}">Save</button></div></div>`;
     }).join('');

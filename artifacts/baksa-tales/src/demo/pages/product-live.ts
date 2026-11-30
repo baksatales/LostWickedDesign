@@ -17,6 +17,14 @@ export function opening(text: string, max = 220): string {
   return end > 60 ? cut.slice(0, end + 1) : `${cut.replace(/\s+\S*$/, '')}…`;
 }
 
+/** "Socksify is taking a short break until 8 December." plus what happens to orders. */
+export function awayText(m: DemoMaker): string {
+  if (!m.away) return '';
+  const day = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+  const last = new Date(`${m.away.until}T00:00:00`), reopen = new Date(last.getTime() + 864e5);
+  const line = m.away.message.trim() || `${m.brand} is taking a short break until ${day(last)}.`;
+  return `${line}${/[.!?]$/.test(line) ? '' : '.'} ${m.away.takeOrders ? 'You can still order: it ships once they’re back.' : `You can order again from ${day(reopen)}.`}`;
+}
 export function fillProductLive(ctx: Ctx, p: DemoProduct, m: DemoMaker, s: DemoState) {
   const { root } = ctx;
   const makerUrl = `/makers/${m.slug}`;
@@ -75,7 +83,7 @@ export function fillProductLive(ctx: Ctx, p: DemoProduct, m: DemoMaker, s: DemoS
     } else if (/^Care/i.test(name)) {
       hide(d); // makers don't enter care instructions yet
     } else if (/^Delivery/i.test(name)) {
-      b.innerHTML = `${p.madeToOrder ? 'Made to order and dispatched' : 'Dispatched'} by ${esc(m.brand)} within ${p.dispatchDays} day${p.dispatchDays === 1 ? '' : 's'}. `
+      b.innerHTML = (m.away ? `<b style="font-weight:500">${esc(awayText(m))}</b> ` : '') + `${p.madeToOrder ? 'Made to order and dispatched' : 'Dispatched'} by ${esc(m.brand)} within ${p.dispatchDays} day${p.dispatchDays === 1 ? '' : 's'}. `
         + 'See <a href="/shipping" data-route="/shipping">Shipping</a> for delivery charges and <a href="/returns" data-route="/returns">Returns</a> if anything arrives damaged.';
     }
   }

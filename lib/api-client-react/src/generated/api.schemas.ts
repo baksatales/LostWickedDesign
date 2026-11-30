@@ -1023,6 +1023,18 @@ export const MakerCategory = {
   jewellery: 'jewellery',
 } as const;
 
+/**
+ * Set while the maker is on a break (holiday mode).
+ * @nullable
+ */
+export type MakerAway = {
+  /** Last day of the break (YYYY-MM-DD). */
+  until: string;
+  message: string;
+  /** Orders are still taken and shipped after the break. */
+  takeOrders: boolean;
+} | null;
+
 export interface Maker {
   id: string;
   slug: string;
@@ -1048,6 +1060,11 @@ export interface Maker {
   /** @nullable */
   startedYear?: number | null;
   workshopImages?: string[];
+  /**
+     * Set while the maker is on a break (holiday mode).
+     * @nullable
+     */
+  away?: MakerAway;
 }
 
 export interface Product {

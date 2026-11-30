@@ -48,6 +48,14 @@ export function makerSlug(brand: string): string {
   return brand.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 }
+/** Holiday mode, while the break is on (India time). Script 026. */
+function awayNow(row: Record<string, unknown>) {
+  const from = typeof row.holiday_from === "string" ? row.holiday_from : "", until = typeof row.holiday_until === "string" ? row.holiday_until : "";
+  if (!from || !until) return null;
+  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  if (today < from || today > until) return null;
+  return { until, message: typeof row.holiday_message === "string" ? row.holiday_message : "", takeOrders: row.holiday_orders === true };
+}
 const CATEGORIES = new Set(["home", "textiles", "food", "wellness", "jewellery"]);
 export function mapMaker(row: Record<string, unknown>, slug?: string) {
   const text = (v: unknown) => (typeof v === "string" ? v : "");
@@ -63,6 +71,7 @@ export function mapMaker(row: Record<string, unknown>, slug?: string) {
     spotlight: row.spotlight === true, sponsored: row.spotlight === true && row.spotlight_sponsored === true,
     startedYear: typeof row.started_year === "number" ? row.started_year : null,
     workshopImages: Array.isArray(row.workshop_images) ? row.workshop_images.filter((u): u is string => typeof u === "string" && /^https:\/\//.test(u)).slice(0, 6) : [],
+    away: awayNow(row),
   };
 }
 /** Unique, readable slugs for a list of makers; a clash keeps the brand plus a short id. */

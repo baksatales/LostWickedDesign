@@ -12,6 +12,7 @@ const publicMakerFields = "id,brand,craft,tagline,story,bio,hero_image_url,gst_r
 // Added by migration 017; until it runs, the catalogue is read without them.
 const directoryFields = ",category,spotlight,spotlight_sponsored";
 const pageFields = ",started_year,workshop_images"; // script 025
+const holidayFields = ",holiday_from,holiday_until,holiday_message,holiday_orders"; // script 026
 
 async function catalogData() {
   let ready = false;
@@ -27,13 +28,14 @@ async function catalogData() {
   }
   const db = connection();
   const [first, products] = await Promise.all([
-    db.from("makers").select(publicMakerFields + directoryFields + pageFields).eq("published", true),
+    db.from("makers").select(publicMakerFields + directoryFields + pageFields + holidayFields).eq("published", true),
     db.from("products").select(publicProductFields).eq("status", "live"),
   ]);
   // Newer columns arrive with later scripts: fall back step by step if one hasn't been run yet.
   const missing = (r: { error: { code?: string } | null }) => r.error?.code === "42703" || r.error?.code === "PGRST204";
   type Rows = { data: unknown[] | null; error: { code?: string; message: string } | null };
   let makers = first as unknown as Rows;
+  if (missing(makers)) makers = await db.from("makers").select(publicMakerFields + directoryFields + pageFields).eq("published", true) as unknown as Rows;
   if (missing(makers)) makers = await db.from("makers").select(publicMakerFields + directoryFields).eq("published", true) as unknown as Rows;
   if (missing(makers)) makers = await db.from("makers").select(publicMakerFields).eq("published", true) as unknown as Rows;
   checkDb(makers.error); checkDb(products.error);

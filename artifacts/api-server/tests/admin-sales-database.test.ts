@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -481,4 +481,47 @@ it("lets a maker keep editing their draft (without moving it to another shop) an
   expect((await db.query<{ cost_paise: number }>(`select cost_paise from product_costs where product_id='${pid}'`)).rows[0]!.cost_paise).toBe(35000);
   await as(3); // nobody else sees the making cost
   expect((await db.query(`select 1 from product_costs where product_id='${pid}'`)).rowCount).toBe(0);
+});
+
+it("keeps a maker's bank details from everyone but admins, and wipes them once Razorpay holds them", async () => {
+  await as(2); // the maker
+  await fails("select baksa_maker_submit_payout('A','12','HDFC0001234','')", [], "P0001"); // account too short
+  await fails("select baksa_maker_submit_payout('Asha K','123456789012','HDFC1234','')", [], "P0001"); // bad IFSC
+  expect(await one<string>("select baksa_maker_submit_payout('Asha K','1234 5678 9012','hdfc0001234','abcde1234f') r")).toBe("submitted");
+  const mine = await one<Record<string, unknown>>("select baksa_maker_settings() r");
+  expect(mine.payout).toEqual({ accountReady: false, details: { holder: "Asha K", last4: "9012", ifsc: "HDFC0001234", panLast4: "234F", submittedAt: expect.any(String) } });
+  await fails("select * from baksa_maker_payout_details", [], "42501"); // not even the maker reads the table
+  for (const who of [3, "anon"] as const) { await as(who); await fails("select baksa_admin_payout_details()", [], "42501"); }
+  await as(1);
+  const full = await one<Record<string, unknown>[]>("select baksa_admin_payout_details() r");
+  expect(full[0]).toMatchObject({ brand: "Fixture maker", accountNumber: "123456789012", pan: "ABCDE1234F", wipedAt: null });
+  await db.query("select baksa_set_maker_payout_account($1,'acc_TestAccount01')", [id(20)]);
+  const after = await one<Record<string, unknown>[]>("select baksa_admin_payout_details() r");
+  expect(after[0]).toMatchObject({ accountNumber: null, pan: null, last4: "9012", wipedAt: expect.any(String) });
+  await as(2);
+  expect((await one<Record<string, { accountReady: boolean }>>("select baksa_maker_settings() r")).payout!.accountReady).toBe(true);
+});
+
+it("saves pickup and holiday settings with sensible dates, and pauses the shop only when asked", async () => {
+  await as(2);
+  const today = (await one<string>("select to_char((now() at time zone 'Asia/Kolkata')::date,'YYYY-MM-DD') r"));
+  await fails("select baksa_maker_save_settings('','',3,$1::date,null,'',false)", [today], "P0001"); // both dates needed
+  await fails("select baksa_maker_save_settings('','',3,$1::date,$1::date - 1,'',false)", [today], "P0001"); // ends before it starts
+  await fails("select baksa_maker_save_settings('','',0,null,null,'',false)", [], "P0001"); // dispatch 1–60
+  await db.query("select baksa_maker_save_settings('12 Lane 3, Hyderabad','Mon to Sat',4,$1::date,$1::date + 7,'Back on the 8th',false)", [today]);
+  expect(await one<boolean>("select baksa_maker_paused($1) r", [id(20)])).toBe(true);
+  const s = await one<Record<string, Record<string, unknown>>>("select baksa_maker_settings() r");
+  expect(s.pickup).toEqual({ address: "12 Lane 3, Hyderabad", days: "Mon to Sat", dispatchDays: 4 });
+  expect(s.holiday).toMatchObject({ message: "Back on the 8th", takeOrders: false, pausedNow: true });
+  await db.query("select baksa_maker_save_settings('12 Lane 3, Hyderabad','Mon to Sat',4,$1::date,$1::date + 7,'',true)", [today]);
+  expect(await one<boolean>("select baksa_maker_paused($1) r", [id(20)])).toBe(false); // still taking orders
+  // The pickup address is private: not on the public makers row, and its table is closed to everyone.
+  for (const who of ["anon", 3] as const) {
+    await as(who);
+    await fails("select pickup_address from baksa_maker_private", [], "42501");
+  }
+  await as("anon");
+  expect(await one<unknown>("select holiday_until is not null r from makers where id=$1", [id(20)])).toBe(true); // the break itself is public
+  await as(3);
+  await fails("select baksa_maker_save_settings('x','',3,null,null,'',false)", [], "42501"); // not a maker
 });

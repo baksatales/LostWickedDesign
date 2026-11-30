@@ -275,6 +275,9 @@ export function hydrateMakerAddProductLive(ctx: Ctx) {
       if (!(await auth())) { left!.innerHTML = '<p class="muted">Sign in with your maker account to add products.</p>'; return; }
       data = await liveApi<MakerProductsPayload>(token, '/maker/products/list');
       if (!data.maker.gstRegistered) d.gstPct = 0;
+      // A new piece starts from the usual dispatch time in Settings (script 026), when set.
+      const usual = await liveApi<{ pickup?: { dispatchDays?: number | null } }>(token, '/maker/settings').then(r => r.pickup?.dispatchDays, () => null);
+      if (usual && usual >= 1 && usual <= 60) d.dispatchDays = String(usual);
       if (editId) {
         const p = data.products.find(x => x.id === editId);
         if (!p) { left!.innerHTML = '<p class="muted" data-testid="text-product-missing">This product isn’t in your shop.</p>'; right!.innerHTML = ''; return; }

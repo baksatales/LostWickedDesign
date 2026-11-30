@@ -10,7 +10,7 @@ import { requestOpenBea } from '../BeaPopover';
 import { sampleApi, submitSampleCorporateEnquiry } from '../sample-api';
 import { isLiveMode, isLiveSettled } from '../live';
 import { hydrateLiveShop } from './live-shop';
-import { fillProductLive } from './product-live';
+import { awayText, fillProductLive } from './product-live';
 import { fillMakerPageLive, hydrateMakersDirectoryLive } from './makers-live';
 
 /** POST a vendor application to Supabase. Called from hydrateSell. */
@@ -307,13 +307,22 @@ export function hydrateProduct(ctx: Ctx) {
   const cap = () => (p.madeToOrder ? 20 : Math.max(1, productById(getState(), p.id)?.stock ?? 1));
   const paintQty = () => {
     if (qtySpan) qtySpan.textContent = String(qty);
-    if (addLink) addLink.textContent = `Add to bag, ${formatINR(p.pricePaise * qty)}`;
+    if (addLink) addLink.textContent = m.away && !m.away.takeOrders ? 'Back soon' : `Add to bag, ${formatINR(p.pricePaise * qty)}`;
+    if (addLink && m.away && !m.away.takeOrders) { addLink.setAttribute('aria-disabled', 'true'); addLink.style.opacity = '.55'; addLink.style.cursor = 'not-allowed'; }
     if (minus) minus.disabled = qty <= 1;
     if (plus) plus.disabled = qty >= cap();
   };
   on(ctx, minus, 'click', () => { qty = Math.max(1, qty - 1); paintQty(); });
   on(ctx, plus, 'click', () => { qty = Math.min(cap(), qty + 1); paintQty(); });
-  on(ctx, addLink, 'click', e => { e.preventDefault(); e.stopPropagation(); bagAndOpen(p.id, qty); });
+  // Holiday mode (script 026): say so by the button; when the maker isn't taking orders, the button waits.
+  const paused = !!m.away && !m.away.takeOrders;
+  if (m.away && addLink) {
+    const n = document.createElement('p');
+    n.textContent = awayText(m); n.setAttribute('data-testid', 'text-maker-away');
+    n.style.cssText = 'margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#EEEAF3;font-size:13.5px;line-height:1.5;color:#3A1824';
+    (addLink.parentElement?.parentElement ?? addLink.parentElement)?.insertBefore(n, addLink.parentElement?.parentElement ? addLink.parentElement : addLink);
+  }
+  on(ctx, addLink, 'click', e => { e.preventDefault(); e.stopPropagation(); if (!paused) bagAndOpen(p.id, qty); });
   on(ctx, wishBtn, 'click', () => update(s => toggleWishlist(s, p.id)));
   const paintWish = () => paintHeart(wishBtn, getState().wishlist.includes(p.id));
   paintQty(); paintWish(); ctx.cleanups.push(subscribe(paintWish));
