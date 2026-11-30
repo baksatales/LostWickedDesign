@@ -7,15 +7,16 @@ import { sharedSupabase } from '@/demo/live-api';
 import { ArrowRight, BookOpen, Check, Heart, Home, ListOrdered, LogOut, Menu, Minus, Package, Plus, Search, ShoppingBag, User as UserIcon, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  getGetWorkspaceQueryKey, getGetOperationsQueryKey,
+  getGetWorkspaceQueryKey,
   setAuthTokenGetter, useApplyToSell, useCreateBrief, useFindGifts, useGetCatalog,
-  useGetRuntime, useGetWorkspace, useGetSite, useGetOperations,
+  useGetRuntime, useGetWorkspace, useGetSite,
   useSaveBuyerProfile,
 } from '@workspace/api-client-react';
 import type { Catalog, GiftMatch, Maker, Product, Runtime, Workspace, SiteDocument, BuyerProfileInput } from '@workspace/api-client-react';
 import { starterDocument } from './starter-document';
 import { SiteDocumentContext, useSitePage, PageArtwork, Seo, imageUrl, money, errText } from './storefront-shared';
 import { RouteContent } from '../components/route-content';
+import BuyerOrders from './BuyerOrders';
 import { commerceDestination, editorialKey, trackEvent } from '../lib/analytics';
 import { resetAccountQueries } from '../lib/account-query-cache';
 import '../baksa.css';
@@ -384,7 +385,6 @@ function SignInPage({ runtime, runtimeLoading, client, user, workspace, returnTo
   </main>;
 }
 function AcademyPage(){const page=useSitePage('academy');return <main className="bk-formpage"><Seo title={page?.title||'Baksa Academy'} description={page?.description||'Information about upcoming Baksa Academy classes.'}/><span className="bk-eyebrow">{page?.eyebrow||'Learn, share, make'}</span><h1>{page?.heading||'Baksa Academy.'}</h1><p>{page?.intro||'A future home for practical learning around craft, small creative businesses and the thoughtful work of making.'}</p><PageArtwork page={page}/><div className="bk-panel"><h2>Classes are not open yet.</h2><p>We are shaping the programme. There are no enrolments or scheduled classes to book at this time.</p><Link className="bk-btn secondary" href="/sell">For maker enquiries <ArrowRight size={16}/></Link></div></main>}
-function BuyerOrderList(){const q=useGetOperations({query:{queryKey:getGetOperationsQueryKey()}});return <div className="bk-panel"><h2>Your orders</h2>{q.isLoading?<div className="bk-skeleton"/>:q.isError?<><p className="bk-errorbox">{errText(q.error)}</p><button className="bk-btn secondary" onClick={()=>void q.refetch()}>Retry</button></>:q.data?.orders.length?<><p>Recent order records available to your account; the feed returns up to 100 recent records per category.</p>{q.data.orders.map(o=><article className="bk-account-order" key={o.id}><div><strong>{o.ref}</strong><small>{new Date(o.createdAt).toLocaleDateString()}</small></div><div><span>{o.status}</span><small>Payment: {o.paymentStatus}</small></div><b>{money(o.totalPaise)}</b>{o.trackingNumber&&<small className="tracking">Tracking · {o.carrier} · {o.trackingNumber}</small>}</article>)}</>:<div className="bk-empty"><strong>No order records yet.</strong><p>Orders appear here when the service returns them. A checkout attempt is not treated as a paid order.</p></div>}</div>}
 
 const OCCASION_OPTIONS=['Birthday','Anniversary','Housewarming','Baby shower','Wedding','Just because','Thank you','Festival','Corporate'];
 const STYLE_OPTIONS=['Handcrafted','Sustainable','Minimal','Colourful','Traditional','Contemporary','Rustic','Luxe'];
@@ -547,7 +547,7 @@ function BuyerProfileCard({workspace,user,supabase,setLocation}:{workspace:Works
 
 const buyerLinks = [
   { label: 'Account',  href: '/account',   icon: Home },
-  { label: 'Orders',   href: '/orders',    icon: ListOrdered },
+  { label: 'Orders',   href: '/account/orders', icon: ListOrdered },
   { label: 'Wishlist', href: '/wishlist',  icon: Heart },
   { label: 'Profile',  href: '/account',   icon: UserIcon },
 ];
@@ -690,7 +690,8 @@ export default function BaksaApp(){
   else if(route==='/sell') content=<SellPage user={user} v={sellDraft} setV={setSellDraft}/>;
   else if(route==='/reset-password') content=<ResetPasswordPage client={supabase} clientLoading={runtimeQuery.isLoading}/>;
   else if(route==='/sign-in') content=<SignInPage runtime={runtime} runtimeLoading={runtimeQuery.isLoading} client={supabase} user={user} workspace={workspace} returnTo={authReturn}/>;
-  else if(route==='/account') content=<SecureGate runtime={runtime} runtimeLoading={runtimeQuery.isLoading} ready={authReady} user={user} workspace={workspace} workspaceLoading={workspaceQuery.isLoading} workspaceError={workspaceQuery.error} retryWorkspace={()=>void workspaceQuery.refetch()} roles={['buyer','maker']}><BuyerShell path={route} workspace={workspace} user={user} onSignOut={async()=>{await supabase?.auth.signOut();setLocation('/')}}><Seo title="Your account" description="Your Baksa Tales account and profile."/><BuyerProfileCard workspace={workspace} user={user} supabase={supabase} setLocation={setLocation}/><BuyerOrderList/></BuyerShell></SecureGate>;
+  else if(route==='/account') content=<SecureGate runtime={runtime} runtimeLoading={runtimeQuery.isLoading} ready={authReady} user={user} workspace={workspace} workspaceLoading={workspaceQuery.isLoading} workspaceError={workspaceQuery.error} retryWorkspace={()=>void workspaceQuery.refetch()} roles={['buyer','maker']}><BuyerShell path={route} workspace={workspace} user={user} onSignOut={async()=>{await supabase?.auth.signOut();setLocation('/')}}><Seo title="Your account" description="Your Baksa Tales account and profile."/><BuyerOrders supabase={supabase} limit={2}/><BuyerProfileCard workspace={workspace} user={user} supabase={supabase} setLocation={setLocation}/></BuyerShell></SecureGate>;
+  else if(route==='/account/orders') content=<SecureGate runtime={runtime} runtimeLoading={runtimeQuery.isLoading} ready={authReady} user={user} workspace={workspace} workspaceLoading={workspaceQuery.isLoading} workspaceError={workspaceQuery.error} retryWorkspace={()=>void workspaceQuery.refetch()} roles={['buyer','maker']}><BuyerShell path={route} workspace={workspace} user={user} onSignOut={async()=>{await supabase?.auth.signOut();setLocation('/')}}><Seo title="Your orders" description="Your Baksa Tales orders and where they are."/><BuyerOrders supabase={supabase}/></BuyerShell></SecureGate>;
   else if(route==='/maker'||route.startsWith('/maker/')) content=<SecureGate runtime={runtime} runtimeLoading={runtimeQuery.isLoading} ready={authReady} user={user} workspace={workspace} workspaceLoading={workspaceQuery.isLoading} workspaceError={workspaceQuery.error} retryWorkspace={()=>void workspaceQuery.refetch()} roles={['maker']}><MakerArea path={route} workspace={workspace} verifiedUser={!!user?.email_confirmed_at} aiAvailable={!!runtime?.ai} onSignOut={async()=>{await supabase?.auth.signOut();setLocation('/')}}/></SecureGate>;
   else if(route==='/admin/sign-in') content=<main className="bk-formpage" style={{maxWidth:480}}><Seo title="Admin sign in" description="Internal sign in for Baksa Tales administrators."/><span className="bk-eyebrow">Internal only</span><h1>Admin portal.</h1><p>Manage applications, reviews, orders, and platform settings.</p>{runtimeQuery.isLoading?<div className="bk-skeleton"/>:<SignInForm role="admin" runtime={runtime} client={supabase} user={user} workspace={workspace} returnTo="/admin"/>}</main>;
   else if(route==='/admin'||route.startsWith('/admin/')) content=<SecureGate runtime={runtime} runtimeLoading={runtimeQuery.isLoading} ready={authReady} user={user} workspace={workspace} workspaceLoading={workspaceQuery.isLoading} workspaceError={workspaceQuery.error} retryWorkspace={()=>void workspaceQuery.refetch()} roles={['admin']}>{route==='/admin/site'?<SiteStudio verifiedUser={!!user?.email_confirmed_at} aiAvailable={!!runtime?.ai} preview={()=>null} />:<AdminArea path={route} workspace={workspace} catalog={catalog||{sample:true,products:[],makers:[]}} onSignOut={async()=>{await supabase?.auth.signOut();setLocation('/')}}/>}</SecureGate>;

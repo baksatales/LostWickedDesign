@@ -17,6 +17,7 @@ import makerProductsRouter from "./maker-products";
 import makerPageRouter from "./maker-page";
 import makerSettingsRouter from "./maker-settings";
 import makerEarningsRouter from "./maker-earnings";
+import buyerOrdersRouter from "./buyer-orders";
 import adminMakersRouter from "./admin-makers";
 
 const router: IRouter = Router();
@@ -40,5 +41,6 @@ router.use(makerProductsRouter);
 router.use(makerPageRouter);
 router.use(makerSettingsRouter);
 router.use(makerEarningsRouter);
+router.use(buyerOrdersRouter);
 
 export default router;

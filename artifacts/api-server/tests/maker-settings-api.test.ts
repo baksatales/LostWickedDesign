@@ -76,3 +76,11 @@ it("gives a maker their earnings, and says which script to run if it's missing",
   expect(res.status).toBe(503);
   expect((await res.json()).error).toMatch(/script 027/);
 });
+
+it("gives a signed-in buyer their own orders", async () => {
+  state.role = "buyer";
+  state.rpc.mockResolvedValue({ data: [{ id: "c1", items: [] }], error: null });
+  expect(await (await call("/account/orders")).json()).toEqual({ orders: [{ id: "c1", items: [] }] });
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_buyer_orders");
+  expect((await fetch(base + "/account/orders")).status).toBe(401); // not signed in
+});

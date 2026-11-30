@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -524,4 +524,29 @@ it("saves pickup and holiday settings with sensible dates, and pauses the shop o
   expect(await one<unknown>("select holiday_until is not null r from makers where id=$1", [id(20)])).toBe(true); // the break itself is public
   await as(3);
   await fails("select baksa_maker_save_settings('x','',3,null,null,'',false)", [], "42501"); // not a maker
+});
+
+it("shows a buyer only their own paid purchases, with each piece's progress and none of the team's notes", async () => {
+  const unpaid = await bound(1, 3, "order_Buyer0001");
+  await as(3);
+  expect(await one<unknown[]>("select baksa_buyer_orders() r")).toEqual([]); // not paid: not an order yet
+  await db.query("select baksa_checkout_set_extras($1,false,'','')", [unpaid.checkoutId]);
+  await as("service"); await confirm(unpaid.order, "pay_Buyer0001", unpaid.total);
+  await as(2); // the maker sends it, and notes a problem
+  const [mo] = await one<{ id: string }[]>("select baksa_maker_order_feed() r");
+  await db.query("select baksa_fulfil_order($1,'packed','','','')", [mo!.id]);
+  await db.query("select baksa_fulfil_order($1,'dispatched','DL123','Delhivery','')", [mo!.id]);
+  await db.exec("reset role");
+  await db.query("update orders set issue_note='Internal: courier was rude' where id=$1", [mo!.id]);
+  await as(3);
+  const list = await one<Record<string, unknown>[]>("select baksa_buyer_orders() r");
+  expect(list).toHaveLength(1);
+  expect(list[0]).toMatchObject({ id: unpaid.checkoutId, paymentStatus: "paid", totalPaise: unpaid.total, deliveryName: "Buyer fixture", deliveryPincode: "110001" });
+  const items = list[0]!.items as Record<string, unknown>[];
+  expect(items).toEqual([expect.objectContaining({ status: "dispatched", productName: "Fixture object", maker: "Fixture maker", quantity: 1, carrier: "Delhivery", trackingNumber: "DL123" })]);
+  expect((items[0]!.events as unknown[]).length).toBe(2);
+  expect(JSON.stringify(list)).not.toContain("rude");
+  // The maker (who could also shop) and anyone else see none of it.
+  for (const who of [2, 4] as const) { await as(who); expect(await one<unknown[]>("select baksa_buyer_orders() r")).toEqual([]); }
+  await as("anon"); await fails("select baksa_buyer_orders()", [], "42501");
 });
