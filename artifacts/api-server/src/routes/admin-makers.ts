@@ -59,7 +59,7 @@ router.patch("/admin/makers/:id/controls", writes, async (req, res): Promise<voi
     throw new HttpError(400, "Choose whether the shop is live, verified and GST-registered.");
   }
   const result = await db.rpc("baksa_admin_update_maker", { _maker: params.data.id, _published: b.published, _trusted: b.trusted,
-    _gst_registered: b.gstRegistered, _gstin: typeof b.gstin === "string" ? b.gstin.slice(0, 20) : "", _state: typeof b.state === "string" ? b.state.slice(0, 60) : "" });
+    _gst_registered: b.gstRegistered, _gstin: typeof b.gstin === "string" ? b.gstin.slice(0, 20) : "", _state: typeof b.state === "string" ? b.state.slice(0, 60) : "", _brand: typeof b.brand === "string" ? b.brand.slice(0, 80) : "" });
   if (["PGRST202", "42883"].includes(result.error?.code ?? "")) throw new HttpError(503, "Run script 030 (maker controls) in Supabase first.");
   if (result.error?.code === "P0001" && result.error.message) throw new HttpError(400, result.error.message);
   dbError(result.error, "The maker could not be updated. Nothing was changed.");

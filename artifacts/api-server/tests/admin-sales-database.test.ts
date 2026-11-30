@@ -594,19 +594,20 @@ it("keeps a maker's conversation with the Baksa team between them, with unread c
 it("lets only the Baksa team hide or show a shop, mark it verified and set its GST details", async () => {
   const sale = () => one<number>("select count(*)::int r from products p join makers m on m.id=p.maker_id where m.published and p.id=$1", [PRODUCT]);
   await as(2); // the maker can't
-  await fails("select baksa_admin_update_maker($1,false,true,false,'','Delhi')", [id(20)], "42501");
+  await fails("select baksa_admin_update_maker($1,false,true,false,'','Delhi','')", [id(20)], "42501");
   await as(1);
-  await fails("select baksa_admin_update_maker($1,true,false,true,'BAD','Delhi')", [id(20)], "P0001"); // GSTIN checked
-  await fails("select baksa_admin_update_maker($1,true,false,false,'','')", [id(20)], "P0001"); // state needed
-  await db.query("select baksa_admin_update_maker($1,false,true,true,'07abcde1234f1z5','Delhi')", [id(20)]);
+  await fails("select baksa_admin_update_maker($1,true,false,true,'BAD','Delhi','')", [id(20)], "P0001"); // GSTIN checked
+  await fails("select baksa_admin_update_maker($1,true,false,false,'','','')", [id(20)], "P0001"); // state needed
+  await fails("select baksa_admin_update_maker($1,true,false,false,'','Delhi','x')", [id(20)], "P0001"); // name too short
+  await db.query("select baksa_admin_update_maker($1,false,true,true,'07abcde1234f1z5','Delhi','  Fixture   Studio ')", [id(20)]);
   const [m] = (await one<Record<string, unknown>[]>("select baksa_admin_maker_directory() r")).filter(x => x.id === id(20));
-  expect(m).toMatchObject({ published: false, trusted: true, gstRegistered: true, gstin: "07ABCDE1234F1Z5", state: "Delhi", email: "maker@example.invalid" });
+  expect(m).toMatchObject({ brand: "Fixture Studio", published: false, trusted: true, gstRegistered: true, gstin: "07ABCDE1234F1Z5", state: "Delhi", email: "maker@example.invalid" });
   await as("anon");
   expect(await sale()).toBe(0); // hidden from the shop
   await as(3); // and checkout refuses it
   await fails("select baksa_sales_quote($1::jsonb,$2)", [JSON.stringify([{ productId: PRODUCT, quantity: 1 }]), id(43)]);
   await as(1);
-  await db.query("select baksa_admin_update_maker($1,true,true,false,'07ABCDE1234F1Z5','Delhi')", [id(20)]);
+  await db.query("select baksa_admin_update_maker($1,true,true,false,'07ABCDE1234F1Z5','Delhi','')", [id(20)]); // empty name keeps it
   const [after] = (await one<Record<string, unknown>[]>("select baksa_admin_maker_directory() r")).filter(x => x.id === id(20));
-  expect(after).toMatchObject({ published: true, gstRegistered: false, gstin: "" }); // not registered: GSTIN cleared
+  expect(after).toMatchObject({ brand: "Fixture Studio", published: true, gstRegistered: false, gstin: "" }); // not registered: GSTIN cleared
 });

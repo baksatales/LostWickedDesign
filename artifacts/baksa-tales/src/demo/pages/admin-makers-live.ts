@@ -84,7 +84,8 @@ export function hydrateAdminMakersLive(ctx: Ctx) {
     const check = (f: string, on: boolean, label: string, help: string) => `<label style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px;cursor:pointer;margin-bottom:10px"><input type="checkbox" data-c="${f}" ${on ? 'checked' : ''} data-testid="check-${f}-${esc(m.id)}" style="margin-top:3px"><span>${label}<span style="display:block;font-size:12px;color:#8A7C75">${help}</span></span></label>`;
     return `<tr data-controls="${esc(m.id)}"><td colspan="6" style="background:#FBF7F1;padding:18px 20px">
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 32px;max-width:860px">
-        <div>${check('published', m.published, 'Shop is live', m.published ? 'Untick to hide the shop and all its pieces from customers straight away. Nothing is deleted.' : m.liveProducts ? 'Tick to show the shop and its approved pieces on the site.' : 'Approve a product first; the shop goes live with it.')}
+        <div><label style="display:block;font-size:12.5px;font-weight:500;margin-bottom:12px">Shop name<input data-c="brand" value="${esc(m.brand)}" maxlength="60" data-testid="input-brand-${esc(m.id)}" style="${box};width:100%;margin-top:5px"><span style="display:block;font-weight:400;font-size:12px;color:#8A7C75;margin-top:4px">As customers see it. Their page address follows the name.</span></label>
+          ${check('published', m.published, 'Shop is live', m.published ? 'Untick to hide the shop and all its pieces from customers straight away. Nothing is deleted.' : m.liveProducts ? 'Tick to show the shop and its approved pieces on the site.' : 'Approve a product first; the shop goes live with it.')}
           ${check('trusted', !!m.trusted, 'Verified maker', 'Shows a Verified badge to customers. Use it for makers you have met or checked.')}
           ${m.email ? `<p style="font-size:12.5px;color:#8A7C75;margin:6px 0 0">Signs in as ${esc(m.email)}</p>` : ''}</div>
         <div>${check('gstRegistered', !!m.gstRegistered, 'GST registered', 'Their prices include GST and invoices show their GSTIN.')}
@@ -96,7 +97,7 @@ export function hydrateAdminMakersLive(ctx: Ctx) {
   async function saveControls(m: Row, tr: HTMLElement) {
     const on = (f: string) => $<HTMLInputElement>(tr, `[data-c="${f}"]`)?.checked ?? false;
     const val = (f: string) => ($<HTMLInputElement | HTMLSelectElement>(tr, `[data-c="${f}"]`)?.value ?? '').trim();
-    const body = { published: on('published'), trusted: on('trusted'), gstRegistered: on('gstRegistered'), gstin: val('gstin').toUpperCase(), state: val('state') };
+    const body = { brand: val('brand'), published: on('published'), trusted: on('trusted'), gstRegistered: on('gstRegistered'), gstin: val('gstin').toUpperCase(), state: val('state') };
     try {
       const r = await liveApi<{ message: string }>(await auth(), `/admin/makers/${m.id}/controls`, { method: 'PATCH', body });
       flash = { id: m.id, text: r.message }; managing = null; typed = null;

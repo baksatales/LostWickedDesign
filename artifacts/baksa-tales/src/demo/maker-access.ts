@@ -22,10 +22,10 @@ export async function makerAccess(): Promise<MakerAccess> {
   if (!token) return { state: 'signed-out' };
   if (cached && cached.token === token && Date.now() - cached.at < 60_000) return cached.access;
   try {
-    const w = await liveApi<{ roles: string[]; maker?: { brand?: string; published?: boolean } | null }>(token, '/workspace');
+    const w = await liveApi<{ roles: string[]; maker?: { brand?: string; published?: boolean } | null; makerProfile?: { published?: boolean } | null }>(token, '/workspace');
     const admin = w.roles.includes('admin');
     const access: MakerAccess = w.maker
-      ? { state: 'ok', brand: w.maker.brand ?? '', published: !!w.maker.published, admin }
+      ? { state: 'ok', brand: w.maker.brand ?? '', published: !!(w.makerProfile?.published ?? w.maker.published), admin } // the shop's live flag is in makerProfile
       : admin ? { state: 'ok', brand: 'Baksa team', published: true, admin }
       : w.roles.includes('maker') ? { state: 'no-shop' } : { state: 'not-maker' };
     cached = { token, at: Date.now(), access };
