@@ -39,9 +39,13 @@ const video = (url: string, title: string, ratio = '16/9') => {
     <iframe src="${esc(src)}" title="${esc(title)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>` : '';
 };
 
-/** Story text: blank lines make paragraphs, "## " makes a heading, "> " a quote. */
+/** Story text: blank lines make paragraphs, "## " makes a heading, "> " a quote,
+ *  and a YouTube or Instagram link on a line of its own plays as a video (bug #13). */
 export function storyHtml(body: string): string {
-  return body.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => {
+  // A video link on its own line becomes its own block, even without blank lines around it.
+  const blocks = body.split(/\n\s*\n/).flatMap(b => b.split('\n').some(l => embedUrl(l.trim())) ? b.split('\n') : [b]);
+  return blocks.map(b => b.trim()).filter(Boolean).map(b => {
+    if (/^https:\/\/\S+$/.test(b) && embedUrl(b)) return `<figure style="margin:32px 0;display:flex;justify-content:center" data-testid="story-video">${video(b, 'Video')}</figure>`;
     if (b.startsWith('## ')) return `<h2 style="${SERIF};font-size:30px;margin:40px 0 12px;color:#3A1824">${esc(b.slice(3))}</h2>`;
     if (b.startsWith('> ')) return `<blockquote style="${SERIF};font-style:italic;font-size:24px;line-height:1.5;color:#752F43;margin:32px 0;padding-left:22px;border-left:2px solid #E8D5CC">${esc(b.replace(/^> ?/gm, ''))}</blockquote>`;
     return `<p style="font-size:17px;line-height:1.85;font-weight:300;margin:0 0 20px;color:#352C2B">${esc(b).replace(/\n/g, '<br>')}</p>`;

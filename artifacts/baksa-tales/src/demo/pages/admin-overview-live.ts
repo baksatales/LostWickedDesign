@@ -4,6 +4,7 @@
  * where shoppers come from, and the latest activity.
  */
 import { $, $$, type Ctx, esc, tid } from '../dom';
+import { signedInFirstName } from '../admin-name';
 import { liveApi, supabaseClient } from '../live-api';
 import { formatINR } from '../store';
 
@@ -31,22 +32,25 @@ export function attentionItems(a: Overview['attention']): { text: string; detail
   if (a.toDeliver) out.push({ text: `${n(a.toDeliver, 'order')} on the way`, detail: 'Mark them delivered when the courier confirms', action: 'Open orders', go: '/admin/orders', hot: false });
   if (a.applications) out.push({ text: `${n(a.applications, 'vendor application')}`, detail: a.applicationCities.slice(0, 3).join(', '), action: 'See applications', go: '/admin/makers/applications', hot: false });
   if (a.pageReviews) out.push({ text: `${n(a.pageReviews, 'maker page')} waiting for review`, detail: '', action: 'Review pages', go: '/admin/makers', hot: false });
-  if (a.payoutAccounts) out.push({ text: `${n(a.payoutAccounts, 'maker')} sent bank details for payouts`, detail: 'Create their Razorpay linked account', action: 'Set up payouts', go: '/admin/sales', hot: false });
+  if (a.payoutAccounts) out.push({ text: `${n(a.payoutAccounts, 'maker')} sent bank details for payouts`, detail: 'Create their Razorpay linked account', action: 'Set up payouts', go: '/admin/payouts', hot: false });
   if (a.opportunityAnswers) out.push({ text: `${n(a.opportunityAnswers, 'maker')} said yes to an opportunity`, detail: 'Record what happens next', action: 'Opportunities', go: '/admin/opportunities', hot: false });
   if (a.briefs) out.push({ text: `${n(a.briefs, 'new corporate brief')}`, detail: '', action: 'Open briefs', go: '/admin/enquiries', hot: false });
   if (a.contactMessages) out.push({ text: `${n(a.contactMessages, 'new message')} from the Contact page`, detail: '', action: 'Read', go: '/admin/messages', hot: false });
   return out;
 }
 
+let nameCache = '';
 export function hydrateAdminOverviewLive(ctx: Ctx) {
   const content = $<HTMLElement>(ctx.root, '.content');
   if (!content) return;
   tid(content, 'admin-overview');
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const head = `<div class="ph"><div class="t"><div class="row" style="gap:14px"><span class="eb">${greet}</span></div><h1>Here’s how the hive is doing.</h1>
+  const head = `<div class="ph"><div class="t"><div class="row" style="gap:14px"><span class="eb" data-greet data-testid="text-greeting">${greet}${nameCache ? `, ${esc(nameCache)}` : ''}</span></div><h1>Here’s how the hive is doing.</h1>
     <p class="sub">Everything that needs you today, then this month’s numbers.</p></div>
     <div class="row"><button type="button" class="btn g" data-reload data-testid="button-overview-reload">Refresh</button></div></div>`;
+  // "Good afternoon, Rithin": the signed-in team member's name (bug #17).
+  void signedInFirstName().then(name => { if (name) content.querySelectorAll<HTMLElement>('[data-greet]').forEach(e => { e.textContent = `${greet}, ${name}`; }); nameCache = name; });
   const stat = (cap: string, n: string, d: string, id: string) => `<div class="card" style="padding:18px 20px"><div class="xs muted" style="text-transform:uppercase;letter-spacing:.16em;font-size:10px">${cap}</div>
     <div style="font-family:'Bodoni Moda',serif;font-size:30px;margin:8px 0 4px;color:#3A1824" data-testid="text-overview-${id}">${n}</div><div class="xs muted">${d}</div></div>`;
 

@@ -221,4 +221,23 @@ router.put("/admin/content/launch/:key", writes, async (req, res): Promise<void>
   dbError(r.error, "The check could not be saved.", S37);
   res.json({ message: "Saved." });
 });
+
+// Sidebar counts (script 038) ------------------------------------------------------
+router.get("/admin/content/counts", async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const r = await db.rpc("baksa_admin_counts"); dbError(r.error, "Counts could not be loaded.", "038 (sidebar counts)");
+  res.set("Cache-Control", "private, no-store"); res.json(r.data ?? {});
+});
+router.put("/admin/content/products/:id/feels", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const pid = uuid(req.params.id); if (!pid) throw new HttpError(404, "Product not found.");
+  const feels = Array.isArray((req.body ?? {}).feels) ? ((req.body as { feels: unknown[] }).feels).map(String).slice(0, 5) : [];
+  const r = await db.rpc("baksa_admin_set_feels", { _product: pid, _feels: feels }); dbError(r.error, "The moods could not be saved.", "038 (sidebar counts)");
+  res.json({ feels: r.data ?? [] });
+});
+router.get("/maker/counts", async (req, res): Promise<void> => {
+  const { db } = await identity(req);
+  const r = await db.rpc("baksa_maker_counts"); dbError(r.error, "Counts could not be loaded.", "038 (sidebar counts)");
+  res.set("Cache-Control", "private, no-store"); res.json(r.data ?? {});
+});
 export default router;

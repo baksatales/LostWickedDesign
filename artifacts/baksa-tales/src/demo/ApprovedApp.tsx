@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore, type
 import { useLocation, useSearch } from 'wouter';
 import { createPortal } from 'react-dom';
 import { type SupabaseClient } from '@supabase/supabase-js';
-import { sharedSupabase } from './live-api';
+import { liveApi, sharedSupabase } from './live-api';
 import { useGetRuntime, useGetSite, type SiteDocument } from '@workspace/api-client-react';
 import { $$, type Ctx } from './dom';
 import { type TemplateName, prepareTemplate, rawTemplate } from './templates';
@@ -27,6 +27,7 @@ import { hydrateMakerGrowthLive } from './pages/maker-growth-live';
 import { hydrateAdminCourses } from './pages/admin-courses';
 import { adminContentLive, adminContentNav } from './pages/admin-content-live';
 import { hydrateStudioLive } from './pages/studio-live';
+import { liveSidebarCounts } from './sidebar-counts';
 import { buzzLabPublicLive, giftingEditLive, giftingStudioLive, homeMakerLive, moodPicksLive, sellMakersLive } from './pages/public-live';
 import { hydrateAdminOverviewLive } from './pages/admin-overview-live';
 import { hydrateAdminProductsLive } from './pages/admin-products-live';
@@ -461,9 +462,21 @@ function SupabaseSignInPanel({ role, navigate }: { role: SignInRole; navigate: (
     // Return to the page that sent them here (e.g. the Sell form), if it is one of ours.
     const next = new URLSearchParams(window.location.search).get('next') ?? '';
     const safeNext = /^\/(?!\/)[\w\-/?=&.%]*$/.test(next) && !next.startsWith('/sign-in') ? next : '';
-    const dest = safeNext || (role === 'admin' ? '/admin' : role === 'maker' ? '/maker' : '/account');
-    navigate(dest);
-  }, [user, role, navigate]);
+    if (safeNext || role === 'admin') { navigate(safeNext || '/admin'); return; }
+    // Where to go depends on the account, not on which sign-in form was used:
+    // a maker who signs in through the shoppers' form still opens the maker portal.
+    let current = true;
+    void (async () => {
+      let dest = role === 'maker' ? '/maker' : '/account';
+      try {
+        const token = (await supabase?.auth.getSession())?.data.session?.access_token ?? '';
+        const w = token ? await liveApi<{ roles: string[]; maker?: unknown }>(token, '/workspace') : null;
+        if (w?.maker) dest = '/maker';
+      } catch { /* keep the form's own destination */ }
+      if (current) navigate(dest);
+    })();
+    return () => { current = false; };
+  }, [user, role, navigate, supabase]);
 
   const [signup, setSignup] = useState(role === 'buyer');
   const [forgot, setForgot] = useState(false);
@@ -749,7 +762,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       root.style.visibility = 'hidden';
       void makerAccess().then(access => {
         if (!current) return;
-        if (access.state === 'ok') { showMakerShop(root, access); wireMakerHeader(root, nav); }
+        if (access.state === 'ok') { showMakerShop(root, access); wireMakerHeader(root, nav); void liveSidebarCounts(root, 'maker'); }
         else showMakerNotice(root, nav, access);
         root.style.visibility = '';
       });
@@ -866,7 +879,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     } catch (e) { console.error('hydrate failed', route.tpl, e); }
     // Opportunities sits under Makers in the admin sidebar (the design has no item for it).
     if (path.startsWith('/admin') && path !== '/admin/opportunities' && rt?.supabaseUrl) { try { opportunitiesNav(root, nav, false); } catch { /* sidebar only */ } }
-    if (path.startsWith('/admin') && rt?.supabaseUrl) { try { adminContentNav(root, ctx.path); } catch { /* sidebar only */ } }
+    if (path.startsWith('/admin') && rt?.supabaseUrl) { try { adminContentNav(root, ctx.path); } catch { /* sidebar only */ } void liveSidebarCounts(root, 'admin'); }
     // Live admin: the design's sidebar badge numbers are samples; pages with real counts mark theirs data-live.
     if (path.startsWith('/admin') && rt?.supabaseUrl) root.querySelectorAll<HTMLElement>('aside a.it .ct').forEach(ct => { if (!ct.hasAttribute('data-live')) ct.style.display = 'none'; });
     // Placeholder "/shop/[product]" card links → the real product (or the shop).
@@ -1286,6 +1299,12 @@ function ApprovedRoutes() {
     };
   }, []);
   useEffect(() => { setLocalSiteDocument(readLocalSitePreview()); }, [location]);
+  // A new page starts at its top (bug #9: opening a product from low on a page landed at its footer).
+  const shownPathRef = useRef(location);
+  useEffect(() => {
+    if (shownPathRef.current !== location && !window.location.hash) window.scrollTo({ top: 0 });
+    shownPathRef.current = location;
+  }, [location]);
   const remoteSiteActive = Boolean((siteQuery.data?.revision ?? 0) > 0);
   const siteDocument = localSiteDocument ?? (remoteSiteActive ? siteQuery.data?.document : undefined) ?? STARTER_SITE_DOCUMENT;
   const siteSettingsActive = Boolean(localSiteDocument || remoteSiteActive);

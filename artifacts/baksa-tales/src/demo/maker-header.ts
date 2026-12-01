@@ -56,6 +56,22 @@ export function wireMakerHeader(root: HTMLElement, navigate: Nav) {
   const helpText = help ? $$<HTMLElement>(help, 'div').find(d => /Ask Bea/.test(d.textContent ?? '')) : null;
   if (helpText) helpText.innerHTML = '<b style="font-weight:500">Stuck?</b> <a class="lnk" style="font-size:12.5px" data-go="/maker/messages" href="/maker/messages">Message the Baksa team</a>';
   $$<HTMLAnchorElement>(help ?? root, '[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); navigate(a.getAttribute('data-go')!); }));
+  // Sign out (bugs #15, #28): under the help card, at the foot of the sidebar.
+  if (help && !$(root, '[data-testid="button-maker-sign-out"]')) {
+    const out = document.createElement('button');
+    out.type = 'button'; out.setAttribute('data-testid', 'button-maker-sign-out');
+    out.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M13 14l4-4-4-4M17 10H8"/></svg>Sign out';
+    out.style.cssText = 'display:flex;align-items:center;gap:8px;margin:10px 4px 0;padding:8px 10px;border:0;background:none;font:inherit;font-size:13px;color:#71645E;cursor:pointer;border-radius:8px';
+    out.addEventListener('mouseenter', () => { out.style.background = '#F3ECE3'; }); out.addEventListener('mouseleave', () => { out.style.background = 'none'; });
+    out.addEventListener('click', () => void (async () => {
+      out.disabled = true; out.textContent = 'Signing out…';
+      const sb = await supabaseClient();
+      try { await sb?.auth.signOut(); } catch { /* the server may be unreachable */ }
+      try { await sb?.auth.signOut({ scope: 'local' }); } catch { /* already gone */ }
+      navigate('/maker/sign-in');
+    })());
+    help.after(out);
+  }
 
   let data: { orders: Order[]; products: Product[]; unread: number; slug: string; published: boolean } | null = null;
   let loading: Promise<void> | null = null;

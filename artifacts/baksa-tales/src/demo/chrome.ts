@@ -2,6 +2,7 @@
  * Shared chrome: the site header, footer, maker sidebar and admin sidebar come from the approved
  * Header.html / Footer.html / MakerNav.html / AdminNav.html and are hydrated here once for every page.
  */
+import { firstNameFrom, signedInFirstName } from './admin-name';
 import { $, $$, ARVO, type Ctx, fieldError, norm, on, setStyle, styleOf, tid } from './dom';
 import { routeHref } from './templates';
 import { bagCount, getState, normalisePhone, setBagOpen, subscribe, update } from './store';
@@ -64,8 +65,10 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
       const avEl = meDiv.querySelector<HTMLElement>('.av');
       if (_portalUser) {
         const initial = _portalUser[0].toUpperCase();
-        const display = _portalUser.includes('@') ? _portalUser.split('@')[0] : _portalUser;
+        const display = _portalUser.includes('@') ? (firstNameFrom(undefined, _portalUser) || _portalUser.split('@')[0]) : _portalUser;
         if (nameEl) nameEl.textContent = display;
+        if (roleEl && kind === 'admin') roleEl.textContent = 'Baksa team';
+        void signedInFirstName().then(n => { if (n && nameEl) nameEl.textContent = n; });
         if (avEl) { avEl.textContent = initial; avEl.style.background = '#752F43'; }
       } else {
         if (nameEl) nameEl.textContent = '';

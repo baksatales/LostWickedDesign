@@ -13,6 +13,8 @@ export interface AdminProduct {
   feels: string[]; makerId: string; maker: string; makerLive: boolean; image: string | null; photos: number; sale: 'none' | 'approved' | 'changed';
   submittedAt: string | null; reviewNote: string; views30: number; sold30: number;
 }
+/** The five gifting moods (bug #22): set here by the team; they decide which mood pages show a product. */
+export const MOODS: [string, string][] = [['explorer', 'Explorer'], ['heart', 'Heart-Giver'], ['showstopper', 'Showstopper'], ['soother', 'Soul Soother'], ['thoughtful', 'Thoughtful Planner']];
 type Tab = 'all' | 'live' | 'review' | 'changes' | 'soldout' | 'draft';
 const TABS: [Tab, string][] = [['all', 'All'], ['live', 'Live'], ['review', 'In review'], ['changes', 'Changes asked'], ['soldout', 'Sold out'], ['draft', 'Drafts']];
 const STATUS: Record<AdminProduct['status'], [string, string]> = { live: ['Live', 'background:#E6EEE3;color:#3F5B3A'], review: ['In review', 'background:#FBF1D9;color:#7A5A12'], changes: ['Changes asked', 'background:#F6E1E1;color:#8A2F2F'], draft: ['Draft', 'background:#F0E8DE;color:#71645E'] };
@@ -31,6 +33,7 @@ export function hydrateAdminProductsLive(ctx: Ctx) {
   tid(content, 'admin-products');
   let list: AdminProduct[] = [];
   let tab: Tab = 'all', maker = '', q = '', low = false;
+  let moodError = '';
   const head = `<div class="ph"><div class="t"><div class="row" style="gap:14px"><span class="eb">Sell</span></div><h1>Products</h1>
     <p class="sub">Every product on Baksa Tales: where it is, whether it can be bought, and how it’s doing.</p></div>
     <div class="row"><button type="button" class="btn g" data-reload>Refresh</button></div></div>`;
@@ -51,11 +54,12 @@ export function hydrateAdminProductsLive(ctx: Ctx) {
           <div style="min-width:0"><div style="font-size:13.5px;font-weight:500">${esc(p.name)}</div><div class="xs muted">${esc(p.maker)}${flags.length ? ` · <span style="color:#9A2C4C">${esc(flags.join(', '))}</span>` : ''}</div></div></div></td>
         <td>${formatINR(p.pricePaise)}</td><td>${p.madeToOrder ? '<span class="xs muted">Made to order</span>' : `<span style="${p.stock <= 0 ? 'color:#9A2C4C;font-weight:500' : p.stock <= 2 ? 'color:#7A5A12' : ''}">${p.stock}</span>`}</td>
         <td><span class="pill" style="${tone}">${label}</span>${p.status === 'changes' && p.reviewNote ? `<div class="xs muted" style="margin-top:4px;max-width:220px">“${esc(p.reviewNote)}”</div>` : ''}</td>
+        <td><div class="row" style="gap:4px;flex-wrap:wrap;max-width:230px">${MOODS.map(([k, l]) => `<button type="button" data-mood="${k}" data-id="${esc(p.id)}" aria-pressed="${p.feels.includes(k)}" data-testid="mood-${k}-${esc(p.id)}" style="border:1px solid ${p.feels.includes(k) ? '#752F43' : '#E8DDD1'};background:${p.feels.includes(k) ? '#752F43' : '#FFFDF9'};color:${p.feels.includes(k) ? '#fff' : '#71645E'};border-radius:99px;padding:3px 8px;font:inherit;font-size:11px;cursor:pointer">${l}</button>`).join('')}</div></td>
         <td>${sale(p)}</td><td>${p.views30}</td><td>${p.sold30}</td><td>${action(p)}</td></tr>`;
     }).join('');
     const sold = list.filter(soldOut).length, thin = list.filter(p => p.status === 'live' && p.photos < 3).length, unapproved = list.filter(p => p.status === 'live' && p.sale !== 'approved').length;
     const box = 'border:1px solid #E8DDD1;border-radius:10px;padding:8px 12px;font:inherit;font-size:13.5px;background:#FFFDF9';
-    content!.innerHTML = `${head}
+    content!.innerHTML = `${head}${moodError ? `<div class="note b" style="margin-bottom:12px" data-testid="text-mood-error"><div>${esc(moodError)}</div></div>` : ''}
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:14px">${TABS.map(([t, l]) => `<a href="#" data-tab="${t}" class="btn ${tab === t ? 'p' : 'g'} s" data-testid="tab-products-${t}">${l} · ${count(t)}</a>`).join('')}</div>
       <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:14px"><input data-q value="${esc(q)}" placeholder="Search products or makers" data-testid="input-products-search" style="${box};min-width:240px">
         <select data-maker style="${box}"><option value="">Any maker</option>${makers.map(([id, b]) => `<option value="${esc(id)}"${id === maker ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>
@@ -64,8 +68,8 @@ export function hydrateAdminProductsLive(ctx: Ctx) {
         ${unapproved ? `<div class="note b"><div><b style="font-weight:500">${unapproved} live product${unapproved === 1 ? ' isn’t' : 's aren’t'} approved for sale.</b> Shoppers can see but not buy ${unapproved === 1 ? 'it' : 'them'}. <a class="lnk" href="/admin/sales" data-go="/admin/sales">Sales &amp; payments</a></div></div>` : ''}
         ${sold ? `<div class="note"><div><b style="font-weight:500">${sold} product${sold === 1 ? ' is' : 's are'} sold out.</b> The maker can restock from their Products page.</div></div>` : ''}
         ${thin ? `<div class="note l"><div><b style="font-weight:500">${thin} live product${thin === 1 ? ' has' : 's have'} fewer than 3 photos.</b> More photos sell better.</div></div>` : ''}</div>` : ''}
-      <div class="card tight"><table><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Status</th><th>Sale</th><th>Views 30d</th><th>Sold 30d</th><th></th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="8" style="padding:28px;text-align:center;color:#8A7C75" data-testid="text-no-products">${list.length ? 'No products match.' : 'No products yet. Makers add them from their portal.'}</td></tr>`}</tbody></table></div>`;
+      <div class="card tight"><table><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Status</th><th>Gifting moods</th><th>Sale</th><th>Views 30d</th><th>Sold 30d</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="9" style="padding:28px;text-align:center;color:#8A7C75" data-testid="text-no-products">${list.length ? 'No products match.' : 'No products yet. Makers add them from their portal.'}</td></tr>`}</tbody></table></div>`;
     wire();
   }
   function wire() {
@@ -76,6 +80,18 @@ export function hydrateAdminProductsLive(ctx: Ctx) {
     $<HTMLInputElement>(content!, '[data-low]')?.addEventListener('change', e => { low = (e.target as HTMLInputElement).checked; render(); });
     $$<HTMLAnchorElement>(content!, '[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); ctx.navigate(a.getAttribute('data-go')!); }));
     $<HTMLElement>(content!, '[data-reload]')?.addEventListener('click', () => void load());
+    $$<HTMLButtonElement>(content!, '[data-mood]').forEach(b => b.addEventListener('click', () => void (async () => {
+      const p = list.find(x => x.id === b.getAttribute('data-id')); const k = b.getAttribute('data-mood')!;
+      if (!p || b.disabled) return;
+      const before = p.feels; p.feels = p.feels.includes(k) ? p.feels.filter(f => f !== k) : [...p.feels, k];
+      b.disabled = true; moodError = ''; render();
+      try {
+        const supabase = await supabaseClient();
+        const t = supabase ? (await supabase.auth.getSession()).data.session?.access_token ?? '' : '';
+        p.feels = (await liveApi<{ feels: string[] }>(t, `/admin/content/products/${p.id}/feels`, { method: 'PUT', body: { feels: p.feels } })).feels;
+      } catch (e) { p.feels = before; moodError = e instanceof Error ? e.message : 'The moods could not be saved.'; }
+      render();
+    })()));
   }
   async function load() {
     try {
