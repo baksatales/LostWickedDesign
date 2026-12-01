@@ -1,3 +1,4 @@
+import { attachSuggestions } from '../search-suggest';
 import { $, $$, BTN_OUTLINE, byText, cloneEl, type Ctx, fieldError, norm, on, pillGroup, setStyle, setVisible, styleOf, tid } from '../dom';
 import {
   COURSES_BY_TITLE, DEFAULT_RESULTS_ANSWERS, FINDER_STEPS, SHOP_FEELS, addAllToWishlist, addToBag, filterShop, finderResult, finderSummary,
@@ -715,8 +716,9 @@ export function hydrateSearch(ctx: Ctx) {
       const box = document.createElement('input'); tid(box, 'input-search-page');
       box.type = 'search'; box.placeholder = 'Search gifts and makers'; box.setAttribute('aria-label', 'Search gifts and makers');
       box.style.cssText = searchText.style.cssText + ';border:0;background:transparent;outline:none;min-width:0;color:#352C2B';
-      box.addEventListener('keydown', e => { if (e.key === 'Enter' && box.value.trim()) ctx.navigate(`/search?q=${encodeURIComponent(box.value.trim())}`); });
       searchText.replaceWith(box);
+      ctx.cleanups.push(attachSuggestions(box, box.parentElement ?? resultsArea, to => ctx.navigate(to)));
+      box.focus();
       return;
     }
     const s = getState();

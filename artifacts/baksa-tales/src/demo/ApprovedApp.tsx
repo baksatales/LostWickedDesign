@@ -29,6 +29,7 @@ import { adminContentLive, adminContentNav } from './pages/admin-content-live';
 import { hydrateStudioLive } from './pages/studio-live';
 import { liveSidebarCounts } from './sidebar-counts';
 import { LOGO, swapLogo } from './brand-logo';
+import { mountHeaderSearch } from './search-suggest';
 import { buzzLabPublicLive, giftingEditLive, giftingStudioLive, homeMakerLive, moodPicksLive, sellMakersLive } from './pages/public-live';
 import { hydrateAdminOverviewLive } from './pages/admin-overview-live';
 import { hydrateAdminProductsLive } from './pages/admin-products-live';
@@ -1176,6 +1177,19 @@ export default function ApprovedApp() {
 
 function nav(e: React.MouseEvent<HTMLAnchorElement>, to: string, navigate: (p: string) => void) { e.preventDefault(); navigate(to); }
 
+/** Search button + bar with live suggestions (bug #3), mounted into the shopper header. */
+function HeaderSearch({ navigate }: { navigate: (path: string) => void }) {
+  const slot = useRef<HTMLSpanElement>(null);
+  const navRef = useRef(navigate); navRef.current = navigate;
+  useEffect(() => {
+    const el = slot.current; const header = el?.closest('header');
+    if (!el || !header) return;
+    const stop = mountHeaderSearch(header as HTMLElement, el, to => navRef.current(to));
+    return () => { stop?.(); header.querySelectorAll('[data-testid="button-search"], [data-testid="bar-search"]').forEach(n => n.remove()); };
+  }, []);
+  return <span ref={slot} style={{ display: 'none' }} aria-hidden="true" />;
+}
+
 function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navigate: (path: string) => void; siteDocument: SiteDocument; siteSettingsActive: boolean }) {
   const [menu, setMenu] = useState(false);
   const year = new Date().getFullYear();
@@ -1193,6 +1207,7 @@ function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navi
           <span className="dd"><a href="#">Our World<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp"><p className="ddh">Our World</p><a href="/journal" className="ddl" onClick={e=>nav(e,'/journal',navigate)}>The Journal</a><a href="/dil-se-duniya-tak" className="ddl" onClick={e=>nav(e,'/dil-se-duniya-tak',navigate)}>Dil Se Duniya Tak</a><a href="/events" className="ddl" onClick={e=>nav(e,'/events',navigate)}>Event Spaces</a><a href="/buzz-lab" className="ddl" onClick={e=>nav(e,'/buzz-lab',navigate)}>The Buzz Lab</a><a href="/about" className="ddl" onClick={e=>nav(e,'/about',navigate)}>About us</a></div></span>
         </nav>
         <div className="bk-actions">
+          <HeaderSearch navigate={navigate} />
           <a className="bk-iconbtn" href="/shop?wishlist=1" onClick={e=>nav(e,'/shop?wishlist=1',navigate)} aria-label="Wishlist"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></a>
           <ShopperAccountEntry navigate={navigate} />
           <button className="bk-iconbtn bk-mobile-menu" onClick={()=>setMenu(!menu)} aria-label={menu?'Close menu':'Open menu'}>{menu?<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>:<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>}</button>

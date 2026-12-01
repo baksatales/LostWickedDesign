@@ -4,6 +4,7 @@
  */
 import { firstNameFrom, signedInFirstName } from './admin-name';
 import { supabaseClient } from './live-api';
+import { mountHeaderSearch } from './search-suggest';
 import { $, $$, ARVO, type Ctx, fieldError, norm, on, setStyle, styleOf, tid } from './dom';
 import { routeHref } from './templates';
 import { bagCount, getState, normalisePhone, setBagOpen, subscribe, update } from './store';
@@ -341,6 +342,9 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
       const wish = $<HTMLAnchorElement>(header, 'a[aria-label^="Wishlist"]');
       const bag = $<HTMLAnchorElement>(header, 'a[aria-label^="Bag"]');
       tid(wish, 'link-wishlist'); tid(bag, 'button-bag');
+      // Search with live suggestions (bug #3), just before the wishlist heart.
+      const stopSearch = mountHeaderSearch(header, wish ?? signIn ?? null, to => ctx.navigate(to));
+      if (stopSearch) ctx.cleanups.push(stopSearch);
       const bagBadge = bag && $(bag, 'span');
       tid(bagBadge, 'text-bag-count');
       let wishBadge: HTMLElement | null = null;
