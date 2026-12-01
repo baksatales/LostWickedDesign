@@ -8,6 +8,8 @@ import { rateLimit } from "express-rate-limit";
 import { connection, identity, HttpError } from "../lib/supabase";
 import { logger } from "../lib/logger";
 import { beaReply } from "./bea-chat";
+import { salesReadinessReport } from "./sales";
+import { routeEnabled } from "../lib/razorpay";
 
 const router: IRouter = Router();
 const writes = rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Please wait a moment and try again." } });
@@ -159,5 +161,64 @@ router.get("/admin/content/integrations", async (req, res): Promise<void> => {
     email: set("ZEPTOMAIL_TOKEN") || set("SMTP_HOST"),
     writingAssistant: set("AI_INTEGRATIONS_OPENAI_API_KEY"),
   });
+});
+
+// Payouts, customers, launch checks (script 037) -----------------------------------
+const S37 = "037 (payouts, customers, launch checks)";
+router.get("/admin/content/payouts", async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const r = await db.rpc("baksa_admin_payouts"); dbError(r.error, "Payouts could not be loaded.", S37);
+  res.json({ ...(r.data as object), routeEnabled: routeEnabled() });
+});
+router.post("/admin/content/payouts/:id/paid", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const t = uuid(req.params.id); if (!t) throw new HttpError(404, "Payout not found.");
+  const r = await db.rpc("baksa_admin_mark_paid", { _transfer: t, _reference: text((req.body ?? {}).reference, 60) });
+  dbError(r.error, "The payout could not be marked paid.", S37);
+  res.json({ message: "Marked paid. The maker sees it as paid on their Earnings page." });
+});
+router.get("/admin/content/customers", async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const r = await db.rpc("baksa_admin_customers"); dbError(r.error, "Customers could not be loaded.", S37);
+  res.json(r.data ?? { accounts: 0, customers: [] });
+});
+type Facts = { publishedMakers: number; liveProducts: number; linkedMakers: number; paidOrders: number; deliveredOrders: number; paidPayouts: number; admins: number; stories: number; events: number; ticks: Record<string, { at: string; by: string }> };
+/** The go-live checklist, worked out from the real setup; a few items only a person can confirm. */
+router.get("/admin/content/launch", async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const [r, ready] = await Promise.all([db.rpc("baksa_admin_launch"), salesReadinessReport()]);
+  dbError(r.error, "Launch checks could not be loaded.", S37);
+  const f = r.data as Facts;
+  const set = (k: string) => (process.env[k] ?? "").trim().length > 0;
+  const host = String(req.get("x-forwarded-host") ?? req.hostname ?? "").split(",")[0]!.trim().toLowerCase();
+  const live = ready.provider === "razorpay_live";
+  const auto = [
+    { key: "makers", group: "Shop", title: "At least one maker is published", ok: f.publishedMakers > 0, detail: `${f.publishedMakers} published`, route: "/admin/makers" },
+    { key: "products", group: "Shop", title: "Products are live", ok: f.liveProducts >= 5, detail: `${f.liveProducts} live (aim for 5 or more)`, route: "/admin/products" },
+    { key: "content", group: "Shop", title: "A Journal story or an event is published", ok: f.stories + f.events > 0, detail: `${f.stories} stories, ${f.events} events`, route: "/admin/journal" },
+    { key: "checkout", group: "Payments", title: "Checkout is open", ok: ready.checkoutEnabled, detail: ready.checkoutEnabled ? "Buyers can pay" : ready.blockers.join(" "), route: "/admin/sales" },
+    { key: "test_order", group: "Payments", title: "A test order was paid, delivered and paid out", ok: f.paidOrders > 0 && f.deliveredOrders > 0 && f.paidPayouts > 0, detail: `${f.paidOrders} paid · ${f.deliveredOrders} delivered · ${f.paidPayouts} payouts made`, route: "/admin/orders" },
+    { key: "razorpay_live", group: "Payments", title: "Razorpay uses live keys", ok: live, detail: live ? "Live" : ready.provider === "not_connected" ? "Not connected" : "Still in test mode: switch on launch day", route: "/admin/settings" },
+    { key: "route", group: "Payments", title: "Makers are paid automatically (Razorpay Route)", ok: routeEnabled() && f.linkedMakers >= f.publishedMakers && f.publishedMakers > 0, detail: `${routeEnabled() ? "Route on" : "Route off"} · ${f.linkedMakers} of ${f.publishedMakers} makers linked; the rest are paid by bank transfer from Payouts`, route: "/admin/payouts" },
+    { key: "bea", group: "Services", title: "Bea is connected", ok: set("ANTHROPIC_API_KEY") || set("OLLAMA_BASE_URL"), detail: set("ANTHROPIC_API_KEY") ? "Claude" : "Not connected", route: "/admin/settings" },
+    { key: "emails", group: "Services", title: "Order emails are set up", ok: set("ZEPTOMAIL_TOKEN") || set("SMTP_HOST"), detail: "Buyers and makers get no order emails yet", route: "/admin/settings" },
+    { key: "domain", group: "Services", title: "The site runs on baksatales.com", ok: /(^|\.)baksatales\.com$/.test(host), detail: host ? `Now on ${host}` : "Unknown", route: "" },
+    { key: "team", group: "Services", title: "At least two people can sign in as admin", ok: f.admins >= 2, detail: `${f.admins} admin${f.admins === 1 ? "" : "s"}`, route: "/admin/team" },
+  ];
+  const manual = [
+    { key: "ca_review", group: "Your checks", title: "Your CA has confirmed the 12% commission, GST on it and TCS" },
+    { key: "legal_pages", group: "Your checks", title: "Terms, Privacy, Returns and Shipping pages read and approved" },
+    { key: "phone_test", group: "Your checks", title: "Bought something on a phone, start to finish" },
+    { key: "maker_briefing", group: "Your checks", title: "Makers know how to dispatch and mark orders shipped" },
+  ].map(m => ({ ...m, ok: !!f.ticks[m.key], detail: f.ticks[m.key] ? `Ticked by ${f.ticks[m.key]!.by}` : "", route: "", manual: true }));
+  res.json({ checks: [...auto, ...manual] });
+});
+router.put("/admin/content/launch/:key", writes, async (req, res): Promise<void> => {
+  const { db } = await admin(req);
+  const key = String(req.params.key ?? "");
+  if (!["ca_review", "legal_pages", "phone_test", "maker_briefing"].includes(key)) throw new HttpError(404, "Unknown check.");
+  const r = await db.rpc("baksa_admin_tick_launch", { _key: key, _done: (req.body ?? {}).done === true });
+  dbError(r.error, "The check could not be saved.", S37);
+  res.json({ message: "Saved." });
 });
 export default router;

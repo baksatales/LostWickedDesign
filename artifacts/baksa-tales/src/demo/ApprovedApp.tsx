@@ -795,7 +795,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         hydrateAdminSettings(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
       } else if (route.tpl === 'AdminTeam' && !rt?.supabaseUrl) {
         hydrateAdminTeam(ctx, rt?.supabaseUrl ?? '', rt?.supabaseAnonKey ?? '');
-      } else if (route.tpl === 'AdminPayouts') {
+      } else if (route.tpl === 'AdminPayouts' && !rt?.supabaseUrl) {
         hydrateAdminPayouts(ctx);
       } else if (route.tpl === 'AdminProducts') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminProductsLive(ctx); else hydrateAdminProducts(ctx);

@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team", "037_admin_payouts_customers_launch"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -782,3 +782,40 @@ it("team: admins see the team, add a confirmed account, and can't remove themsel
   await fails("select baksa_admin_remove_admin($1)", [id(1)], "P0002");
   await db.exec("reset role"); await db.query("insert into user_roles values($1,'admin')", [id(1)]); await db.query("delete from user_roles where user_id=$1 and role='admin'", [id(3)]);
 });
+
+it("payouts, customers and launch checks: real figures for the team only; manual payouts marked paid once", async () => {
+  const { checkoutId, order, total } = await bound(1, 3, "order_Payout0001");
+  await as("service"); await confirm(order, "pay_Payout0001", total);
+  await db.exec("reset role"); await db.query("delete from baksa_maker_payout_accounts where maker_id=$1", [id(20)]);
+  await as("service"); await one("select baksa_route_plan($1) r", [checkoutId]);
+  for (const sql of ["select baksa_admin_payouts()", "select baksa_admin_customers()", "select baksa_admin_launch()", "select baksa_admin_tick_launch('ca_review', true)"]) {
+    await as(2); await fails(sql, [], "42501"); await as(3); await fails(sql, [], "42501");
+  }
+  await as(1);
+  type P = { totals: Record<string, { count: number }>; makers: { brand: string; linkedAccount: boolean; manual: number; owedPaise: number }[]; payouts: { id: string; status: string; orderNo: string; reference: string | null }[] };
+  const p = await one<P>("select baksa_admin_payouts() r");
+  const mine = p.payouts.find(x => x.status === "manual")!;
+  expect(mine).toBeTruthy();
+  expect(p.makers.find(m => m.brand === "Fixture maker")).toMatchObject({ linkedAccount: false });
+  expect(p.makers.find(m => m.brand === "Fixture maker")!.manual).toBeGreaterThanOrEqual(1);
+  await fails("select baksa_admin_mark_paid($1,'x')", [mine.id], "P0001");
+  await db.query("select baksa_admin_mark_paid($1,' UTR123456 ')", [mine.id]);
+  await fails("select baksa_admin_mark_paid($1,'UTR123456')", [mine.id], "P0001"); // only once
+  const after = (await one<P>("select baksa_admin_payouts() r")).payouts.find(x => x.id === mine.id)!;
+  expect(after).toMatchObject({ status: "released", reference: "UTR123456" });
+  type C = { accounts: number; customers: { email: string; name: string; city: string; orders: number; spentPaise: number }[] };
+  const c = await one<C>("select baksa_admin_customers() r");
+  const buyer = c.customers.find(x => x.email === "buyer@example.invalid")!;
+  expect(buyer).toMatchObject({ name: "Buyer fixture", city: "Delhi" });
+  expect(buyer.orders).toBeGreaterThanOrEqual(1);
+  expect(JSON.stringify(c)).not.toContain("Test road"); // no street addresses
+  expect(JSON.stringify(c)).not.toContain("9876543210"); // no phone numbers
+  await db.query("select baksa_admin_tick_launch('ca_review', true)");
+  const l = await one<{ publishedMakers: number; liveProducts: number; paidOrders: number; paidPayouts: number; ticks: Record<string, unknown> }>("select baksa_admin_launch() r");
+  expect(l.publishedMakers).toBeGreaterThanOrEqual(1); expect(l.paidOrders).toBeGreaterThanOrEqual(1); expect(l.paidPayouts).toBeGreaterThanOrEqual(1);
+  expect(Object.keys(l.ticks)).toEqual(["ca_review"]);
+  await db.query("select baksa_admin_tick_launch('ca_review', false)");
+  expect((await one<{ ticks: Record<string, unknown> }>("select baksa_admin_launch() r")).ticks).toEqual({});
+  await fails("select baksa_admin_tick_launch('Bad Key!', true)", [], "22023");
+});
+

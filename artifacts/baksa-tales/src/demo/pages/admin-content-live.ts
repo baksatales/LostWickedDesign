@@ -58,7 +58,7 @@ export function adminContentNav(root: HTMLElement, path: string) {
     }
   }
   const p = path === '/admin/dev' ? '/admin/dev-requests' : path;
-  const mine = ['/admin/journal', '/admin/events', '/admin/dsdt', '/admin/dev-requests', '/admin/bea', '/admin/media', '/admin/analytics', '/admin/coupons', '/admin/enquiries', '/admin/team', '/admin/settings'].includes(p);
+  const mine = ['/admin/journal', '/admin/events', '/admin/dsdt', '/admin/dev-requests', '/admin/bea', '/admin/media', '/admin/analytics', '/admin/coupons', '/admin/enquiries', '/admin/team', '/admin/settings', '/admin/payouts', '/admin/customers', '/admin/launch'].includes(p);
   if (mine) $$<HTMLAnchorElement>(root, 'aside a.it').forEach(a => a.classList.toggle('on', a.getAttribute('data-route') === p));
 }
 
@@ -466,10 +466,110 @@ function settings(ctx: Ctx) {
   })().catch(e => failed(content, e, 'Settings'));
 }
 
+
+// Payouts --------------------------------------------------------------------------------------------------
+interface Payout { id: string; orderNo: string; maker: string; product: string; amountPaise: number; status: string; createdAt: string; releasedAt: string | null; error: string | null; reference: string | null; orderStatus: string; deliveredOn: string | null; dueOn: string | null }
+interface PayoutData { returnWindowDays: number; routeEnabled: boolean; totals: Record<string, { count: number; amountPaise: number }>; makers: { id: string; brand: string; linkedAccount: boolean; bankDetails: string; owedPaise: number; paidPaise: number; manual: number }[]; payouts: Payout[] }
+const PSTATUS: Record<string, [string, string]> = { pending: ['Sending', 't-wait'], held: ['On hold', 't-wait'], manual: ['Pay by bank', 't-hot'], released: ['Paid', 't-ok'], reversed: ['Taken back', ''], skipped: ['Nothing due', ''] };
+function payouts(ctx: Ctx) {
+  const content = $<HTMLElement>(ctx.root, '.content'); if (!content) return;
+  tid(content, 'admin-payouts');
+  let d: PayoutData | null = null; let tab = 'todo'; let paying = ''; let msg: { text: string; ok: boolean } | null = null; let busy = false;
+  const today = new Date().toISOString().slice(0, 10);
+  const ready = (p: Payout) => p.status === 'manual' && !!p.dueOn && p.dueOn <= today;
+  const render = () => {
+    if (!d) return;
+    const t = (k: string) => d!.totals[k] ?? { count: 0, amountPaise: 0 };
+    const owed = ['pending', 'held', 'manual'].reduce((a, k) => a + t(k).amountPaise, 0);
+    const lists: Record<string, Payout[]> = { todo: d.payouts.filter(p => p.status === 'manual'), waiting: d.payouts.filter(p => ['pending', 'held'].includes(p.status)), paid: d.payouts.filter(p => p.status === 'released'), all: d.payouts };
+    const names: [string, string][] = [['todo', 'Pay by bank'], ['waiting', 'With Razorpay'], ['paid', 'Paid'], ['all', 'All']];
+    const shown = lists[tab] ?? [];
+    const stat = (cap: string, v: string, sub2: string) => `<div class="card stat"><div class="cap">${cap}</div><div class="n">${v}</div><div class="d">${sub2}</div></div>`;
+    const when = (p: Payout) => p.status === 'released' ? `Paid ${day(p.releasedAt)}` : p.dueOn ? (p.dueOn <= today ? `Due since ${day(p.dueOn)}` : `Due ${day(p.dueOn)}`) : p.orderStatus === 'cancelled' ? 'Cancelled' : 'After delivery';
+    const row = (p: Payout) => `<tr data-testid="row-payout-${esc(p.orderNo)}"><td><b style="font-weight:500">${esc(p.maker)}</b>${sub(`${p.orderNo} · ${p.product}`)}</td><td>${formatINR(p.amountPaise)}</td>
+      <td><span class="pill ${PSTATUS[p.status]?.[1] ?? ''}">${esc(PSTATUS[p.status]?.[0] ?? p.status)}</span>${p.error ? sub(`Problem: ${p.error}`) : ''}${p.reference ? sub(`Ref ${p.reference}`) : ''}</td><td>${esc(when(p))}</td>
+      <td style="text-align:right">${p.status === 'manual' ? (paying === p.id ? `<span class="row" style="gap:6px;justify-content:flex-end"><input data-ref placeholder="Bank reference (UTR)" style="${box};width:190px" data-testid="input-payout-ref"><button type="button" class="btn p s" data-confirm="${esc(p.id)}" data-testid="button-confirm-paid">Save</button><button type="button" class="btn g s" data-cancel>Cancel</button></span>` : `<button type="button" class="btn ${ready(p) ? 'p' : 'g'} s" data-pay="${esc(p.id)}" data-testid="button-mark-paid">Mark paid</button>`) : ''}</td></tr>`;
+    content.innerHTML = page(content, 'Money', 'Payouts', `What each maker is owed and what has been paid. Money is due ${d.returnWindowDays} days after delivery, once the return window closes.`)
+      + `<div class="grid g4" style="margin-bottom:18px">${stat('Owed to makers', formatINR(owed), `${t('pending').count + t('held').count + t('manual').count} payouts`)}${stat('Pay by bank', formatINR(t('manual').amountPaise), `${t('manual').count} waiting, makers without Razorpay`)}${stat('With Razorpay', formatINR(t('pending').amountPaise + t('held').amountPaise), d.routeEnabled ? 'sent automatically when due' : 'Route is off')}${stat('Paid so far', formatINR(t('released').amountPaise), `${t('released').count} payouts`)}</div>`
+      + (msg ? `<div class="note ${msg.ok ? 's' : 'b'}" style="margin:0 0 14px" data-testid="text-payout-flash"><div>${esc(msg.text)}</div></div>` : '')
+      + `<div class="tabs">${names.map(([k, n]) => `<a href="#" data-tab="${k}" class="${tab === k ? 'on' : ''}">${n} (${lists[k]!.length})</a>`).join('')}</div>`
+      + `<div class="card tight" style="margin-bottom:18px"><table><thead><tr><th>Maker and order</th><th>Payout</th><th>Status</th><th>When</th><th></th></tr></thead><tbody>${shown.map(row).join('') || `<tr><td colspan="5" style="padding:26px;text-align:center;color:#8A7C75" data-testid="text-payouts-empty">${tab === 'todo' ? 'Nothing to pay by bank right now.' : 'No payouts here yet. They appear when buyers pay.'}</td></tr>`}</tbody></table></div>`
+      + `<div class="card tight"><table><thead><tr><th>Maker</th><th>How they’re paid</th><th>Owed</th><th>Paid</th></tr></thead><tbody>${d.makers.map(m => `<tr><td><b style="font-weight:500">${esc(m.brand)}</b></td><td>${m.linkedAccount ? '<span class="pill t-ok">Razorpay linked</span>' : m.bankDetails === 'waiting' ? '<span class="pill t-wait">Bank details sent: set up in Sales &amp; payments</span>' : '<span class="pill t-hot">No bank details yet</span>'}</td><td>${formatINR(m.owedPaise)}</td><td>${formatINR(m.paidPaise)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted" style="padding:18px">No makers yet.</td></tr>'}</tbody></table></div>
+      <p class="xs muted" style="margin-top:12px">“Pay by bank”: transfer the amount from the Baksa account, then Mark paid with the bank reference. Once a maker has a Razorpay linked account, their payouts are sent for you.</p>`;
+    $$<HTMLAnchorElement>(content, '[data-tab]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); tab = a.getAttribute('data-tab')!; paying = ''; msg = null; render(); }));
+    $$<HTMLButtonElement>(content, '[data-pay]').forEach(b => b.addEventListener('click', () => { paying = b.getAttribute('data-pay')!; msg = null; render(); $<HTMLInputElement>(content, '[data-ref]')?.focus(); }));
+    $<HTMLElement>(content, '[data-cancel]')?.addEventListener('click', () => { paying = ''; render(); });
+    $<HTMLButtonElement>(content, '[data-confirm]')?.addEventListener('click', () => void (async () => {
+      if (busy) return; busy = true;
+      const p = d!.payouts.find(x => x.id === paying);
+      try {
+        const r = await liveApi<{ message: string }>(await token(), `/admin/content/payouts/${paying}/paid`, { method: 'POST', body: { reference: $<HTMLInputElement>(content, '[data-ref]')?.value ?? '' } });
+        msg = { text: `${p?.maker ?? ''} · ${formatINR(p?.amountPaise ?? 0)}: ${r.message}`, ok: true }; paying = ''; await load();
+      } catch (e) { msg = { text: e instanceof Error ? e.message : 'It could not be saved.', ok: false }; render(); }
+      finally { busy = false; }
+    })());
+  };
+  const load = async () => { d = await liveApi<PayoutData>(await token(), '/admin/content/payouts'); render(); };
+  content.innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+  load().catch(e => failed(content, e, 'Payouts'));
+}
+
+// Customers ---------------------------------------------------------------------------------------------------
+interface Customer { userId: string; name: string; email: string; city: string; orders: number; spentPaise: number; giftNotes: number; firstOrder: string; lastOrder: string }
+function customers(ctx: Ctx) {
+  const content = $<HTMLElement>(ctx.root, '.content'); if (!content) return;
+  tid(content, 'admin-customers');
+  let all: Customer[] = []; let accounts = 0; let q = ''; let sort: 'recent' | 'spent' | 'orders' = 'recent';
+  const render = () => {
+    const needle = q.toLowerCase();
+    const list = all.filter(c => !needle || `${c.name} ${c.email} ${c.city}`.toLowerCase().includes(needle))
+      .sort((a, b) => sort === 'spent' ? b.spentPaise - a.spentPaise : sort === 'orders' ? b.orders - a.orders : b.lastOrder.localeCompare(a.lastOrder));
+    const repeat = all.filter(c => c.orders > 1).length;
+    const spent = all.reduce((s, c) => s + c.spentPaise, 0);
+    const stat = (cap: string, v: string, d2: string) => `<div class="card stat"><div class="cap">${cap}</div><div class="n">${v}</div><div class="d">${d2}</div></div>`;
+    content.innerHTML = page(content, 'People', 'Customers', 'Everyone who has paid for an order. Addresses and phone numbers stay on each order, not in this list.')
+      + `<div class="grid g4" style="margin-bottom:18px">${stat('Customers', String(all.length), 'paid at least once')}${stat('Came back', String(repeat), all.length ? `${Math.round((repeat / all.length) * 100)}% ordered again` : '—')}${stat('Average spend', all.length ? formatINR(Math.round(spent / all.length)) : '—', 'per customer')}${stat('Accounts', String(accounts), 'shopper sign-ups, with or without orders')}</div>`
+      + `<div class="row" style="gap:10px;margin-bottom:12px"><input data-q value="${esc(q)}" placeholder="Search name, email or city" style="${box};max-width:320px" data-testid="input-customer-search"><select data-sort style="${box};width:auto">${[['recent', 'Latest order first'], ['spent', 'Spent most'], ['orders', 'Most orders']].map(([k, t]) => `<option value="${k}"${sort === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`
+      + `<div class="card tight"><table><thead><tr><th>Customer</th><th>City</th><th>Orders</th><th>Spent</th><th>Last order</th></tr></thead><tbody>${list.map(c => `<tr data-testid="row-customer"><td><b style="font-weight:500">${esc(c.name || c.email)}</b>${c.name ? sub(c.email) : ''}</td><td>${esc(c.city || '—')}</td><td>${c.orders}${c.giftNotes ? sub(`${c.giftNotes} as gifts`) : ''}</td><td>${formatINR(c.spentPaise)}</td><td>${esc(day(c.lastOrder))}${sub(`since ${day(c.firstOrder)}`)}</td></tr>`).join('') || `<tr><td colspan="5" style="padding:26px;text-align:center;color:#8A7C75" data-testid="text-customers-empty">${all.length ? 'Nobody matches that search.' : 'No customers yet. They appear here after their first paid order.'}</td></tr>`}</tbody></table></div>`;
+    const qi = $<HTMLInputElement>(content, '[data-q]');
+    qi?.addEventListener('input', () => { q = qi.value; const pos = qi.selectionStart; render(); const n = $<HTMLInputElement>(content, '[data-q]'); n?.focus(); n?.setSelectionRange(pos, pos); });
+    $<HTMLSelectElement>(content, '[data-sort]')?.addEventListener('change', e => { sort = (e.target as HTMLSelectElement).value as typeof sort; render(); });
+  };
+  content.innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+  void (async () => { const r = await liveApi<{ accounts: number; customers: Customer[] }>(await token(), '/admin/content/customers'); all = r.customers; accounts = r.accounts; render(); })().catch(e => failed(content, e, 'Customers'));
+}
+
+// Launch checks ------------------------------------------------------------------------------------------------
+interface Check { key: string; group: string; title: string; ok: boolean; detail: string; route: string; manual?: boolean }
+function launch(ctx: Ctx) {
+  const content = $<HTMLElement>(ctx.root, '.content'); if (!content) return;
+  tid(content, 'admin-launch');
+  let checks: Check[] = [];
+  const render = () => {
+    const done = checks.filter(c => c.ok).length;
+    const groups = [...new Set(checks.map(c => c.group))];
+    content.innerHTML = page(content, 'System', 'Launch checks', 'Worked out from how the site is really set up. Your own checks you tick yourself.')
+      + `<div class="card" style="margin-bottom:18px"><div class="row" style="justify-content:space-between"><b style="font-weight:500" data-testid="text-launch-progress">${done} of ${checks.length} ready</b><span class="xs muted">${done === checks.length ? 'Ready to go live' : 'Not ready yet'}</span></div><div class="bar" style="height:8px;margin-top:10px"><i style="width:${checks.length ? (done / checks.length) * 100 : 0}%;background:#2F6B3F"></i></div></div>`
+      + groups.map(g => `<div class="card" style="margin-bottom:14px"><h3>${esc(g)}</h3>${checks.filter(c => c.group === g).map(c => `<div class="row" style="gap:12px;padding:11px 0;border-bottom:1px solid #F0E8DE;align-items:flex-start" data-testid="check-${c.key}">
+          ${c.manual ? `<input type="checkbox" data-tick="${c.key}"${c.ok ? ' checked' : ''} style="margin-top:3px" data-testid="tick-${c.key}">` : `<span style="width:18px;height:18px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#fff;background:${c.ok ? '#2F6B3F' : '#C9A227'}">${c.ok ? '✓' : '!'}</span>`}
+          <div style="flex:1"><div style="font-size:13.5px;font-weight:500">${esc(c.title)}</div>${c.detail ? `<div class="xs muted" style="margin-top:2px">${esc(c.detail)}</div>` : ''}</div>
+          ${c.route && !c.ok ? `<a href="#" data-route="${esc(c.route)}" class="xs" style="color:#752F43;white-space:nowrap">Fix →</a>` : ''}</div>`).join('')}</div>`).join('');
+    $$<HTMLInputElement>(content, '[data-tick]').forEach(cb => cb.addEventListener('change', () => void (async () => {
+      cb.disabled = true;
+      try { await liveApi(await token(), `/admin/content/launch/${cb.getAttribute('data-tick')}`, { method: 'PUT', body: { done: cb.checked } }); await load(); }
+      catch { cb.checked = !cb.checked; cb.disabled = false; }
+    })()));
+  };
+  const load = async () => { checks = (await liveApi<{ checks: Check[] }>(await token(), '/admin/content/launch')).checks; render(); };
+  content.innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+  load().catch(e => failed(content, e, 'Launch checks'));
+}
+
 const pages: Record<string, (ctx: Ctx) => void> = {
   '/admin/journal': journal, '/admin/events': events, '/admin/dsdt': dsdt, '/admin/dev-requests': devRequests, '/admin/dev': devRequests,
   '/admin/bea': bea, '/admin/media': media, '/admin/analytics': analytics, '/admin/coupons': coupons,
   '/admin/enquiries': enquiries, '/admin/team': team, '/admin/settings': settings,
+  '/admin/payouts': payouts, '/admin/customers': customers, '/admin/launch': launch,
 };
 /** Live admin: draws the content page for this path; false when the path isn't one of these. */
 export function adminContentLive(ctx: Ctx, supabaseUrl: string): boolean {
