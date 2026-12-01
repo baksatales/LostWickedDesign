@@ -27,6 +27,7 @@ import { hydrateMakerGrowthLive } from './pages/maker-growth-live';
 import { hydrateAdminCourses } from './pages/admin-courses';
 import { adminContentLive, adminContentNav } from './pages/admin-content-live';
 import { hydrateStudioLive } from './pages/studio-live';
+import { hydrateAccountLive } from './pages/account-live';
 import { liveSidebarCounts } from './sidebar-counts';
 import { LOGO, swapLogo } from './brand-logo';
 import { mountHeaderSearch } from './search-suggest';
@@ -257,6 +258,8 @@ function resolve(path: string): RouteDef | null {
     // Still checking for live mode: show nothing yet rather than the sample design.
     if (!isLiveSettled()) return { tpl: 'CheckoutLive', kind: 'none', hydrate: c => { c.root.style.visibility = 'hidden'; c.cleanups.push(() => { c.root.style.visibility = ''; }); } };
   }
+  // Live mode: the shopper's account on the approved design (bugs #26, #27, #29, #31).
+  if (isLiveMode() && (p === '/account' || p.startsWith('/account/'))) return { tpl: 'Account', kind: 'none', hydrate: hydrateAccountLive };
   if (fixed[p]) return fixed[p];
   const m = p.match(/^\/(?:product|shop)\/([^/]+)$/);
   if (m) return { tpl: 'Product', kind: 'store', hydrate: hydrateProduct, params: { slug: decodeURIComponent(m[1]) } };
@@ -1361,9 +1364,11 @@ function ApprovedRoutes() {
   }, [redirectTo, navigate]);
   if (redirectTo) return null;
 
+  // Wait for live mode to settle so the old portal never flashes before the new account.
+  if ((location === '/account' || location.startsWith('/account/')) && !liveSettled) return null;
   if (
     location === '/reset-password' ||
-    location === '/account' || location.startsWith('/account/')
+    (!live && (location === '/account' || location.startsWith('/account/')))
   ) {
     return <BaksaApp />;
   }

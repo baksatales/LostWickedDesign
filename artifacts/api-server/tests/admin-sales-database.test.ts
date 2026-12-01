@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team", "037_admin_payouts_customers_launch", "038_sidebar_counts"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team", "037_admin_payouts_customers_launch", "038_sidebar_counts", "039_buyer_account"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -836,5 +836,31 @@ it("sidebar counts: real to-dos for the team and for each maker", async () => {
   await fails("select baksa_admin_set_feels($1, array['nonsense'])", [PRODUCT], "22023");
   await fails("select baksa_admin_set_feels($1, array['heart'])", [id(99)], "P0002");
   expect(await one("select baksa_admin_set_feels($1, '{}') r", [PRODUCT])).toEqual([]);
+});
+
+it("buyer account: own reminders only, next date comes round each year, addresses default and delete", async () => {
+  await as("anon"); await fails("select baksa_my_reminders()", [], "42501");
+  await as(3);
+  await fails("select baksa_save_reminder(null, 'x', current_date, true, 10)", [], "P0001");
+  const past = await one<string>("select baksa_save_reminder(null, 'Maa’s birthday', (current_date - interval '30 days')::date, true, 10) r");
+  await one("select baksa_save_reminder(null, 'Anniversary', (current_date + interval '5 days')::date, false, 7) r");
+  const mine = await one<{ id: string; title: string; next: string }[]>("select baksa_my_reminders() r");
+  expect(mine.map(r => r.title)).toEqual(["Anniversary", "Maa’s birthday"]); // soonest first
+  expect(new Date(mine[1]!.next).getTime()).toBeGreaterThan(Date.now()); // a yearly date already past this year comes next year
+  await as(4); expect(await one("select baksa_my_reminders() r")).toEqual([]);
+  await fails("select baksa_delete_reminder($1)", [past], "P0002");
+  await as(3); await db.query("select baksa_delete_reminder($1)", [past]);
+  expect((await one<unknown[]>("select baksa_my_reminders() r")).length).toBe(1);
+  // addresses: id(43) belongs to buyer 3 and is on one of their orders, so it can't be deleted
+  await db.exec("reset role");
+  await db.query("insert into checkouts(user_id,address_id,items_paise,total_paise,payment_method) values($2,$1,100,100,'upi')", [id(43), id(3)]);
+  await as(3); await fails("select baksa_address_delete($1)", [id(43)], "P0001");
+  await db.exec("reset role");
+  await db.query("insert into addresses(id,user_id,full_name,phone,house,road,pincode,state) values($1,$2,'Second','9876543210','3','Lane','110001','Delhi')", [id(45), id(3)]);
+  await as(3); await db.query("select baksa_address_set_default($1)", [id(45)]);
+  await db.exec("reset role");
+  expect((await db.query<{ id: string }>("select id from addresses where user_id=$1 and is_default", [id(3)])).rows.map(r => r.id)).toEqual([id(45)]);
+  await as(4); await fails("select baksa_address_delete($1)", [id(45)], "P0002");
+  await as(3); await db.query("select baksa_address_delete($1)", [id(45)]);
 });
 
