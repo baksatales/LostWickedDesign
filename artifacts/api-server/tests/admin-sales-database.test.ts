@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team", "037_admin_payouts_customers_launch", "038_sidebar_counts", "039_buyer_account", "040_bought_together"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team", "037_admin_payouts_customers_launch", "038_sidebar_counts", "039_buyer_account", "040_bought_together", "041_bundles"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -878,4 +878,64 @@ it("frequently bought together: only paid checkouts, only pieces on sale, no buy
   await as("anon");
   expect(await one("select baksa_bought_together($1) r", [PRODUCT])).toEqual([{ productId: a, together: 2 }, { productId: b, together: 1 }]); // c is a draft; pending ones don't count
   expect(await one("select baksa_bought_together($1) r", [id(99)])).toEqual([]);
+});
+
+it("bundles: one maker's live pieces, reviewed first, max 50% off, and checkout shares the price across the pieces", async () => {
+  const second = id(70);
+  await db.exec("reset role");
+  await db.exec(`insert into products(id,maker_id,name,slug,price_paise,stock,status,material,story,maker_verified)
+      values('${second}','${id(20)}','Second object','second-object',30000,4,'live','Verified','Verified story',true);
+    insert into product_images(product_id,url) values('${second}','https://example.invalid/second.jpg');`);
+  await as(1);
+  await db.query(`select baksa_admin_review_listing($1,'approved',$2::jsonb)`, [second, ALL]);
+  await db.query("select baksa_sales_approve_listing($1,true)", [second]);
+  const items = JSON.stringify([{ productId: PRODUCT, qty: 1 }, { productId: second, qty: 1 }]); // full price 40000
+  const save = (who: number, price: number, extra: unknown[] = [null, id(20)], submit = true) =>
+    one<{ id: string; status: string; fullPaise: number }>("select baksa_bundle_save($1,$2,'Desk set','Two pieces',$3,$4::jsonb,$5) r", [...extra, price, items, submit]);
+  // Who can make one
+  for (const who of [3, 4] as const) { await as(who); await fails("select baksa_bundle_save(null,$1,'Desk set','',30000,$2::jsonb,true)", [id(20), items], "42501"); }
+  await as("anon"); await fails("select baksa_bundle_save(null,$1,'Desk set','',30000,$2::jsonb,true)", [id(20), items], "42501");
+  // Price and pieces rules (maker)
+  await as(2);
+  await fails("select baksa_bundle_save(null,$1,'Desk set','',40000,$2::jsonb,true)", [id(20), items], "P0001"); // not cheaper
+  await fails("select baksa_bundle_save(null,$1,'Desk set','',19999,$2::jsonb,true)", [id(20), items], "P0001"); // over 50% off
+  await fails("select baksa_bundle_save(null,$1,'Desk set','',9000,$2::jsonb,true)", [id(20), JSON.stringify([{ productId: PRODUCT }])], "P0001"); // one piece
+  const b = await save(2, 30000);
+  expect(b).toMatchObject({ status: "review", fullPaise: 40000 });
+  await as("anon"); expect(await one("select baksa_public_bundles() r")).toEqual([]); // not live until reviewed
+  await as(2); await fails("select baksa_bundle_review($1,true,'')", [b.id], "42501");
+  await as(1); await fails("select baksa_bundle_review($1,false,'')", [b.id], "P0001"); // a note is needed to send back
+  await db.query("select baksa_bundle_review($1,true,'')", [b.id]);
+  await as("anon");
+  const pub = await one<{ id: string; items: unknown[]; pricePaise: number }[]>("select baksa_public_bundles() r");
+  expect(pub).toHaveLength(1); expect(pub[0]).toMatchObject({ pricePaise: 30000 }); expect(pub[0]!.items).toHaveLength(2);
+  // A maker's edit to a live bundle goes back for review
+  await as(2); expect((await save(2, 32000, [b.id, null], false)).status).toBe("review");
+  await as(1); await db.query("select baksa_bundle_review($1,true,'')", [b.id]);
+  // Checkout: 32000 shared 10000:30000 -> 8000 + 24000; one piece bought on its own as well
+  await as(3);
+  const q = await one<{ itemsPaise: number; lines: { productId: string; amountPaise: number; bundleId?: string; quantity: number }[] }>(
+    "select baksa_sales_quote($1::jsonb,$2) r", [JSON.stringify([{ bundleId: b.id, quantity: 1 }, { productId: PRODUCT, quantity: 1 }]), id(43)]);
+  expect(q.itemsPaise).toBe(32000 + 10000);
+  expect(q.lines.filter(l => l.bundleId).map(l => [l.productId, l.amountPaise])).toEqual(expect.arrayContaining([[PRODUCT, 8000], [second, 24000]]));
+  await fails("select baksa_sales_quote($1::jsonb,$2)", [JSON.stringify([{ bundleId: b.id, productId: PRODUCT, quantity: 1 }]), id(43)]);
+  await fails("select baksa_sales_quote($1::jsonb,$2)", [JSON.stringify([{ bundleId: b.id, quantity: 5 }]), id(43)], "BK409"); // only 5 of PRODUCT, 4 of second
+  const r = await one<{ checkoutId: string }>("select baksa_sales_reserve($1::jsonb,$2,$3,'') r", [JSON.stringify([{ bundleId: b.id, quantity: 1 }, { productId: PRODUCT, quantity: 1 }]), id(43), id(170)]);
+  await db.exec("reset role");
+  const rows = (await db.query<{ product_id: string; amount_paise: number; bundle_id: string | null }>("select product_id, amount_paise, bundle_id from orders where checkout_id=$1 order by amount_paise", [r.checkoutId])).rows;
+  expect(rows.map(x => [x.amount_paise, x.bundle_id === b.id])).toEqual([[8000, true], [10000, false], [24000, true]]);
+  expect(await one<number>("select total_paise r from checkouts where id=$1", [r.checkoutId])).toBe(42000 + 9900); // under the free-shipping line
+  expect(await stock()).toBe(3);
+  // Pause, and paused bundles can't be bought
+  await as(2); await db.query("select baksa_bundle_pause($1,true)", [b.id]);
+  await as(3); await fails("select baksa_sales_quote($1::jsonb,$2)", [JSON.stringify([{ bundleId: b.id, quantity: 1 }]), id(43)], "BK409");
+  // Admin-made bundles go live straight away; another shop's pieces are refused
+  await as(1);
+  expect((await save(1, 36000)).status).toBe("live");
+  await db.exec("reset role");
+  await db.exec(`insert into makers(id,owner_user_id,brand,craft,published,gst_registered,state) values('${id(21)}','${id(4)}','Other maker','Craft',true,true,'Delhi')`);
+  await as(1); await fails("select baksa_bundle_save(null,$1,'Mixed','',30000,$2::jsonb,true)", [id(21), items], "P0001");
+  await as(4); await fails("select baksa_bundle_delete($1)", [b.id], "42501");
+  await as(2); await db.query("select baksa_bundle_delete($1)", [b.id]);
+  expect((await one<unknown[]>("select baksa_maker_bundles($1) r", [id(20)])).length).toBe(1);
 });

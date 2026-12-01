@@ -6,7 +6,7 @@
  */
 import type { DemoMaker, DemoProduct } from './catalog';
 import type { GiftFeel, Occasion, Recipient } from './domain';
-import { getState, setLiveCatalog, type DemoState } from './store';
+import { getState, setLiveCatalog, type DemoState, type LiveBundle } from './store';
 
 export interface LiveCatalogProduct {
   id: string; slug: string; makerId: string; name: string; pricePaise: number; image: string;
@@ -62,14 +62,17 @@ export function toDemoProduct(p: LiveCatalogProduct): DemoProduct {
 
 /** Pure: the storefront state with the real catalogue in place of the sample one.
  * Bag and wishlist keep only items that exist in the real catalogue. */
-export function liveState(s: DemoState, catalog: LiveCatalog): DemoState {
+export function liveState(s: DemoState, catalog: LiveCatalog, bundles: LiveBundle[] = []): DemoState {
   const makers = catalog.makers.map(toDemoMaker);
   const makerIds = new Set(makers.map(m => m.id));
   const products = catalog.products.filter(p => makerIds.has(p.makerId) && (p.status ?? 'live') === 'live').map(toDemoProduct);
   const ids = new Set(products.map(p => p.id));
+  // A bundle shows only while every piece in it is in the live catalogue.
+  const liveBundles = bundles.filter(b => makerIds.has(b.makerId) && b.items.length >= 2 && b.items.every(i => ids.has(i.productId)));
+  const bundleIds = new Set(liveBundles.map(b => b.id));
   return {
-    ...s, makers, products,
-    bag: s.bag.filter(l => l.kind === 'product' && ids.has(l.id)),
+    ...s, makers, products, bundles: liveBundles,
+    bag: s.bag.filter(l => (l.kind === 'product' && ids.has(l.id)) || (l.kind === 'bundle' && bundleIds.has(l.id))),
     wishlist: s.wishlist.filter(id => ids.has(id)),
   };
 }
@@ -93,8 +96,10 @@ export async function initLiveMode(fetcher: typeof fetch = fetch, timeoutMs = 10
     if (!response.ok) return done(false);
     const catalog = await response.json() as LiveCatalog;
     if (catalog.sample !== false || !Array.isArray(catalog.products) || !Array.isArray(catalog.makers)) return done(false);
+    // Bundles (script 041) are optional: the shop works without them.
+    const bundles = await get('/api/bundles').then(r => r.ok ? r.json() as Promise<{ bundles?: LiveBundle[] }> : null).then(d => Array.isArray(d?.bundles) ? d!.bundles : [], () => []);
     live = true;
-    setLiveCatalog(liveState(getState(), catalog));
+    setLiveCatalog(liveState(getState(), catalog, bundles));
     settled = true;
     listeners.forEach(l => l());
     return true;

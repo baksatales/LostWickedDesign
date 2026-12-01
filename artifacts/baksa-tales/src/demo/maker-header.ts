@@ -51,6 +51,18 @@ export function wireMakerHeader(root: HTMLElement, navigate: Nav) {
     g.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); navigate('/maker/growth'); }, true);
     buzz.after(g);
   }
+  // Bundles (script 041) under Products.
+  const prods = navLinks.find(a => a.getAttribute('data-route') === '/maker/products');
+  if (prods && !navLinks.some(a => a.getAttribute('data-route') === '/maker/bundles')) {
+    const b = prods.cloneNode(true) as HTMLAnchorElement;
+    b.setAttribute('data-route', '/maker/bundles'); b.href = '/maker/bundles'; b.setAttribute('data-testid', 'link-nav-bundles');
+    const label = $$<HTMLElement>(b, 'span').find(sp => /Products/.test(sp.textContent ?? '')); if (label) label.textContent = 'Bundles';
+    b.querySelector('.ct')?.remove();
+    const here = location.pathname.replace(/\/+$/, '') === '/maker/bundles';
+    b.classList.toggle('on', here); if (here) prods.classList.remove('on');
+    b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); navigate('/maker/bundles'); }, true);
+    prods.after(b);
+  }
   // Sidebar help: Bea isn't in the portal.
   const help = $<HTMLElement>(root, 'aside .help');
   const helpText = help ? $$<HTMLElement>(help, 'div').find(d => /Ask Bea/.test(d.textContent ?? '')) : null;

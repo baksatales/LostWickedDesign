@@ -17,7 +17,12 @@ import {
 export { TODAY, formatINR };
 export const STORAGE_KEY = 'baksa-approved-demo-v1';
 
-export interface BagLine { kind: 'product' | 'course'; id: string; qty: number }
+export interface BagLine { kind: 'product' | 'course' | 'bundle'; id: string; qty: number }
+/** A maker's bundle (script 041): pieces sold together at one price. */
+export interface LiveBundle {
+  id: string; slug: string; makerId: string; brand: string; name: string; blurb: string; pricePaise: number; fullPaise: number;
+  items: { productId: string; slug: string; name: string; qty: number; pricePaise: number; image: string | null }[];
+}
 export interface Address { pin: string; house: string; road: string; name: string; phone: string; isDefault: boolean; gift: boolean }
 export interface CheckoutState {
   step: 'signin' | 'address' | 'payment' | 'done';
@@ -50,6 +55,8 @@ export interface DemoState {
   briefs: Brief[];
   updates: { date: string; text: string }[];
   paidPayouts: PaidPayout[];
+  /** Live bundles (live mode only). */
+  bundles?: LiveBundle[];
 }
 export interface PaidPayout { makerId: string; brand: string; date: string; orderIds: string[]; grossPaise: number; payoutPaise: number; paidOn: string }
 
@@ -92,12 +99,19 @@ export const imgUrl = (key: string) => /^(https?:)?\/\//i.test(key) || key.start
 export { slugify };
 
 /* ---------------- bag and wishlist ---------------- */
+export const bundleById = (s: DemoState, id: string) => (s.bundles ?? []).find(b => b.id === id || b.slug === id);
+/** How many of a bundle can be bought: limited by its scarcest piece. */
+export function bundleMax(s: DemoState, id: string): number {
+  const b = bundleById(s, id); if (!b) return 0;
+  return Math.min(20, ...b.items.map(i => { const p = productById(s, i.productId); return !p ? 0 : p.madeToOrder ? 20 : Math.floor(Math.max(0, p.stock) / i.qty); }));
+}
 export function maxQty(s: DemoState, id: string): number {
+  if (bundleById(s, id)) return bundleMax(s, id);
   const p = productById(s, id);
   if (!p) return 1;
   return p.madeToOrder ? 20 : Math.max(0, p.stock);
 }
-export function addToBag(s: DemoState, id: string, qty = 1, kind: 'product' | 'course' = 'product'): DemoState {
+export function addToBag(s: DemoState, id: string, qty = 1, kind: BagLine['kind'] = 'product'): DemoState {
   const n = clone(s);
   const line = n.bag.find(l => l.id === id && l.kind === kind);
   if (kind === 'course') { if (!line) n.bag.push({ kind, id, qty: 1 }); return n; }
@@ -122,10 +136,17 @@ export function bagLines(s: DemoState) {
       const c = s.courses.find(x => x.id === l.id);
       return c ? { ...l, name: c.title, maker: c.by, img: 'logo-mark', unitPaise: c.pricePaise, linePaise: c.pricePaise, physical: false } : null;
     }
+    if (l.kind === 'bundle') {
+      const b = bundleById(s, l.id);
+      if (!b) return null;
+      const first = productById(s, b.items[0]?.productId ?? '');
+      return { ...l, name: b.name, maker: b.brand, img: first?.img ?? b.items[0]?.image ?? 'logo-mark', unitPaise: b.pricePaise, linePaise: b.pricePaise * l.qty, physical: true,
+        wasPaise: b.fullPaise * l.qty, includes: b.items.map(i => `${i.qty > 1 ? `${i.qty} × ` : ''}${i.name}`).join(', ') };
+    }
     const p = productById(s, l.id);
     if (!p) return null;
     return { ...l, name: p.name, maker: makerById(s, p.makerId)?.brand ?? '', img: p.img, unitPaise: p.pricePaise, linePaise: p.pricePaise * l.qty, physical: true };
-  }).filter(Boolean) as { kind: 'product' | 'course'; id: string; qty: number; name: string; maker: string; img: string; unitPaise: number; linePaise: number; physical: boolean }[];
+  }).filter(Boolean) as { kind: BagLine['kind']; id: string; qty: number; name: string; maker: string; img: string; unitPaise: number; linePaise: number; physical: boolean; wasPaise?: number; includes?: string }[];
 }
 export function bagTotals(s: DemoState) {
   const lines = bagLines(s);
@@ -506,8 +527,9 @@ export function setLiveCatalog(next: DemoState) {
     const saved = JSON.parse(localStorage.getItem(LIVE_KEY) ?? 'null') as { bag?: BagLine[]; wishlist?: string[] } | null;
     if (saved) {
       const ids = new Set(next.products.map(p => p.id));
+      const bundleIds = new Set((next.bundles ?? []).map(b => b.id));
       next = { ...next,
-        bag: (saved.bag ?? []).filter(l => l.kind === 'product' && ids.has(l.id))
+        bag: (saved.bag ?? []).filter(l => (l.kind === 'product' && ids.has(l.id)) || (l.kind === 'bundle' && bundleIds.has(l.id)))
           .map(l => ({ ...l, qty: Math.max(1, Math.min(l.qty, maxQty(next, l.id) || 1)) })),
         wishlist: (saved.wishlist ?? []).filter(id => ids.has(id)) };
     }

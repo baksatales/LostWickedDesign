@@ -161,3 +161,28 @@ it("serves only published Journal stories and events, and an empty page before s
   expect(await (await fetch(base + "/events")).json()).toEqual([]);
   expect((await call("/admin/content/journal")).status).toBe(403); // makers can't write the Journal
 });
+
+it("quotes bundles alongside pieces, keeps the bundle on each line, and refuses mixed or extra fields", async () => {
+  state.role = "buyer";
+  const B = "60000000-0000-4000-8000-000000000060", P = "50000000-0000-4000-8000-000000000050", A = "43000000-0000-4000-8000-000000000043";
+  state.rpc.mockImplementation(async (fn: string) => fn === "baksa_sales_quote"
+    ? { data: { itemsPaise: 32000, shippingPaise: 0, totalPaise: 32000, lines: [{ productId: P, makerId: "m", name: "Mug", quantity: 1, unitPricePaise: 8000, amountPaise: 8000, bundleId: B, bundleName: "Desk set" }] }, error: null }
+    : fn === "baksa_public_bundles" ? { data: [{ id: B, items: [{ productId: P }] }], error: null } : { data: null, error: null });
+  const ok = await call("/sales/quote", "POST", { lines: [{ bundleId: B, quantity: 1 }], addressId: A });
+  expect(ok.status).toBe(200);
+  expect((await ok.json()).lines[0]).toMatchObject({ bundleId: B, bundleName: "Desk set", amountPaise: 8000 });
+  expect(state.rpc).toHaveBeenCalledWith("baksa_sales_quote", { _lines: [{ bundleId: B, quantity: 1 }], _address: A });
+  for (const bad of [[{ bundleId: B, productId: P, quantity: 1 }], [{ bundleId: B, quantity: 1, pricePaise: 1 }], [{ bundleId: "x", quantity: 1 }], []])
+    expect((await call("/sales/quote", "POST", { lines: bad, addressId: A })).status).toBe(400);
+});
+
+it("lets a maker save a bundle of their own shop and reports the database's reason", async () => {
+  state.rpc.mockResolvedValue({ data: { id: "b1", status: "review" }, error: null });
+  await call("/maker/bundles", "POST", { name: "Desk set", blurb: "", pricePaise: 30000, items: [{ productId: "50000000-0000-4000-8000-000000000050", qty: 1 }, { productId: "50000000-0000-4000-8000-000000000051", qty: 2 }], submit: true });
+  expect(state.rpc).toHaveBeenLastCalledWith("baksa_bundle_save", expect.objectContaining({ _id: null, _maker: "20000000-0000-4000-8000-000000000020", _price: 30000, _submit: true,
+    _items: [{ productId: "50000000-0000-4000-8000-000000000050", qty: 1 }, { productId: "50000000-0000-4000-8000-000000000051", qty: 2 }] }));
+  state.rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "A bundle can be at most 50% off." } });
+  const res = await call("/maker/bundles", "POST", { name: "x", pricePaise: 1, items: [] });
+  expect((await res.json()).error).toBe("A bundle can be at most 50% off.");
+  expect((await call("/admin/content/bundles")).status).toBe(403);
+});

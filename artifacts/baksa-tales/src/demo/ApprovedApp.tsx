@@ -28,6 +28,7 @@ import { hydrateAdminCourses } from './pages/admin-courses';
 import { adminContentLive, adminContentNav } from './pages/admin-content-live';
 import { hydrateStudioLive } from './pages/studio-live';
 import { hydrateAccountLive } from './pages/account-live';
+import { hydrateMakerBundlesLive } from './pages/bundles-live';
 import { liveSidebarCounts } from './sidebar-counts';
 import { LOGO, swapLogo } from './brand-logo';
 import { mountHeaderSearch } from './search-suggest';
@@ -140,6 +141,7 @@ function resolve(path: string): RouteDef | null {
     '/maker/messages': { tpl: 'MakerMessages', kind: 'maker', hydrate: hydrateMakerMessages },
     '/maker/page': { tpl: 'MakerPageEditor', kind: 'maker', hydrate: hydrateMakerPageEditor },
     '/maker/settings': { tpl: 'MakerSettings', kind: 'maker', hydrate: hydrateMakerSettings },
+    '/maker/bundles': { tpl: 'MakerProducts', kind: 'maker' }, // bundles (script 041, live only)
     '/maker/sign-in': { tpl: 'MakerSignIn', kind: 'maker' },
     '/maker/welcome': { tpl: 'MakerWelcome', kind: 'maker' },
     '/maker/mobile': { tpl: 'MakerMobile', kind: 'maker' },
@@ -165,6 +167,7 @@ function resolve(path: string): RouteDef | null {
     '/admin/analytics': { tpl: 'AdminAnalytics', kind: 'admin', hydrate: hydrateAdminTabs },
     '/admin/bea': { tpl: 'AdminBea', kind: 'admin', hydrate: hydrateAdminBea },
     '/admin/launch': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminLaunch },
+    '/admin/bundles': { tpl: 'AdminLaunchChecks', kind: 'admin' }, // bundles (script 041, live only)
     '/admin/sales': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminSales },
     '/admin/messages': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminMessages },
     '/admin/messages/makers': { tpl: 'AdminLaunchChecks', kind: 'admin', hydrate: hydrateAdminMakerMessages },
@@ -821,6 +824,8 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateAdminProductsLive(ctx); else hydrateAdminProducts(ctx);
       } else if (route.tpl === 'AdminMakers') {
         hydrateAdminMakers(ctx);
+      } else if (path === '/maker/bundles') {
+        if (rt?.supabaseUrl) hydrateMakerBundlesLive(ctx); else ctx.navigate('/maker/products');
       } else if (route.tpl === 'MakerProducts') {
         if (rt?.supabaseUrl && rt?.supabaseAnonKey) hydrateMakerProductsLive(ctx);
         else hydrateMakerProducts(ctx, '', '');
@@ -1139,8 +1144,9 @@ function BagDrawer() {
                   <img src={imgUrl(l.img)} alt="" />
                   <div>
                     <p className="bt-name">{l.name}</p>
-                    <p className="bt-maker">{l.maker}</p>
-                    {l.kind === 'product' ? (
+                    <p className="bt-maker">{l.kind === 'bundle' ? `${l.maker} · Bundle` : l.maker}</p>
+                    {l.includes ? <p className="bt-maker" data-testid={`text-bag-includes-${l.id}`} style={{ textTransform: 'none', letterSpacing: 0 }}>{l.includes}</p> : null}
+                    {l.kind === 'product' || l.kind === 'bundle' ? (
                       <div className="bt-qty">
                         <button type="button" aria-label={`Fewer ${l.name}`} data-testid={`button-bag-minus-${l.id}`} onClick={() => update(x => setBagQty(x, l.id, l.qty - 1))}>−</button>
                         <span data-testid={`text-bag-qty-${l.id}`}>{l.qty}</span>
@@ -1149,6 +1155,7 @@ function BagDrawer() {
                     ) : null}
                   </div>
                   <div className="bt-line-end">
+                    {l.wasPaise && l.wasPaise > l.linePaise ? <s style={{ fontSize: 12.5, color: '#8A7C75' }}>{formatINR(l.wasPaise)}</s> : null}
                     <span data-testid={`text-bag-line-${l.id}`}>{formatINR(l.linePaise)}</span>
                     <button type="button" className="bt-link" data-testid={`button-bag-remove-${l.id}`} onClick={() => update(x => setBagQty(x, l.id, 0))}>Remove</button>
                   </div>

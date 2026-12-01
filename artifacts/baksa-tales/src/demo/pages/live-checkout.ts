@@ -52,8 +52,8 @@ export function hydrateLiveCheckout(ctx: Ctx) {
     sp.textContent = i < idx ? '✓' : String(i + 1);
     if (i === idx) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
   });
-  const lines = () => bagLines(getState()).filter(l => l.kind === 'product');
-  const payload = () => ({ lines: lines().map(l => ({ productId: l.id, quantity: l.qty })), addressId });
+  const lines = () => bagLines(getState()).filter(l => l.kind === 'product' || l.kind === 'bundle');
+  const payload = () => ({ lines: lines().map(l => l.kind === 'bundle' ? { bundleId: l.id, quantity: l.qty } : { productId: l.id, quantity: l.qty }), addressId });
   const message = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong. Please try again.';
 
   const renderSummary = () => {

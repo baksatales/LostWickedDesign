@@ -26,7 +26,7 @@ export function awayText(m: DemoMaker): string {
   const line = m.away.message.trim() || `${m.brand} is taking a short break until ${day(last)}.`;
   return `${line}${/[.!?]$/.test(line) ? '' : '.'} ${m.away.takeOrders ? 'You can still order: it ships once they’re back.' : `You can order again from ${day(reopen)}.`}`;
 }
-export function fillProductLive(ctx: Ctx, p: DemoProduct, m: DemoMaker, s: DemoState, addAll?: (ids: string[]) => void) {
+export function fillProductLive(ctx: Ctx, p: DemoProduct, m: DemoMaker, s: DemoState, addAll?: (ids: string[]) => void, addBundle?: (id: string) => void) {
   const { root } = ctx;
   const makerUrl = `/makers/${m.slug}`;
   const photos = (p.images?.length ? p.images : [p.img]).filter(Boolean);
@@ -130,6 +130,7 @@ export function fillProductLive(ctx: Ctx, p: DemoProduct, m: DemoMaker, s: DemoS
     if (!picks.length) hide(love);
   }
   if (addAll) mountTogether(ctx, p, s, love ?? null, addAll);
+  if (addBundle) mountBundles(ctx, p, s, addBundle);
 }
 
 /** "Frequently bought together" (real purchases, script 040), or "Pairs well with" until there are some. */
@@ -180,4 +181,36 @@ function mountTogether(ctx: Ctx, p: DemoProduct, s: DemoState, before: Element |
     const real = boughtTogether(d.products.map(x => x.productId), s.products, 2, published);
     if (real.length) draw(real, true);
   }).catch(() => { /* keep the pairs */ });
+}
+
+/** "Save with a bundle": the maker's live bundles that include this piece (script 041). */
+function mountBundles(ctx: Ctx, p: DemoProduct, s: DemoState, addBundle: (id: string) => void) {
+  const list = (s.bundles ?? []).filter(b => b.items.some(i => i.productId === p.id));
+  if (!list.length) return;
+  const anchor = ctx.root.querySelector('[data-testid="section-bought-together"]') ?? $$<HTMLHeadingElement>(ctx.root, 'h2').find(h => /You may also/i.test(h.textContent ?? ''))?.closest('section');
+  if (!anchor?.parentElement) return;
+  const sec = document.createElement('section'); tid(sec, 'section-bundles'); sec.className = 'bt-bundles';
+  sec.style.cssText = 'max-width:1280px;margin:0 auto;padding:96px 64px 0;box-sizing:border-box';
+  const pic = (productId: string, fallback: string | null) => { const x = s.products.find(q => q.id === productId); const src = x?.img && x.img !== 'logo-mark' ? imgUrl(x.img) : fallback ?? ''; return src; };
+  sec.innerHTML = `<style>.bt-bundles .cards{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:24px}
+    @media (max-width: 820px){.bt-bundles{padding:64px 20px 0 !important}.bt-bundles h2{font-size:32px !important}.bt-bundles .cards{grid-template-columns:1fr}}</style>
+    <h2 style="margin:0;font-family:'Bodoni Moda',Didot,Georgia,serif;font-size:44px;font-weight:400">Save with a <em style="color:#752F43">bundle</em></h2>
+    <p style="margin:12px 0 0;font-size:15px;font-weight:300;color:#71645E">Put together by the maker, at one price for the set.</p>
+    <div class="cards">${list.map(b => {
+      const save = b.fullPaise - b.pricePaise; const pct = Math.round((save / b.fullPaise) * 100);
+      return `<article data-testid="bundle-${esc(b.slug)}" style="padding:24px;background:#FFFDF9;border:1px solid #E8DDD1;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;gap:10px">${b.items.map(i => `<a href="/product/${esc(i.slug)}" data-route="/product/${esc(i.slug)}" title="${esc(i.name)}" style="flex:1;max-width:110px;aspect-ratio:4/5;overflow:hidden;background:#F4E7E5;border-radius:4px;display:block">${pic(i.productId, i.image) ? `<img src="${esc(pic(i.productId, i.image))}" alt="${esc(i.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">` : ''}</a>`).join('')}</div>
+        <div><p style="margin:0;font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:#71645E">${esc(b.brand)} · ${b.items.reduce((a, i) => a + i.qty, 0)} pieces</p>
+          <h3 style="margin:6px 0 0;font-family:'Bodoni Moda',Georgia,serif;font-weight:400;font-size:24px">${esc(b.name)}</h3>
+          ${b.blurb ? `<p style="margin:8px 0 0;font-size:14.5px;font-weight:300;line-height:1.6;color:#5A4E4A">${esc(b.blurb)}</p>` : ''}
+          <p style="margin:10px 0 0;font-size:13.5px;color:#71645E">${b.items.map(i => `${i.qty > 1 ? `${i.qty} × ` : ''}${esc(i.name)}`).join(' · ')}</p></div>
+        <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+          <p style="margin:0"><span style="font-family:'Bodoni Moda',Georgia,serif;font-size:28px;color:#752F43" data-testid="text-bundle-price-${esc(b.slug)}">${formatINR(b.pricePaise)}</span>
+            <s style="margin-left:10px;font-size:15px;color:#8A7C75">${formatINR(b.fullPaise)}</s>
+            <span style="display:block;font-size:13px;color:#2C4640">You save ${formatINR(save)} (${pct}%)</span></p>
+          <button type="button" data-add-bundle="${esc(b.id)}" data-testid="button-add-bundle-${esc(b.slug)}" style="height:50px;padding:0 24px;border:0;background:#752F43;color:#FAF6EF;font:inherit;font-size:11.5px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;cursor:pointer">Add bundle to bag</button></div></article>`;
+    }).join('')}</div>`;
+  anchor.parentElement.insertBefore(sec, anchor);
+  $$<HTMLAnchorElement>(sec, 'a[data-route]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); ctx.navigate(a.getAttribute('data-route')!); }));
+  $$<HTMLButtonElement>(sec, '[data-add-bundle]').forEach(b => b.addEventListener('click', () => addBundle(b.getAttribute('data-add-bundle')!)));
 }

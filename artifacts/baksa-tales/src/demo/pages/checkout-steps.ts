@@ -8,7 +8,7 @@
  * payment status always come from the server; the page never decides them.
  */
 import { $, $$, type Ctx, esc, fieldError, tid } from '../dom';
-import { bagLines, formatINR, getState, imgUrl, makerById, normalisePhone, setBagOpen, subscribe, update, validatePhone } from '../store';
+import { bagLines, bundleById, formatINR, getState, imgUrl, makerById, normalisePhone, setBagOpen, subscribe, update, validatePhone } from '../store';
 import { stateFromPincode } from '../domain';
 import {
   checkoutKey, clearCheckoutKey, liveApi, LiveApiError, openPayment, supabaseClient,
@@ -31,7 +31,9 @@ const write = (key: string, v: unknown) => { try { sessionStorage.setItem(key, J
 const draft = (): Draft => ({ addressId: '', hidePrices: true, noteOn: false, giftNote: '', method: 'upi', gstOn: false, business: '', gstin: '', ...read<Draft>(DRAFT) });
 const saveDraft = (change: Partial<Draft>) => write(DRAFT, { ...draft(), ...change });
 const message = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong. Please try again.';
-const productLines = () => bagLines(getState()).filter(l => l.kind === 'product');
+const productLines = () => bagLines(getState()).filter(l => l.kind === 'product' || l.kind === 'bundle');
+/** What the server prices: pieces by productId, bundles by bundleId (script 041). */
+const saleLine = (l: { kind: string; id: string; qty: number }) => l.kind === 'bundle' ? { bundleId: l.id, quantity: l.qty } : { productId: l.id, quantity: l.qty };
 const show = (el: Element | null | undefined, on: boolean) => {
   const h = el as HTMLElement | null; if (!h) return;
   if (h.dataset.display === undefined) h.dataset.display = h.style.display;
@@ -87,7 +89,7 @@ function summary(ctx: Ctx, opts: { quote?: () => LiveQuote | null } = {}) {
         const r = rowTpl.cloneNode(true) as HTMLElement; tid(r, `row-summary-${l.id}`);
         const img = $<HTMLImageElement>(r, 'img'); if (img) { img.src = imgUrl(l.img); img.alt = ''; }
         const [maker, name, qty] = $$<HTMLSpanElement>(r.children[1] as HTMLElement, ':scope > span');
-        if (maker) maker.textContent = l.maker; if (name) name.textContent = l.name; if (qty) qty.textContent = `Qty ${l.qty}`;
+        if (maker) maker.textContent = l.kind === 'bundle' ? `${l.maker} · Bundle` : l.maker; if (name) name.textContent = l.name; if (qty) qty.textContent = l.includes ? `Qty ${l.qty} · ${l.includes}` : `Qty ${l.qty}`;
         const price = r.children[2] as HTMLElement | undefined; if (price) price.textContent = formatINR(l.linePaise);
         return r;
       }));
@@ -394,7 +396,7 @@ export function hydrateCheckoutPay(ctx: Ctx) {
   let token = '', email = '', busy = false, bagKey = '';
   const body = () => {
     const d = draft();
-    return { lines: productLines().map(l => ({ productId: l.id, quantity: l.qty })), addressId: d.addressId };
+    return { lines: productLines().map(saleLine), addressId: d.addressId };
   };
   // One total request at a time; a failed one is retried only by "Try again" or a real bag change.
   let quoting: Promise<void> | null = null;
@@ -486,8 +488,10 @@ export function hydrateCheckoutPay(ctx: Ctx) {
     const final = state ?? { checkoutId: started.checkoutId, paymentStatus: 'pending' as const, message: 'We are confirming your payment. Please don’t pay again.' };
     const s = getState();
     const lines: PaidLine[] = productLines().map(l => {
-      const p = s.products.find(x => x.id === l.id);
-      return { name: l.name, maker: l.maker, makerId: p?.makerId ?? '', img: l.img, qty: l.qty, linePaise: l.linePaise, dispatchDays: p?.dispatchDays ?? 0 };
+      const b = l.kind === 'bundle' ? bundleById(s, l.id) : undefined;
+      const pieces = b ? b.items.map(i => s.products.find(x => x.id === i.productId)) : [s.products.find(x => x.id === l.id)];
+      return { name: l.name, maker: l.maker, makerId: b?.makerId ?? pieces[0]?.makerId ?? '', img: l.img, qty: l.qty, linePaise: l.linePaise,
+        dispatchDays: Math.max(0, ...pieces.map(p => p?.dispatchDays ?? 0)) };
     });
     write(PAID, { state: final, lines, hidePrices: draft().hidePrices } satisfies Paid);
     if (final.paymentStatus === 'paid') {

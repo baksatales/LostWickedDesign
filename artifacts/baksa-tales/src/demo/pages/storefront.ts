@@ -251,7 +251,8 @@ export function hydrateProduct(ctx: Ctx) {
 
   if (isLiveMode()) {
     // Real pieces: every part of the page comes from this product and its own maker.
-    fillProductLive(ctx, p, m, s0, ids => { update(st => ids.reduce((acc, id) => addToBag(acc, id, 1), st)); setBagOpen(true); ids.forEach(id => trackProduct(id, 'bag')); });
+    fillProductLive(ctx, p, m, s0, ids => { update(st => ids.reduce((acc, id) => addToBag(acc, id, 1), st)); setBagOpen(true); ids.forEach(id => trackProduct(id, 'bag')); },
+      id => { update(st => addToBag(st, id, 1, 'bundle')); setBagOpen(true); });
     trackProduct(p.id, 'view');
     if (h1) h1.textContent = p.name;
   } else if (!isSource) {

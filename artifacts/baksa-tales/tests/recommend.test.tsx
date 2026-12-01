@@ -21,3 +21,17 @@ describe('product suggestions', () => {
     expect(boughtTogether(['c', 'b', 'a', 'zzz'], all).map(x => x.id)).toEqual(['c', 'a']);
   });
 });
+
+import { bundleProblem } from '../src/demo/pages/bundles-live';
+describe('bundle form', () => {
+  const two = [{ pricePaise: 89900, qty: 1 }, { pricePaise: 39900, qty: 1 }]; // ₹1,298
+  it('explains what to fix, in order', () => {
+    expect(bundleProblem(two, 100000, 'x')).toMatch(/name/);
+    expect(bundleProblem(two.slice(0, 1), 50000, 'Gift pair')).toMatch(/at least 2/);
+    expect(bundleProblem(two, 0, 'Gift pair')).toMatch(/price/);
+    expect(bundleProblem(two, 129800, 'Gift pair')).toMatch(/less than ₹1,298/);
+    expect(bundleProblem(two, 64800, 'Gift pair')).toMatch(/at most 50% off: ₹649/);
+    expect(bundleProblem(two, 110000, 'Gift pair')).toBeNull();
+    expect(bundleProblem([{ pricePaise: 50000, qty: 2 }, { pricePaise: 10000, qty: 1 }], 100000, 'Set')).toBeNull(); // quantities count
+  });
+});

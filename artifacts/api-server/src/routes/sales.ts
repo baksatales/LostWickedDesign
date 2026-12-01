@@ -121,18 +121,51 @@ async function refusePaused(db: SupabaseClient, productIds: string[]): Promise<v
   }
 }
 
+// A bag line is a piece ({productId}) or a bundle ({bundleId}, script 041), with a whole quantity.
+type Line = { productId: string; quantity: number } | { bundleId: string; quantity: number };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function saleLines(v: unknown): Line[] | null {
+  if (!Array.isArray(v) || v.length < 1 || v.length > 50) return null;
+  const out: Line[] = [];
+  for (const raw of v) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const l = raw as Record<string, unknown>; const keys = Object.keys(l).sort().join(",");
+    if (!Number.isInteger(l.quantity) || (l.quantity as number) < 1 || (l.quantity as number) > 50) return null;
+    if (keys === "productId,quantity" && typeof l.productId === "string" && UUID_RE.test(l.productId)) out.push({ productId: l.productId, quantity: l.quantity as number });
+    else if (keys === "bundleId,quantity" && typeof l.bundleId === "string" && UUID_RE.test(l.bundleId)) out.push({ bundleId: l.bundleId, quantity: l.quantity as number });
+    else return null;
+  }
+  return out;
+}
+/** The generated schemas know only product lines: check the other fields with a stand-in line. */
+const withStandIn = (body: Record<string, unknown>) => ({ ...body, lines: [{ productId: "00000000-0000-4000-8000-000000000000", quantity: 1 }] });
+/** Every piece a bag touches, including the pieces inside bundles (for the holiday check). */
+async function piecesIn(db: SupabaseClient, lines: Line[]): Promise<string[]> {
+  const ids = lines.flatMap(l => ("productId" in l ? [l.productId] : []));
+  const bundleIds = lines.flatMap(l => ("bundleId" in l ? [l.bundleId] : []));
+  if (bundleIds.length) {
+    const r = await db.rpc("baksa_public_bundles").then(x => x, () => null);
+    const list = (Array.isArray(r?.data) ? r!.data : []) as { id: string; items: { productId: string }[] }[];
+    for (const b of list) if (bundleIds.includes(b.id)) ids.push(...b.items.map(i => i.productId));
+  }
+  return [...new Set(ids)];
+}
+
 router.post("/sales/quote", writes, async (req, res): Promise<void> => {
   const { db } = await salesIdentity(req);
-  const parsed = QuoteSalesOrderBody.safeParse(req.body);
+  const parsed = QuoteSalesOrderBody.safeParse(withStandIn(req.body ?? {}));
+  const lines = saleLines(req.body?.lines);
   // Explicitly reject browser totals/payment assertions instead of silently stripping them.
-  if (!parsed.success || Object.keys(req.body).some(key => !["lines", "addressId"].includes(key)) ||
-    req.body.lines.some((line: Record<string, unknown>) => Object.keys(line).some(key => !["productId", "quantity"].includes(key)))) {
+  if (!parsed.success || !lines || Object.keys(req.body).some(key => !["lines", "addressId"].includes(key))) {
     throw new HttpError(400, "Send only product references, whole quantities and your saved address reference.");
   }
-  await refusePaused(db, parsed.data.lines.map(l => l.productId));
-  const { data, error } = await db.rpc("baksa_sales_quote", { _lines: parsed.data.lines, _address: parsed.data.addressId });
+  await refusePaused(db, await piecesIn(db, lines));
+  const { data, error } = await db.rpc("baksa_sales_quote", { _lines: lines, _address: parsed.data.addressId });
   rpcError(error);
-  res.json(QuoteSalesOrderResponse.parse(data));
+  const quote = QuoteSalesOrderResponse.parse(data);
+  // Keep which bundle a line belongs to (the generated schema doesn't list it).
+  const raw = (data as { lines?: { bundleId?: string; bundleName?: string }[] }).lines ?? [];
+  res.json({ ...quote, lines: quote.lines.map((l, i) => (raw[i]?.bundleId ? { ...l, bundleId: raw[i]!.bundleId, bundleName: raw[i]!.bundleName ?? "" } : l)) });
 });
 const CHECKOUT_KEYS = ["lines", "addressId", "idempotencyKey", "giftNote", "hidePrices", "gstInvoice"];
 // GSTIN: state code, PAN, entity number, "Z", check character.
@@ -156,20 +189,20 @@ function paymentState(checkoutId: string, status: string, providerStatus?: strin
 // Reserve stock (15 minutes) and bind one Razorpay order for the server-priced total.
 router.post("/sales/checkouts", writes, async (req, res): Promise<void> => {
   const { db, user } = await salesIdentity(req);
-  const parsed = StartSalesCheckoutBody.safeParse(req.body);
-  if (!parsed.success || Object.keys(req.body).some(key => !CHECKOUT_KEYS.includes(key)) ||
-    req.body.lines.some((line: Record<string, unknown>) => Object.keys(line).some(key => !["productId", "quantity"].includes(key)))) {
+  const parsed = StartSalesCheckoutBody.safeParse(withStandIn(req.body ?? {}));
+  const lines = saleLines(req.body?.lines);
+  if (!parsed.success || !lines || Object.keys(req.body).some(key => !CHECKOUT_KEYS.includes(key))) {
     throw new HttpError(400, "Send only product references, whole quantities, your saved address and a request key.");
   }
   const gst = parsed.data.gstInvoice ? { businessName: parsed.data.gstInvoice.businessName.trim(), gstin: parsed.data.gstInvoice.gstin.trim().toUpperCase() } : null;
   if (gst && (!GSTIN.test(gst.gstin) || gst.businessName.length < 2)) {
     throw new HttpError(400, "Check the GSTIN (15 characters, like 07ABCDE1234F1Z5) and the business name.");
   }
-  await refusePaused(db, parsed.data.lines.map(l => l.productId));
+  await refusePaused(db, await piecesIn(db, lines));
   const cfg = paymentsRequired(); // before reserving, so stock is never held without a way to pay
   const service = serviceConnection();
   const reserved = await db.rpc("baksa_sales_reserve", {
-    _lines: parsed.data.lines, _address: parsed.data.addressId, _key: parsed.data.idempotencyKey, _gift_note: parsed.data.giftNote ?? "",
+    _lines: lines, _address: parsed.data.addressId, _key: parsed.data.idempotencyKey, _gift_note: parsed.data.giftNote ?? "",
   });
   rpcError(reserved.error);
   const checkoutId = String(reserved.data?.checkoutId ?? "");

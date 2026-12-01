@@ -9,6 +9,7 @@ import { liveApi, supabaseClient } from '../live-api';
 import { uploadPhotos } from '../media-upload';
 import { formatINR } from '../store';
 import { embedUrl } from './editorial-live';
+import { adminBundlesLive } from './bundles-live';
 
 type Val = string | number | boolean | string[] | null | undefined;
 type Item = Record<string, Val> & { id?: string };
@@ -71,8 +72,18 @@ export function adminContentNav(root: HTMLElement, path: string) {
       kala.after(d);
     }
   }
+  // Bundles (script 041) under Products.
+  const prod = $$<HTMLAnchorElement>(root, 'aside a.it').find(a => a.getAttribute('data-route') === '/admin/products');
+  if (prod && !$(root, 'aside a[data-route="/admin/bundles"]')) {
+    const b = prod.cloneNode(true) as HTMLAnchorElement;
+    b.setAttribute('data-route', '/admin/bundles'); b.href = '/admin/bundles'; b.classList.remove('on'); b.setAttribute('data-testid', 'link-admin-bundles');
+    b.querySelector('.ct')?.remove();
+    const label = $$<HTMLElement>(b, 'span').find(x => /Products/.test(x.textContent ?? '')); if (label) label.textContent = 'Bundles';
+    const svg = b.querySelector('svg'); if (svg) svg.innerHTML = '<rect x="3" y="7" width="14" height="10" rx="1.5"/><path d="M3 10.5h14M10 7v10M7 7c-1.5-2 0-3.5 1.5-2.5L10 7l1.5-2.5C13 3.5 14.5 5 13 7"/>';
+    prod.after(b);
+  }
   const p = path === '/admin/dev' ? '/admin/dev-requests' : path;
-  const mine = ['/admin/journal', '/admin/events', '/admin/dsdt', '/admin/dev-requests', '/admin/bea', '/admin/media', '/admin/analytics', '/admin/coupons', '/admin/enquiries', '/admin/team', '/admin/settings', '/admin/payouts', '/admin/customers', '/admin/launch'].includes(p);
+  const mine = ['/admin/journal', '/admin/events', '/admin/dsdt', '/admin/dev-requests', '/admin/bea', '/admin/media', '/admin/analytics', '/admin/coupons', '/admin/enquiries', '/admin/team', '/admin/settings', '/admin/payouts', '/admin/customers', '/admin/launch', '/admin/bundles'].includes(p);
   if (mine) $$<HTMLAnchorElement>(root, 'aside a.it').forEach(a => a.classList.toggle('on', a.getAttribute('data-route') === p));
 }
 
@@ -584,6 +595,7 @@ const pages: Record<string, (ctx: Ctx) => void> = {
   '/admin/bea': bea, '/admin/media': media, '/admin/analytics': analytics, '/admin/coupons': coupons,
   '/admin/enquiries': enquiries, '/admin/team': team, '/admin/settings': settings,
   '/admin/payouts': payouts, '/admin/customers': customers, '/admin/launch': launch,
+  '/admin/bundles': adminBundlesLive,
 };
 /** Live admin: draws the content page for this path; false when the path isn't one of these. */
 export function adminContentLive(ctx: Ctx, supabaseUrl: string): boolean {
