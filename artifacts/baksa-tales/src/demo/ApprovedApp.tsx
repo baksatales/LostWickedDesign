@@ -30,6 +30,7 @@ import { hydrateStudioLive } from './pages/studio-live';
 import { liveSidebarCounts } from './sidebar-counts';
 import { LOGO, swapLogo } from './brand-logo';
 import { mountHeaderSearch } from './search-suggest';
+import { startFireworks } from './footer-fireworks';
 import { buzzLabPublicLive, giftingEditLive, giftingStudioLive, homeMakerLive, moodPicksLive, sellMakersLive } from './pages/public-live';
 import { hydrateAdminOverviewLive } from './pages/admin-overview-live';
 import { hydrateAdminProductsLive } from './pages/admin-products-live';
@@ -1224,6 +1225,13 @@ function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navi
   );
 }
 
+/** Firework lights over the top of the footer (bug #12). */
+function FooterFireworks() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => (ref.current ? startFireworks(ref.current) : undefined), []);
+  return <canvas ref={ref} aria-hidden="true" data-testid="footer-fireworks" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', zIndex: -1 }} />;
+}
+
 /** Sleeping Bea, carried over from the approved template footers (which are removed at runtime). */
 function FooterSleepingBee() {
   const stroke = { fill: 'none', stroke: '#4A3B33', strokeWidth: 1.1, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
@@ -1264,7 +1272,8 @@ function FooterSleepingBee() {
 function PublicFooter({ navigate }: { navigate: (path: string) => void; siteDocument: SiteDocument; siteSettingsActive: boolean }) {
   const year = new Date().getFullYear();
   return (
-    <footer className="bk-footer">
+    <footer className="bk-footer" style={{ position: 'relative', isolation: 'isolate' }}>
+      <FooterFireworks />
       <FooterSleepingBee />
       <div className="bk-footbrand">
         <p className="bk-footname" style={{ lineHeight: 0 }}><img src={LOGO.cream} alt="Baksa Tales" width={204} height={60} style={{ height: 60, width: 'auto', display: 'block' }} /></p>
