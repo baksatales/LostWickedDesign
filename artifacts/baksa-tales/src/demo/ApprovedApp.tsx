@@ -28,6 +28,7 @@ import { hydrateAdminCourses } from './pages/admin-courses';
 import { adminContentLive, adminContentNav } from './pages/admin-content-live';
 import { hydrateStudioLive } from './pages/studio-live';
 import { hydrateAccountLive } from './pages/account-live';
+import { keepPhoneFit } from './mobile-fit';
 import { hydrateMakerBundlesLive } from './pages/bundles-live';
 import { liveSidebarCounts } from './sidebar-counts';
 import { LOGO, swapLogo } from './brand-logo';
@@ -935,6 +936,12 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
       }
     };
     root.addEventListener('click', onClick);
+    // Phone layout (bug #7): fit the shop's pages to narrow screens. The portals have their own phone layout.
+    if (!path.startsWith('/studio') && !path.startsWith('/design')) {
+      // Portals: only the page area (their menu has its own phone layout in approved.css).
+      const area = path.startsWith('/admin') || isMakerPortal(path) ? root.querySelector<HTMLElement>('.content') : root;
+      if (area) { try { ctx.cleanups.push(keepPhoneFit(area)); } catch (e) { console.error('phone layout failed', e); } }
+    }
     const hash = window.location.hash.slice(1);
     if (hash) requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ block: 'start' }));
     return () => { root.removeEventListener('click', onClick); ctx.cleanups.forEach(f => { try { f(); } catch { /* ignore */ } }); };

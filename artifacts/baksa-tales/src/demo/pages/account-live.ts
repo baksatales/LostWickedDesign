@@ -75,6 +75,7 @@ export function hydrateAccountLive(ctx: Ctx) {
     .acct section section { padding: 20px 18px !important }
     .acct form[data-rem-form], .acct form[data-addr-form], .acct .acct-two { grid-template-columns: 1fr !important }
     .acct h2 { font-size: 22px !important }
+    .acct .acct-nav a.acct-signout-phone { display: block !important }
   }`;
   page.appendChild(css);
   main.style.display = 'block'; main.innerHTML = '<p style="color:#71645E">Loading…</p>';
@@ -92,7 +93,8 @@ export function hydrateAccountLive(ctx: Ctx) {
   const drawNav = () => {
     nav.innerHTML = TABS.map(([k, label, to]) => `<a href="${to}" data-go="${to}" data-testid="link-account-${k}" ${k === tab ? 'aria-current="page"' : ''} style="display:block;padding:12px 16px;text-decoration:none;font-size:14.5px;color:${k === tab ? 'var(--acc)' : '#352C2B'};background:${k === tab ? 'var(--acc-edge)' : 'transparent'};border-left:2px solid ${k === tab ? 'var(--acc)' : 'transparent'}">${label}</a>`).join('')
       + (acc?.maker ? `<a href="/maker" data-go="/maker" data-testid="link-account-maker" style="display:block;margin-top:18px;padding:12px 16px;font-size:13.5px;color:var(--acc);text-decoration:none;border:1px solid var(--acc-edge)">Go to your maker portal →</a>` : '')
-      + '';
+      // Phones only: the header's Sign out is hidden there to make room, so it lives here instead.
+      + `<a href="#signout" data-signout class="acct-signout-phone" data-testid="button-account-sign-out" style="display:none;padding:12px 16px;font-size:13px;color:#71645E;text-decoration:none">Sign out</a>`;
   };
   const note = () => flash ? `<div data-testid="text-account-flash" style="margin:0 0 18px;padding:12px 16px;background:${flash.ok ? '#E4ECE5' : '#F6E1E1'};color:${flash.ok ? '#2C4640' : '#8A2F2F'};font-size:14px">${esc(flash.text)}</div>` : '';
 

@@ -147,3 +147,15 @@
 @media (prefers-reduced-motion: reduce) {
   .bt-showcase-footer *, .bt-account-menu *, .bt-packaging * { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Phone header (bug #7): icons only, so logo, search, wishlist, account and menu fit on one line. */
+@media (max-width: 820px) {
+  .bk-header .bt-account-entry__sign-in { width: 42px; min-width: 42px; justify-content: center; padding: 0; background: transparent; }
+  .bk-header .bt-account-entry__sign-in span { display: none; }
+  .bk-header .bt-account-entry__sign-in > span:first-child { display: inline; }
+  .bk-header .bt-account-entry button[aria-label="Sign out"] { display: none; }
+  .bk-header .bk-wordmark { height: 38px !important; }
+  .bk-header .bk-actions { gap: 0; flex: none; }
+  .bk-header .bk-header-main { gap: 6px; padding-inline: 12px; }
+}
+@media (max-width: 360px) { .bk-header .bk-wordmark { height: 32px !important; } .bk-header .bk-iconbtn { min-width: 38px; } }
