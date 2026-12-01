@@ -309,7 +309,7 @@ function BeaPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
               ↑
             </button>
           </form>
-          <p className="bt-bea-disclosure">Bea is powered by Llama 3.2 running locally. Responses are suggestions only.</p>
+          <p className="bt-bea-disclosure">Bea is an AI gifting assistant. Her answers are suggestions; please check details on each product page.</p>
         </div>
       </section>
     </div>

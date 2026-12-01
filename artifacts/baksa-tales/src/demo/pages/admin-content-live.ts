@@ -449,10 +449,20 @@ function settings(ctx: Ctx) {
         ${row('Checkout', on(sales.setup.checkoutEnabled, 'Open', 'Closed'))}${row('Automatic maker payouts (Route)', on(sales.setup.routeEnabled, 'On', 'Off'))}
         ${sales.setup.blockers.length ? `<div class="note b" style="margin-top:12px"><div>${sales.setup.blockers.map(esc).join('<br>')}</div></div>` : ''}</div>
         <div class="card"><div class="ch"><h3>Integrations</h3></div>${row('Supabase', on(true, 'Connected'), 'Accounts, shop data, photos')}${row('Bea', on(!!integ.bea, integ.bea || ''), 'AI service for the gifting chat')}
+        <div class="row" style="gap:10px;margin:10px 0 4px;align-items:center"><button type="button" class="btn g s" data-bea-test data-testid="button-test-bea">Test Bea</button><span class="xs" data-bea-result data-testid="text-bea-test"></span></div>
         ${row('Order emails', on(integ.email, 'Connected'), 'Needs an email service, e.g. Zoho ZeptoMail')}${row('TagMango', on(true, 'Course links'), 'Buzz Lab courses link out to TagMango')}
         ${row('Shiprocket', on(false, ''))}${row('WhatsApp Business', on(false, ''))}${row('Google Analytics', on(false, ''), 'Site analytics are built in (Analytics page)')}</div>
         <div class="card"><div class="ch"><h3>Legal pages</h3></div><p class="sm muted" style="margin-bottom:8px">Check these before going live.</p>
         ${[['Terms', '/terms'], ['Privacy', '/privacy'], ['Returns', '/returns'], ['Shipping', '/shipping'], ['Cookies', '/cookies'], ['Disclaimer', '/disclaimer']].map(([n, u]) => row(n!, `<a href="${u}" target="_blank" rel="noopener" style="color:#752F43">Open</a>`)).join('')}</div></div>`;
+    const btn = $<HTMLButtonElement>(content, '[data-bea-test]'); const out = $<HTMLElement>(content, '[data-bea-result]');
+    btn?.addEventListener('click', () => void (async () => {
+      if (!out || btn.disabled) return; btn.disabled = true; out.style.color = '#71645E'; out.textContent = 'Asking Bea…';
+      try {
+        const r = await liveApi<{ ok: boolean; message: string }>(await token(), '/admin/content/integrations/bea-test', { method: 'POST', body: {} });
+        out.style.color = r.ok ? '#2F6B3F' : '#9B2C2C'; out.textContent = r.message;
+      } catch (e) { out.style.color = '#9B2C2C'; out.textContent = e instanceof Error ? e.message : 'The test could not run.'; }
+      finally { btn.disabled = false; }
+    })());
   })().catch(e => failed(content, e, 'Settings'));
 }
 

@@ -7,6 +7,7 @@ import { Router, type IRouter, type Request } from "express";
 import { rateLimit } from "express-rate-limit";
 import { connection, identity, HttpError } from "../lib/supabase";
 import { logger } from "../lib/logger";
+import { beaReply } from "./bea-chat";
 
 const router: IRouter = Router();
 const writes = rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Please wait a moment and try again." } });
@@ -137,6 +138,17 @@ router.delete("/admin/content/team/:id", writes, async (req, res): Promise<void>
   const who = uuid(req.params.id); if (!who) throw new HttpError(404, "That person is not on the team.");
   const r = await db.rpc("baksa_admin_remove_admin", { _user: who }); dbError(r.error, "They could not be removed.", "036 (team)");
   res.json({ message: "Removed from the team. Their account stays; it just no longer opens the admin portal." });
+});
+/** Settings → "Test Bea": one tiny request to the AI service, with its own reason if it fails. */
+router.post("/admin/content/integrations/bea-test", writes, async (req, res): Promise<void> => {
+  await admin(req);
+  const started = Date.now();
+  try {
+    const reply = await beaReply("You are a test. Reply with the single word: ready", [{ role: "user", content: "Are you there?" }]);
+    res.json({ ok: true, message: `Bea answered in ${((Date.now() - started) / 1000).toFixed(1)} s: “${reply.slice(0, 80)}”` });
+  } catch (err) {
+    res.json({ ok: false, message: err instanceof Error ? err.message : "No answer from the AI service." });
+  }
 });
 /** Which outside services the server is set up to use (never the keys themselves). */
 router.get("/admin/content/integrations", async (req, res): Promise<void> => {

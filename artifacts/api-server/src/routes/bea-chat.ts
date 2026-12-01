@@ -27,12 +27,23 @@ export async function beaReply(system: string, messages: Turn[], fetcher: typeof
         method: 'POST', signal: ctl.signal,
         headers: { 'content-type': 'application/json', 'x-api-key': anthropicKey(), 'anthropic-version': '2023-06-01' },
         // The system prompt (with the catalogue) is the same for every shopper: cache it.
-        body: JSON.stringify({ model: CLAUDE_MODEL(), max_tokens: 400,
-          system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages }),
+        body: JSON.stringify({
+          model: CLAUDE_MODEL(), max_tokens: 1024,
+          // Bea writes short chat replies: no up-front thinking (it would use up the reply length), low effort.
+          ...(CLAUDE_MODEL().startsWith('claude-haiku') ? { thinking: { type: 'disabled' } } : {}),
+          output_config: { effort: 'low' },
+          system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages,
+        }),
       });
-      if (!r.ok) throw new Error(`anthropic ${r.status}`);
-      const data = await r.json() as { content?: { type: string; text?: string }[] };
-      return (data.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join('').trim();
+      if (!r.ok) {
+        // Anthropic explains refusals (no credit, bad key, unknown model) in error.message; never includes the key.
+        const why = await r.json().then((b: { error?: { message?: string } }) => b.error?.message ?? '', () => '');
+        throw new Error(`anthropic ${r.status}${why ? `: ${why.slice(0, 200)}` : ''}`);
+      }
+      const data = await r.json() as { content?: { type: string; text?: string }[]; stop_reason?: string };
+      const text = (data.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join('').trim();
+      if (!text) throw new Error(`anthropic gave no text (stop: ${data.stop_reason ?? 'unknown'})`);
+      return text;
     }
     const r = await fetcher(`${OLLAMA_URL}/api/chat`, {
       method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },

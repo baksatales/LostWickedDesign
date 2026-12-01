@@ -701,7 +701,9 @@ it("gives the Baksa team a real overview and product list, and nobody else", asy
   expect(o.ordersMonth).toBeGreaterThanOrEqual(1);
   expect(o.visitorsMonth).toBeGreaterThanOrEqual(1);
   expect(o.attention.lateOrders).toEqual(expect.arrayContaining([expect.objectContaining({ product: "Fixture object", maker: "Fixture maker" })]));
-  expect(o.bestSellers[0]).toMatchObject({ product: "Fixture object" });
+  // Best sellers count this month only; the order above was moved 20 days back, so bring it to today first.
+  await db.exec("reset role"); await db.query("update orders set created_at = now() where checkout_id in (select id from checkouts where provider_ref = 'pay_Overview01')"); await as(1);
+  expect((await one<Record<string, any>>("select baksa_admin_overview() r")).bestSellers[0]).toMatchObject({ product: "Fixture object" });
   expect((o.weeks as unknown[]).length).toBeGreaterThanOrEqual(7);
   expect(o.activity.some((a: { kind: string }) => a.kind === "order")).toBe(true);
   const [p] = await one<Record<string, any>[]>("select baksa_admin_products() r");
