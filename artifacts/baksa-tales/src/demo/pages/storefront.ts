@@ -1,4 +1,4 @@
-import { attachSuggestions } from '../search-suggest';
+import { attachSuggestions, scoreProduct } from '../search-suggest';
 import { $, $$, BTN_OUTLINE, byText, cloneEl, type Ctx, fieldError, norm, on, pillGroup, setStyle, setVisible, styleOf, tid } from '../dom';
 import {
   COURSES_BY_TITLE, DEFAULT_RESULTS_ANSWERS, FINDER_STEPS, SHOP_FEELS, addAllToWishlist, addToBag, filterShop, finderResult, finderSummary,
@@ -704,6 +704,14 @@ export function hydrateSearch(ctx: Ctx) {
   const searchText = root.querySelector<HTMLElement>('[style*="Bodoni Moda"][style*="32px"]');
   const resultsArea = searchText?.closest('div')?.parentElement;
   if (!searchText || !resultsArea) { hydrateMain(ctx); return; }
+  // One search bar on this page: the page's own (the header's search button hides here).
+  const headerSearch = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="button-search"], [data-testid="bar-search"]'));
+  headerSearch.forEach(el => { el.dataset.hiddenOnSearch = el.style.display; el.style.display = 'none'; });
+  ctx.cleanups.push(() => headerSearch.forEach(el => { el.style.display = el.dataset.hiddenOnSearch ?? ''; if (el.getAttribute('data-testid') === 'bar-search') el.style.display = 'none'; }));
+  // The design's "Nothing for 'umbrella'" example shows only when a search really finds nothing.
+  const nothing = Array.from(root.querySelectorAll<HTMLElement>('h3')).find(h => /^Nothing for/.test((h.textContent ?? '').trim()));
+  const nothingBox = (nothing?.closest('section') ?? nothing?.parentElement?.parentElement?.parentElement) as HTMLElement | null;
+  if (nothingBox) nothingBox.style.display = 'none';
 
   const render = (q: string) => {
     if (!q) {
@@ -723,20 +731,24 @@ export function hydrateSearch(ctx: Ctx) {
       return;
     }
     const s = getState();
-    const lq = q.trim().toLowerCase();
-    const matches = liveProducts(s).filter(p =>
-      p.name.toLowerCase().includes(lq) ||
-      (makerById(s, p.makerId)?.brand ?? '').toLowerCase().includes(lq)
-    ).slice(0, 8);
+    // Same matching as the suggestions: name, maker, material, technique, story; every word must match.
+    const matches = liveProducts(s)
+      .map(p => ({ p, score: scoreProduct({ id: p.id, slug: p.slug, makerId: p.makerId, name: p.name, pricePaise: p.pricePaise, image: p.img, material: p.material, description: p.story ?? '', dispatchDays: p.dispatchDays, stock: p.stock, madeToOrder: p.madeToOrder, technique: p.technique, occasions: p.occasions, recipients: p.recipients },
+        (() => { const m = makerById(s, p.makerId); return m ? { id: m.id, slug: m.slug, brand: m.brand, craft: m.craft, tagline: m.tagline, story: m.story, image: m.img } : undefined; })(), q) }))
+      .filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 24).map(x => x.p);
     searchText.textContent = q;
     // Clear existing results (keep the search bar row)
     const bar = resultsArea.firstElementChild!;
     resultsArea.replaceChildren(bar);
+    if (nothingBox) nothingBox.style.display = matches.length ? 'none' : '';
     if (!matches.length) {
-      const none = document.createElement('p');
-      none.style.cssText = 'margin:32px 0;color:#71645E;font-size:16px';
-      none.textContent = `No gifts found for "${q}". Try a different word.`;
-      resultsArea.appendChild(none);
+      const em = nothing?.querySelector('em'); if (em) em.textContent = q;
+      if (!nothingBox) {
+        const none = document.createElement('p');
+        none.style.cssText = 'margin:32px 0;color:#71645E;font-size:16px';
+        none.textContent = `No gifts found for "${q}". Try a different word.`;
+        resultsArea.appendChild(none);
+      }
       return;
     }
     const countP = document.createElement('p');

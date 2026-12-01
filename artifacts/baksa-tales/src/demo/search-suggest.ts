@@ -62,16 +62,19 @@ export function attachSuggestions(input: HTMLInputElement, anchor: HTMLElement, 
   input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-controls', list.id); input.setAttribute('autocomplete', 'off');
   let hits: Hit[] = []; let active = -1; let seq = 0;
   const go = (to: string) => { list.style.display = 'none'; onGo?.(); navigate(to); };
+  // Highlight in place: redrawing the list under the pointer would swallow the click (the bug she found).
+  const mark = () => list.querySelectorAll<HTMLAnchorElement>('a[data-i]').forEach(a => {
+    const on = Number(a.dataset.i) === active; a.style.background = on ? '#F3ECE3' : ''; a.setAttribute('aria-selected', String(on));
+  });
   const draw = () => {
     list.innerHTML = hits.map((h, i) => `<a href="${esc(h.to)}" role="option" aria-selected="${i === active}" data-i="${i}" data-testid="suggestion-${h.kind}" style="display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;text-decoration:none;${i === active ? 'background:#F3ECE3' : ''}">${h.html}</a>`).join('');
     list.style.display = hits.length ? 'block' : 'none';
     input.setAttribute('aria-expanded', String(!!hits.length));
-    list.querySelectorAll<HTMLAnchorElement>('a[data-i]').forEach(a => {
-      a.addEventListener('mousedown', e => e.preventDefault()); // keep focus in the box
-      a.addEventListener('click', e => { e.preventDefault(); go(hits[Number(a.dataset.i)]!.to); });
-      a.addEventListener('mouseenter', () => { active = Number(a.dataset.i); draw(); });
-    });
   };
+  const pick = (e: Event) => (e.target as Element | null)?.closest<HTMLAnchorElement>('a[data-i]') ?? null;
+  list.addEventListener('mousedown', e => e.preventDefault()); // keep focus in the box so the list stays open
+  list.addEventListener('click', e => { const a = pick(e); if (!a) return; e.preventDefault(); e.stopPropagation(); go(hits[Number(a.dataset.i)]!.to); });
+  list.addEventListener('mouseover', e => { const a = pick(e); if (a && Number(a.dataset.i) !== active) { active = Number(a.dataset.i); mark(); } });
   const update = async () => {
     const mine = ++seq; const q = input.value;
     const c = await liveCatalog();
@@ -82,8 +85,8 @@ export function attachSuggestions(input: HTMLInputElement, anchor: HTMLElement, 
   let timer = 0;
   const onInput = () => { window.clearTimeout(timer); timer = window.setTimeout(() => void update(), 120); };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); active = (active + 1) % hits.length; draw(); }
-    else if (e.key === 'ArrowUp' && hits.length) { e.preventDefault(); active = (active - 1 + hits.length) % hits.length; draw(); }
+    if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); active = (active + 1) % hits.length; mark(); }
+    else if (e.key === 'ArrowUp' && hits.length) { e.preventDefault(); active = (active - 1 + hits.length) % hits.length; mark(); }
     else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const q = input.value.trim(); if (active >= 0 && hits[active]) go(hits[active]!.to); else if (q) go(`/search?q=${encodeURIComponent(q)}`); }
     else if (e.key === 'Escape') { hits = []; draw(); }
   };

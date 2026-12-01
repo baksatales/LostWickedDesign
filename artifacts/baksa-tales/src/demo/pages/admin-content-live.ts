@@ -13,7 +13,7 @@ import { adminBundlesLive } from './bundles-live';
 
 type Val = string | number | boolean | string[] | null | undefined;
 type Item = Record<string, Val> & { id?: string };
-interface Field { k: string; label: string; type?: 'text' | 'area' | 'select' | 'check' | 'date' | 'photo' | 'photos' | 'num'; opts?: [string, string][]; ph?: string; max?: number; rows?: number; wide?: boolean; hint?: string }
+interface Field { k: string; label: string; type?: 'text' | 'area' | 'select' | 'check' | 'date' | 'photo' | 'photos' | 'num'; opts?: [string, string][]; ph?: string; max?: number; rows?: number; wide?: boolean; hint?: string; videos?: boolean }
 interface Spec {
   testid: string; route: string; eyebrow: string; title: string; sub: string; newLabel: string; api: string; folder?: string;
   intro?: string; headers: string[]; empty: string; canDelete?: boolean; rerenderOn?: string[];
@@ -104,7 +104,13 @@ function crudPage(ctx: Ctx, spec: Spec) {
     const hint = f.hint ? `<span style="font-weight:400;font-size:11.5px;color:#8A7C75">${f.hint}</span>` : '';
     const wide = f.wide ? 'grid-column:1/-1;' : '';
     switch (f.type) {
-      case 'area': return `<label style="${lab};${wide}">${esc(f.label)}${hint}<textarea ${id} rows="${f.rows ?? 3}"${max} placeholder="${esc(f.ph ?? '')}" style="${box};resize:vertical;line-height:1.55">${esc(String(v ?? ''))}</textarea></label>`;
+      case 'area': return `<label style="${lab};${wide}">${esc(f.label)}${hint}<textarea ${id} rows="${f.rows ?? 3}"${max} placeholder="${esc(f.ph ?? '')}" style="${box};resize:vertical;line-height:1.55">${esc(String(v ?? ''))}</textarea></label>`
+        + (f.videos ? `<div style="grid-column:1/-1;display:flex;flex-direction:column;gap:10px" data-videos="${f.k}">
+            <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn g s" data-video-open data-testid="button-add-video">▶ Add a video</button>
+              <span data-video-form style="display:none;flex:1;min-width:260px;gap:8px;align-items:center"><input data-video-link placeholder="Paste a YouTube or Instagram link" data-testid="input-video-link" style="${box};flex:1">
+              <button type="button" class="btn p s" data-video-insert data-testid="button-insert-video">Insert</button></span></div>
+            <p class="sm" data-video-msg style="margin:0;color:#8A2F2F;display:none"></p>
+            <div data-video-preview data-testid="video-preview" style="display:flex;gap:12px;flex-wrap:wrap"></div></div>` : '');
       case 'select': return `<label style="${lab};${wide}">${esc(f.label)}${hint}<select ${id} style="${box}">${(f.opts ?? []).map(([val, t]) => `<option value="${esc(val)}"${String(v ?? '') === val ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
       case 'check': return `<label style="display:flex;gap:8px;align-items:center;font-size:13.5px;${wide}"><input type="checkbox" ${id}${v ? ' checked' : ''}>${esc(f.label)}</label>`;
       case 'date': return `<label style="${lab};${wide}">${esc(f.label)}${hint}<input type="date" ${id} value="${esc(String(v ?? ''))}" style="${box}"></label>`;
@@ -152,6 +158,34 @@ function crudPage(ctx: Ctx, spec: Spec) {
       render();
     }));
     $$<HTMLInputElement>(content!, 'input[data-up]').forEach(inp => inp.addEventListener('change', () => void upload(inp)));
+    $$<HTMLElement>(content!, '[data-videos]').forEach(wireVideos);
+  }
+  /** Story videos: an "Add a video" button that puts the link on its own line where the cursor is, and a preview of every video in the story. */
+  function wireVideos(wrap: HTMLElement) {
+    const area = $<HTMLTextAreaElement>(content!, `textarea[data-f="${wrap.getAttribute('data-videos')}"]`); if (!area) return;
+    const form = $<HTMLElement>(wrap, '[data-video-form]')!; const link = $<HTMLInputElement>(wrap, '[data-video-link]')!;
+    const msg = $<HTMLElement>(wrap, '[data-video-msg]')!; const preview = $<HTMLElement>(wrap, '[data-video-preview]')!;
+    let caret = area.value.length;
+    area.addEventListener('blur', () => { caret = area.selectionStart ?? area.value.length; });
+    const paint = () => {
+      const urls = area.value.split('\n').map(l => l.trim()).filter(l => /^https:\/\/\S+$/.test(l) && embedUrl(l));
+      preview.innerHTML = urls.length ? urls.map(u => `<div style="width:220px"><div style="position:relative;aspect-ratio:${/instagram/.test(u) ? '4/5' : '16/9'};border-radius:10px;overflow:hidden;background:#1F1418"><iframe src="${esc(embedUrl(u))}" title="Video preview" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen></iframe></div><p class="sm muted" style="margin:4px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(u)}</p></div>`).join('')
+        : '<p class="sm muted" style="margin:0">No videos in this story yet. Videos show in the story exactly where their link sits.</p>';
+    };
+    $<HTMLButtonElement>(wrap, '[data-video-open]')!.addEventListener('click', () => { form.style.display = 'flex'; link.focus(); });
+    const insert = () => {
+      const u = link.value.trim();
+      if (!embedUrl(u)) { msg.textContent = 'That isn’t a YouTube or Instagram video link. Copy the link from the video’s Share button (for example https://youtu.be/… or https://www.instagram.com/reel/…).'; msg.style.display = ''; return; }
+      msg.style.display = 'none';
+      const before = area.value.slice(0, caret).replace(/\s*$/, ''); const after = area.value.slice(caret).replace(/^\s*/, '');
+      area.value = `${before}${before ? '\n\n' : ''}${u}${after ? `\n\n${after}` : ''}`;
+      caret = (before ? before.length + 2 : 0) + u.length;
+      link.value = ''; form.style.display = 'none'; paint();
+    };
+    $<HTMLButtonElement>(wrap, '[data-video-insert]')!.addEventListener('click', insert);
+    link.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); insert(); } });
+    let t = 0; area.addEventListener('input', () => { window.clearTimeout(t); t = window.setTimeout(paint, 500); });
+    paint();
   }
   async function upload(inp: HTMLInputElement) {
     const k = inp.getAttribute('data-up') ?? ''; const f = spec.fields(editing ?? {}).find(x => x.k === k);
@@ -208,7 +242,7 @@ function journal(ctx: Ctx) {
       { k: 'makerId', label: 'About a maker (optional)', type: 'select', opts: makers, hint: 'Links the story to their shop.' },
       { k: 'excerpt', label: 'Short summary', type: 'area', rows: 2, max: 300, ph: 'One or two lines shown on the Journal list.', wide: true },
       { k: 'coverUrl', label: 'Cover photo', type: 'photo' },
-      { k: 'body', label: 'The story', type: 'area', rows: 16, wide: true, hint: 'Leave a blank line between paragraphs. Start a line with “## ” for a heading, or “> ” for a quote. To show a video, paste a YouTube or Instagram link on a line of its own.' },
+      { k: 'body', label: 'The story', type: 'area', rows: 16, wide: true, videos: true, hint: 'Leave a blank line between paragraphs. Start a line with “## ” for a heading, or “> ” for a quote. For a video, put the cursor where it should go and press “Add a video” below.' },
       { k: 'published', label: 'Published — show it on the Journal', type: 'check', wide: true }],
     check: it => String(it.title ?? '').length < 3 ? 'Give the story a title.' : it.published && String(it.body ?? '').trim().length < 100 ? 'Write a little more before publishing (at least a short paragraph).' : null,
     row: it => [`<b style="font-weight:500">${esc(String(it.title))}</b>${sub([it.category, (it.maker as unknown as { brand?: string } | null)?.brand].filter(Boolean).join(' · '))}`,
