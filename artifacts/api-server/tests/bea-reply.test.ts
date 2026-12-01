@@ -13,6 +13,10 @@ describe("Bea's AI service", () => {
     const [url, init] = fetcher.mock.calls[0]!;
     expect(url).toBe("https://api.anthropic.com/v1/messages");
     expect((init!.headers as Record<string, string>)["x-api-key"]).toBe("test-key");
+    expect((init!.headers as Record<string, string>)["anthropic-workspace-id"]).toBeUndefined();
+    vi.stubEnv("ANTHROPIC_WORKSPACE_ID", "wrkspc_test");
+    await beaReply("SYSTEM", [{ role: "user", content: "hi" }], fetcher as unknown as typeof fetch);
+    expect((fetcher.mock.calls[1]![1]!.headers as Record<string, string>)["anthropic-workspace-id"]).toBe("wrkspc_test");
     const body = JSON.parse(String(init!.body));
     expect(body.model).toBe("claude-haiku-5-5");
     expect(body.system[0]).toMatchObject({ text: "SYSTEM", cache_control: { type: "ephemeral" } });

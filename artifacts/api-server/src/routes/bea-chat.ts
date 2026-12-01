@@ -25,7 +25,11 @@ export async function beaReply(system: string, messages: Turn[], fetcher: typeof
     if (anthropicKey()) {
       const r = await fetcher('https://api.anthropic.com/v1/messages', {
         method: 'POST', signal: ctl.signal,
-        headers: { 'content-type': 'application/json', 'x-api-key': anthropicKey(), 'anthropic-version': '2023-06-01' },
+        headers: {
+          'content-type': 'application/json', 'x-api-key': anthropicKey(), 'anthropic-version': '2023-06-01',
+          // Only for keys not tied to one workspace: which workspace to bill.
+          ...((process.env.ANTHROPIC_WORKSPACE_ID ?? '').trim() ? { 'anthropic-workspace-id': (process.env.ANTHROPIC_WORKSPACE_ID ?? '').trim() } : {}),
+        },
         // The system prompt (with the catalogue) is the same for every shopper: cache it.
         body: JSON.stringify({
           model: CLAUDE_MODEL(), max_tokens: 1024,
