@@ -159,3 +159,9 @@
   .bk-header .bk-header-main { gap: 6px; padding-inline: 12px; }
 }
 @media (max-width: 360px) { .bk-header .bk-wordmark { height: 32px !important; } .bk-header .bk-iconbtn { min-width: 38px; } }
+
+/* Phone menu (bug #7): a solid panel that opens on top of the page (pictures on Home sit at z-index 40). */
+.bk-header { z-index: 60; background: #FFFDF9; }
+@media (max-width: 820px) {
+  .bk-header .bk-mobile-panel { background: #FAF6EF; z-index: 61; box-shadow: 0 18px 30px -12px rgba(48, 37, 31, .25); }
+}
