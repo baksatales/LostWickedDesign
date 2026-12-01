@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team", "037_admin_payouts_customers_launch", "038_sidebar_counts", "039_buyer_account"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team", "037_admin_payouts_customers_launch", "038_sidebar_counts", "039_buyer_account", "040_bought_together"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -864,3 +864,18 @@ it("buyer account: own reminders only, next date comes round each year, addresse
   await as(3); await db.query("select baksa_address_delete($1)", [id(45)]);
 });
 
+
+it("frequently bought together: only paid checkouts, only pieces on sale, no buyer details", async () => {
+  await db.exec("reset role");
+  const [a, b, c] = [id(60), id(61), id(62)];
+  for (const [pid, slug, status] of [[a, "pair-a", "live"], [b, "pair-b", "live"], [c, "pair-c", "draft"]] as const)
+    await db.query("insert into products(id,maker_id,name,slug,price_paise,stock,status,material,story,maker_verified) values($1,$2,$3,$3,10000,5,$4,'m','s',true)", [pid, id(20), slug, status]);
+  const buy = async (status: string, items: string[]) => {
+    const cid = await one<string>("insert into checkouts(user_id,address_id,items_paise,total_paise,payment_method,payment_status) values($1,$2,100,100,'upi',$3) returning id r", [id(3), id(43), status]);
+    for (const pid of items) await db.query("insert into orders(checkout_id,buyer_id,maker_id,product_id,qty,unit_price_paise,amount_paise,gst_pct,maker_gst_registered,ship_state) values($1,$2,$3,$4,1,10000,10000,0,true,'Delhi')", [cid, id(3), id(20), pid]);
+  };
+  await buy("paid", [PRODUCT, a, c]); await buy("paid", [PRODUCT, a]); await buy("paid", [PRODUCT, b]); await buy("pending", [PRODUCT, b]); await buy("pending", [PRODUCT, b]);
+  await as("anon");
+  expect(await one("select baksa_bought_together($1) r", [PRODUCT])).toEqual([{ productId: a, together: 2 }, { productId: b, together: 1 }]); // c is a draft; pending ones don't count
+  expect(await one("select baksa_bought_together($1) r", [id(99)])).toEqual([]);
+});

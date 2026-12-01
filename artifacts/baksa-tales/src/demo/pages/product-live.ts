@@ -6,6 +6,7 @@
 import { $, $$, type Ctx, esc, tid } from '../dom';
 import type { DemoMaker, DemoProduct } from '../catalog';
 import { formatINR, imgUrl, type DemoState } from '../store';
+import { alsoLove, boughtTogether, pairsWith } from '../recommend';
 
 const go = (a: HTMLAnchorElement | null | undefined, url: string) => { if (a) { a.setAttribute('href', url); a.setAttribute('data-route', url); } };
 const hide = (el: Element | null | undefined) => { if (el) (el as HTMLElement).style.display = 'none'; };
@@ -25,7 +26,7 @@ export function awayText(m: DemoMaker): string {
   const line = m.away.message.trim() || `${m.brand} is taking a short break until ${day(last)}.`;
   return `${line}${/[.!?]$/.test(line) ? '' : '.'} ${m.away.takeOrders ? 'You can still order: it ships once they’re back.' : `You can order again from ${day(reopen)}.`}`;
 }
-export function fillProductLive(ctx: Ctx, p: DemoProduct, m: DemoMaker, s: DemoState) {
+export function fillProductLive(ctx: Ctx, p: DemoProduct, m: DemoMaker, s: DemoState, addAll?: (ids: string[]) => void) {
   const { root } = ctx;
   const makerUrl = `/makers/${m.slug}`;
   const photos = (p.images?.length ? p.images : [p.img]).filter(Boolean);
@@ -110,8 +111,8 @@ export function fillProductLive(ctx: Ctx, p: DemoProduct, m: DemoMaker, s: DemoS
   const loveH = $$<HTMLHeadingElement>(root, 'h2').find(h => /You may also/i.test(h.textContent ?? ''));
   const love = loveH?.closest('section');
   if (love) {
-    const live = s.products.filter(x => x.id !== p.id && x.status === 'live' && s.makers.some(mm => mm.id === x.makerId));
-    const picks = [...live.filter(x => x.makerId === p.makerId), ...live.filter(x => x.makerId !== p.makerId)];
+    const tiles0 = $$<HTMLElement>(love, 'a[aria-hidden="true"]').length;
+    const picks = alsoLove(p, s.products, tiles0, id => s.makers.some(mm => mm.id === id));
     const tiles = $$<HTMLElement>(love, 'a[aria-hidden="true"]').map(a => a.parentElement?.parentElement as HTMLElement).filter(Boolean);
     tiles.forEach((tile, i) => {
       const x = picks[i];
@@ -128,4 +129,55 @@ export function fillProductLive(ctx: Ctx, p: DemoProduct, m: DemoMaker, s: DemoS
     });
     if (!picks.length) hide(love);
   }
+  if (addAll) mountTogether(ctx, p, s, love ?? null, addAll);
+}
+
+/** "Frequently bought together" (real purchases, script 040), or "Pairs well with" until there are some. */
+function mountTogether(ctx: Ctx, p: DemoProduct, s: DemoState, before: Element | null, addAll: (ids: string[]) => void) {
+  const anchor = before ?? $$<HTMLElement>(ctx.root, 'section').at(-1) ?? null;
+  if (!anchor) return;
+  const sec = document.createElement('section'); tid(sec, 'section-bought-together');
+  sec.className = 'bt-together';
+  sec.style.cssText = 'max-width:1280px;margin:0 auto;padding:96px 64px 0;box-sizing:border-box;display:none';
+  anchor.parentElement?.insertBefore(sec, anchor);
+  const published = (id: string) => s.makers.some(mm => mm.id === id);
+  const brand = (x: DemoProduct) => s.makers.find(mm => mm.id === x.makerId)?.brand ?? '';
+  const draw = (others: DemoProduct[], real: boolean) => {
+    if (!others.length) { sec.style.display = 'none'; return; }
+    const set = [p, ...others]; const on = new Set(set.map(x => x.id));
+    sec.style.display = '';
+    sec.innerHTML = `<style>.bt-together .row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.bt-together .tile{width:180px;text-align:center;position:relative}.bt-together .plus{font-family:'Bodoni Moda',Georgia,serif;font-size:30px;color:#B08A55}
+      @media (max-width: 820px){.bt-together{padding:64px 20px 0 !important}.bt-together h2{font-size:32px !important}.bt-together .wrap{flex-direction:column;align-items:stretch !important}.bt-together .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}.bt-together .tile{width:auto}.bt-together .plus{display:none}.bt-together .tile a{font-size:14px !important}}</style>
+      <h2 style="margin:0;font-family:'Bodoni Moda',Didot,Georgia,serif;font-size:44px;font-weight:400">${real ? 'Frequently bought <em style="color:#752F43">together</em>' : 'Pairs well <em style="color:#752F43">with</em>'}</h2>
+      <p style="margin:12px 0 0;font-size:15px;font-weight:300;color:#71645E">${real ? 'Pieces other shoppers chose with this one.' : 'Little extras that suit the same occasion, to make the gift feel complete.'}</p>
+      <div class="wrap" style="margin-top:36px;display:flex;align-items:center;justify-content:space-between;gap:40px">
+        <div class="row">${set.map((x, i) => `${i ? '<span class="plus" aria-hidden="true">+</span>' : ''}<label class="tile" data-testid="together-${esc(x.slug)}" style="cursor:pointer">
+          <span style="display:block;aspect-ratio:4/5;overflow:hidden;background:#F4E7E5;border-radius:4px">${x.img ? `<img src="${esc(imgUrl(x.img))}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">` : ''}</span>
+          <span style="display:flex;gap:8px;align-items:flex-start;justify-content:center;margin-top:12px;text-align:left"><input type="checkbox" data-pick="${esc(x.id)}" checked style="margin-top:4px;accent-color:#752F43">
+          <span><span style="display:block;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#71645E">${i === 0 ? 'This piece' : esc(brand(x))}</span>
+          <a href="/product/${esc(x.slug)}" data-route="/product/${esc(x.slug)}" style="display:block;margin-top:4px;font-family:'Bodoni Moda',Georgia,serif;font-size:17px;line-height:1.3;color:#352C2B;text-decoration:none">${esc(x.name)}</a>
+          <span style="display:block;margin-top:3px;font-size:14px;font-weight:300">${formatINR(x.pricePaise)}</span></span></span></label>`).join('')}</div>
+        <div style="flex:none;min-width:240px"><p style="margin:0;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#71645E" data-together-count></p>
+          <p style="margin:6px 0 18px;font-family:'Bodoni Moda',Georgia,serif;font-size:32px;color:#752F43" data-together-total data-testid="text-together-total"></p>
+          <button type="button" data-together-add data-testid="button-together-add" style="height:52px;padding:0 28px;border:0;background:#752F43;color:#FAF6EF;font:inherit;font-size:11.5px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;cursor:pointer;width:100%"></button></div></div>`;
+    const paint = () => {
+      const chosen = set.filter(x => on.has(x.id)); const total = chosen.reduce((a, x) => a + x.pricePaise, 0);
+      $(sec, '[data-together-count]')!.textContent = `Total for ${chosen.length} piece${chosen.length === 1 ? '' : 's'}`;
+      $(sec, '[data-together-total]')!.textContent = formatINR(total);
+      const b = $<HTMLButtonElement>(sec, '[data-together-add]')!;
+      b.textContent = chosen.length === set.length ? `Add all ${set.length} to bag` : chosen.length ? `Add ${chosen.length} to bag` : 'Choose a piece';
+      b.disabled = !chosen.length; b.style.opacity = chosen.length ? '1' : '.5';
+    };
+    $$<HTMLInputElement>(sec, '[data-pick]').forEach(cb => cb.addEventListener('change', () => { const k = cb.getAttribute('data-pick')!; if (cb.checked) on.add(k); else on.delete(k); paint(); }));
+    $$<HTMLAnchorElement>(sec, 'a[data-route]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); ctx.navigate(a.getAttribute('data-route')!); }));
+    $(sec, '[data-together-add]')?.addEventListener('click', () => { const ids = set.filter(x => on.has(x.id)).map(x => x.id); if (ids.length) addAll(ids); });
+    paint();
+  };
+  draw(pairsWith(p, s.products, 2, [], published), false);
+  let alive = true; ctx.cleanups.push(() => { alive = false; });
+  fetch(`/api/catalog/bought-together/${encodeURIComponent(p.id)}`).then(r => r.ok ? r.json() : null).then((d: { products?: { productId: string }[] } | null) => {
+    if (!alive || !d?.products?.length) return;
+    const real = boughtTogether(d.products.map(x => x.productId), s.products, 2, published);
+    if (real.length) draw(real, true);
+  }).catch(() => { /* keep the pairs */ });
 }

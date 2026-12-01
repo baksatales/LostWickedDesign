@@ -71,6 +71,19 @@ router.get("/runtime", async (_req, res): Promise<void> => {
 router.get("/catalog", async (_req, res): Promise<void> => {
   res.json((await catalogData()).catalog);
 });
+// "Frequently bought together" (script 040): product ids only, never buyer details.
+router.get("/catalog/bought-together/:id", async (req, res): Promise<void> => {
+  const pid = String(req.params.id ?? "");
+  res.set("Cache-Control", "public, max-age=300");
+  if (!/^[0-9a-f-]{36}$/i.test(pid)) { res.json({ products: [] }); return; }
+  let ready = false;
+  try { ready = await securityReady(); } catch { ready = false; }
+  if (!ready) { res.json({ products: [] }); return; }
+  const { data, error } = await connection().rpc("baksa_bought_together", { _product: pid });
+  // Until script 040 runs the function is missing: show nothing rather than an error.
+  if (error) { res.json({ products: [] }); return; }
+  res.json({ products: Array.isArray(data) ? data : [] });
+});
 router.post("/recommendations", async (req, res): Promise<void> => {
   const input = FindGiftsBody.safeParse(req.body);
   if (!input.success) { res.status(400).json({ error: "Please check your gift preferences and budget." }); return; }
