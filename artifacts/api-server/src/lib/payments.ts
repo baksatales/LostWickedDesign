@@ -3,6 +3,7 @@ import { capturePayment, fetchPayment, refundPayment, type RazorpayConfig, type 
 import { HttpError } from "./supabase";
 import { logger } from "./logger";
 import { routeAfterPayment } from "./route";
+import { notifyPaid, notifyRefund } from "./order-emails";
 
 export type SettleOutcome =
   | "paid" | "already_paid" | "pending" | "failed" | "not_ours"
@@ -54,6 +55,8 @@ export async function settlePayment(cfg: RazorpayConfig, service: SupabaseClient
   if (state === "paid" || state === "already_paid") {
     // Maker payouts (Route). Idempotent, and never blocks the confirmed payment.
     await routeAfterPayment(cfg, service, ours.checkoutId);
+    // Order emails (script 042): sent once each, never holding up the payment.
+    void notifyPaid(ours.checkoutId);
     return { outcome: state, checkoutId: ours.checkoutId };
   }
 
@@ -64,6 +67,7 @@ export async function settlePayment(cfg: RazorpayConfig, service: SupabaseClient
       reason: state === "duplicate_payment" ? "duplicate payment" : "stock no longer available",
     });
     logger.warn({ checkoutId: ours.checkoutId, state }, "Automatic full refund requested");
+    if (state !== "duplicate_payment") void notifyRefund({ checkoutId: ours.checkoutId }, payment.amount, true);
     return { outcome: state === "duplicate_payment" ? "duplicate_refund_started" : "refund_started", checkoutId: ours.checkoutId };
   }
   if (state === "already_refunded") return { outcome: "refund_started", checkoutId: ours.checkoutId };

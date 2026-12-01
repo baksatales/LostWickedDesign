@@ -7,6 +7,7 @@ import {
 import { identity, HttpError, checkDb } from "../lib/supabase";
 import { isSafeImage } from "../lib/site-content";
 import { makerMediaBase } from "./maker-products";
+import { notifyStep } from "../lib/order-emails";
 
 const router: IRouter = Router();
 const limits = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false,
@@ -85,6 +86,7 @@ router.patch("/orders/:id/fulfilment", limits, async (req, res) => {
   if (["problem", "delayed"].includes(p.status) && !p.note.trim()) throw new HttpError(400, "Add a short explanation for the buyer and Baksa team.");
   const { error } = await db.rpc("baksa_fulfil_order", { _order: orderId, _status: p.status, _tracking: p.trackingNumber.trim(), _carrier: p.carrier.trim(), _note: p.note.trim() });
   rpcError(error);
+  void notifyStep(orderId, p.status);
   res.json({ id: orderId, message: "Fulfilment status and its audit event are saved. Payment and payout status are unchanged." });
 });
 // Older maker profile form: now saves into the page draft (reviewed by the Baksa team, M.5).

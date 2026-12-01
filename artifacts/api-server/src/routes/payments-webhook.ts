@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { razorpayConfig, verifyWebhookSignature, PAYMENT_ID, RazorpayError } from "../lib/razorpay";
 import { settlePayment } from "../lib/payments";
+import { notifyRefund } from "../lib/order-emails";
 import { serviceConfigured, serviceConnection, HttpError } from "../lib/supabase";
 import { logger } from "../lib/logger";
 import { reverseTransfersForPayment } from "../lib/route";
@@ -58,6 +59,7 @@ export async function razorpayWebhook(req: Request, res: Response): Promise<void
       });
       if (result.error) throw new HttpError(502, "refund not recorded");
       outcome = String((result.data as { state?: string })?.state ?? "refund_recorded");
+      if (outcome === "refunded") void notifyRefund({ paymentId: refund.payment_id }, refund.amount, false);
       if (outcome === "refunded" || outcome === "already_recorded") {
         const r = await reverseTransfersForPayment(cfg, service, refund.payment_id);
         if (r.failed) outcome += `; ${r.failed} payout reversal(s) need review`;

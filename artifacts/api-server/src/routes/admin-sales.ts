@@ -11,6 +11,7 @@ import { identity, HttpError } from "../lib/supabase";
 import { routeEnabled } from "../lib/razorpay";
 import { salesReadinessReport } from "./sales";
 import { logger } from "../lib/logger";
+import { notifyStep } from "../lib/order-emails";
 
 /** Admin "Sales & payments" endpoints. The database functions check is_admin()
  * themselves; the role check here only gives a clearer message sooner. */
@@ -150,6 +151,7 @@ router.patch("/admin/orders/:id", writes, async (req, res): Promise<void> => {
   if (["40001", "BK409"].includes(result.error?.code ?? "")) throw new HttpError(409, result.error?.message === "Payment is not confirmed"
     ? "This order is not paid, so it cannot be fulfilled." : "That step is not possible from the order's current state. Refresh and try again.");
   dbError(result.error, "The order could not be updated. Nothing was changed.");
+  void notifyStep(params.data.id, v.status); // the buyer's email (script 042)
   const label: Record<string, string> = { packed: "Marked packed.", dispatched: "Marked dispatched with courier and tracking.",
     delivered: "Marked delivered. The maker's payout releases after the return window.", delayed: "Marked delayed with your note.", problem: "Marked as a problem with your note." };
   res.json(UpdateAdminOrderResponse.parse({ id: params.data.id, message: label[v.status] }));

@@ -16,6 +16,7 @@ import {
 import { createOrder, razorpayConfig, verifyCheckoutSignature, RazorpayError, type RazorpayConfig } from "../lib/razorpay";
 import { settlePayment } from "../lib/payments";
 import { logger } from "../lib/logger";
+import { notifyStep } from "../lib/order-emails";
 
 const router: IRouter = Router();
 router.use("/sales", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
@@ -304,6 +305,7 @@ router.patch("/sales/operator/orders/:id", writes, async (req, res): Promise<voi
     _order: params.data.id, _status: p.status, _tracking: p.trackingNumber.trim(), _carrier: p.carrier.trim(), _note: p.note.trim(),
   });
   rpcError(result.error);
+  void notifyStep(params.data.id, p.status);
   res.json({ id: params.data.id, message: "Order fulfilment and its audit event were saved. No courier booking, payment, refund or payout was initiated." });
 });
 // ---------- saved delivery addresses (the buyer's own, via row-level security) ----------

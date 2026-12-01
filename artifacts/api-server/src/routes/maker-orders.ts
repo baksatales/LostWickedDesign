@@ -9,6 +9,7 @@ import { rateLimit } from "express-rate-limit";
 import { GetMakerOrdersResponse, UpdateMakerOrderBody, UpdateMakerOrderParams, UpdateMakerOrderResponse } from "@workspace/api-zod";
 import { identity, HttpError } from "../lib/supabase";
 import { logger } from "../lib/logger";
+import { notifyStep } from "../lib/order-emails";
 
 const router: IRouter = Router();
 router.use("/maker/orders", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
@@ -56,6 +57,7 @@ router.patch("/maker/orders/:id", writes, async (req, res): Promise<void> => {
     _order: params.data.id, _status: v.status, _tracking: v.trackingNumber.trim(), _carrier: v.carrier.trim(), _note: v.note.trim(),
   });
   dbError(result.error, "The order could not be updated. Nothing was changed.");
+  void notifyStep(params.data.id, v.status); // the buyer's email (script 042)
   const label: Record<string, string> = { packed: "Marked packed. Next, book the courier and add the tracking number.",
     dispatched: "Marked sent. The buyer can now follow it on Track an order.", delayed: "Marked delayed. The Baksa team has your note.",
     problem: "Reported to the Baksa team with your note." };

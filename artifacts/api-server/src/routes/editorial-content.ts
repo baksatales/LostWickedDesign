@@ -10,6 +10,7 @@ import { logger } from "../lib/logger";
 import { beaReply } from "./bea-chat";
 import { salesReadinessReport } from "./sales";
 import { routeEnabled } from "../lib/razorpay";
+import { layout, sendEmail, siteUrl } from "../lib/order-emails";
 
 const router: IRouter = Router();
 const writes = rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Please wait a moment and try again." } });
@@ -152,13 +153,26 @@ router.post("/admin/content/integrations/bea-test", writes, async (req, res): Pr
     res.json({ ok: false, message: err instanceof Error ? err.message : "No answer from the AI service." });
   }
 });
+/** Settings → "Send test email": one email to the team address through Zoho CPaaS, with Zoho's reason if it fails. */
+router.post("/admin/content/integrations/email-test", writes, async (req, res): Promise<void> => {
+  const { user } = await admin(req);
+  const to = (process.env["ORDER_EMAIL_COPY"] ?? "").trim().toLowerCase() === "off" ? (user.email ?? "") : ((process.env["ORDER_EMAIL_COPY"] ?? "").trim() || "hello@baksatales.com");
+  try {
+    await sendEmail({ to: [{ address: to }], subject: "Test email from your Baksa Tales site",
+      html: layout("Email is working", `<p style="margin:0 0 14px;font-size:15px;line-height:1.65">This came from your website through Zoho CPaaS. Order confirmations, maker alerts, dispatch and delivery updates and refunds will look like this, sent from hello@baksatales.com.</p>`, { label: "Open admin", href: `${siteUrl()}/admin` }),
+      text: "Email is working. This came from your website through Zoho CPaaS." });
+    res.json({ ok: true, message: `Sent to ${to}. Check the inbox (and spam, the first time).` });
+  } catch (err) {
+    res.json({ ok: false, message: err instanceof Error ? err.message : "The email could not be sent." });
+  }
+});
 /** Which outside services the server is set up to use (never the keys themselves). */
 router.get("/admin/content/integrations", async (req, res): Promise<void> => {
   await admin(req);
   const set = (k: string) => (process.env[k] ?? "").trim().length > 0;
   res.json({
     bea: set("ANTHROPIC_API_KEY") ? `Claude (${(process.env["BEA_MODEL"] ?? "").trim() || "claude-haiku-5-5"})` : set("OLLAMA_BASE_URL") ? "Ollama" : "",
-    email: set("ZEPTOMAIL_TOKEN") || set("SMTP_HOST"),
+    email: set("ZOHO_CPAAS_EMAIL_KEY"),
     writingAssistant: set("AI_INTEGRATIONS_OPENAI_API_KEY"),
   });
 });

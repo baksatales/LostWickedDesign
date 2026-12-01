@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { rememberOrigin } from "../lib/order-emails";
 import healthRouter from "./health";
 import catalogRouter from "./catalog";
 import workflowsRouter from "./workflows";
@@ -30,6 +31,8 @@ import adminMakersRouter from "./admin-makers";
 
 const router: IRouter = Router();
 
+// Links in order emails use the address the site is served on (unless PUBLIC_SITE_URL is set).
+router.use((req, _res, next) => { rememberOrigin(req); next(); });
 router.use(healthRouter);
 router.use(catalogRouter);
 router.use(workflowsRouter);

@@ -76,7 +76,7 @@ beforeAll(async () => {
   }
   await db.exec("grant all on all tables in schema public to anon,authenticated; grant usage,select on all sequences in schema public to anon,authenticated");
   for (const name of ["005_reviewed_first_build", "006_editorial_and_operations", "007_editorial_analytics_keys",
-    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team", "037_admin_payouts_customers_launch", "038_sidebar_counts", "039_buyer_account", "040_bought_together", "041_bundles"]) {
+    "008_sales_mvp", "009_profile_preferences", "010_razorpay_payments", "011_razorpay_route", "012_admin_sales", "013_review_live_listings", "014_admin_orders", "015_track_order", "016_contact_messages", "017_maker_directory", "018_fix_sales_policy_save", "019_checkout_extras", "020_fix_default_address", "021_business_refusal_code", "022_maker_orders", "023_maker_applications", "024_maker_products", "025_maker_page", "026_maker_settings", "027_maker_earnings", "028_buyer_orders", "029_maker_messages", "030_admin_maker_controls", "031_maker_insights", "032_opportunities", "033_buzz_lab_growth", "034_admin_overview_products", "035_editorial_admin", "036_admin_team", "037_admin_payouts_customers_launch", "038_sidebar_counts", "039_buyer_account", "040_bought_together", "041_bundles", "042_order_emails"]) {
     await db.exec(await readFile(`${root}/supabase/migrations/${name}.sql`, "utf8"));
   }
   await db.exec(`
@@ -938,4 +938,21 @@ it("bundles: one maker's live pieces, reviewed first, max 50% off, and checkout 
   await as(4); await fails("select baksa_bundle_delete($1)", [b.id], "42501");
   await as(2); await db.query("select baksa_bundle_delete($1)", [b.id]);
   expect((await one<unknown[]>("select baksa_maker_bundles($1) r", [id(20)])).length).toBe(1);
+});
+
+it("order emails: server-only data with buyer, address, pieces and maker emails; each email claimed once", async () => {
+  const sale = await bound(1, 3, "order_Emails0001");
+  await as("service"); await confirm(sale.order, "pay_Emails0001", sale.total);
+  for (const who of [1, 2, 3, "anon"] as const) { await as(who); await fails("select baksa_order_email_data($1)", [sale.checkoutId], "42501"); await fails("select baksa_email_claim('x')", [], "42501"); }
+  await as("service");
+  const d = await one<{ buyerEmail: string; totalPaise: number; delivery: { name: string; pincode: string }; items: { ref: string; productName: string; brand: string; orderId: string }[]; makers: { brand: string; email: string }[] }>("select baksa_order_email_data($1) r", [sale.checkoutId]);
+  expect(d).toMatchObject({ totalPaise: sale.total, delivery: { name: "Buyer fixture", pincode: "110001" }, items: [{ productName: "Fixture object", brand: "Fixture maker" }] });
+  expect(d.makers).toEqual([{ id: id(20), brand: "Fixture maker", email: expect.any(String) }]);
+  expect(await one("select baksa_order_email_data(null, 'pay_Emails0001') r")).toMatchObject({ checkoutId: sale.checkoutId }); // by Razorpay payment (refunds)
+  const item = await one<{ ref: string; status: string; paid: boolean }>("select baksa_order_email_item($1) r", [d.items[0]!.orderId]);
+  expect(item).toMatchObject({ ref: d.items[0]!.ref, status: "new", paid: true });
+  expect(await one("select baksa_email_claim('paid:x') r")).toBe(true);
+  expect(await one("select baksa_email_claim('paid:x') r")).toBe(false);
+  await db.query("select baksa_email_release('paid:x')");
+  expect(await one("select baksa_email_claim('paid:x') r")).toBe(true);
 });
