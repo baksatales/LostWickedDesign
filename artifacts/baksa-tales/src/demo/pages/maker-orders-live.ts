@@ -47,7 +47,7 @@ export function packingSlip(o: MakerOrder): string {
 <style>body{font-family:Georgia,serif;color:#3A1824;margin:40px;max-width:640px}h1{font-size:26px;margin:0}small{color:#8A7C75}
 table{width:100%;border-collapse:collapse;margin:22px 0}td,th{padding:10px 0;border-bottom:1px solid #E8DDD1;text-align:left}
 .box{border:1px solid #E8DDD1;border-radius:10px;padding:14px 16px;margin-top:14px}.note{font-style:italic;font-size:17px;line-height:1.5}</style></head>
-<body><h1>BAKSA TALES</h1><small>Dil Se Duniya Tak · Packing slip</small>
+<body><h1><img src="${location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/brand/logo-burgundy.png" alt="Baksa Tales" style="height:44px;width:auto"></h1><small>Packing slip</small>
 <p><b>Order ${esc(o.ref)}</b> · ${esc(new Date(o.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' }))}</p>
 <div class="box"><b>Deliver to</b><br>${esc(o.deliveryName)}<br>${esc(o.deliveryAddress)}<br>Phone ${esc(o.deliveryPhone)}</div>
 <table><tr><th>Piece</th><th>Qty</th>${o.hidePrices ? '' : '<th style="text-align:right">Amount</th>'}</tr>

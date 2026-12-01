@@ -3,6 +3,7 @@
  * Header.html / Footer.html / MakerNav.html / AdminNav.html and are hydrated here once for every page.
  */
 import { firstNameFrom, signedInFirstName } from './admin-name';
+import { supabaseClient } from './live-api';
 import { $, $$, ARVO, type Ctx, fieldError, norm, on, setStyle, styleOf, tid } from './dom';
 import { routeHref } from './templates';
 import { bagCount, getState, normalisePhone, setBagOpen, subscribe, update } from './store';
@@ -78,13 +79,23 @@ export function hydrateChrome(ctx: Ctx, kind: 'store' | 'maker' | 'admin' | 'non
       // Wire sign-out link
       const signOutLink = meDiv.querySelector<HTMLAnchorElement>('a[href="#signout"]');
       if (signOutLink) {
+        // Bug #18: this arrow looked like "refresh" and did nothing, because the signed-in
+        // session stayed in memory and the sign-in page sent the person straight back.
+        // It is now a clear Sign out that really signs out.
+        signOutLink.title = 'Sign out'; signOutLink.setAttribute('aria-label', 'Sign out'); tid(signOutLink, 'button-admin-sign-out');
+        signOutLink.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M13 14l4-4-4-4M17 10H8"/></svg><span style="font-size:11px;margin-left:4px">Sign out</span>';
+        signOutLink.style.display = 'inline-flex'; signOutLink.style.alignItems = 'center';
         on(ctx, signOutLink, 'click', e => {
           e.preventDefault();
-          const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
-          if (sessionKey) localStorage.removeItem(sessionKey);
-          setPortalUser(null);
-          const dest = kind === 'admin' ? '/admin/sign-in' : '/maker/sign-in';
-          ctx.navigate(dest);
+          void (async () => {
+            const sb = await supabaseClient();
+            try { await sb?.auth.signOut(); } catch { /* server unreachable */ }
+            try { await sb?.auth.signOut({ scope: 'local' }); } catch { /* already gone */ }
+            const sessionKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+            if (sessionKey) localStorage.removeItem(sessionKey);
+            setPortalUser(null);
+            ctx.navigate(kind === 'admin' ? '/admin/sign-in' : '/maker/sign-in');
+          })();
         });
       }
     }

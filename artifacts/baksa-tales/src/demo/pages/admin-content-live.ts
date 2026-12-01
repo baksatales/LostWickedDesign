@@ -44,6 +44,20 @@ function failed(content: HTMLElement, e: unknown, what: string) {
 /** Sidebar on the live site: "Kala Samāgam" becomes Event Spaces, plus a Dil Se Duniya Tak item; marks the current page. */
 export function adminContentNav(root: HTMLElement, path: string) {
   root.querySelectorAll('aside a[data-route="/admin/blog"]').forEach(a => a.remove()); // the Journal replaces the sample blog
+  // The design's Journal sub-links (all posts, new post, categories) all live on the one Journal page now.
+  root.querySelectorAll<HTMLAnchorElement>('aside a').forEach(a => {
+    if (/^\/admin\/journal\/./.test(a.getAttribute('data-route') ?? '') || (!a.classList.contains('it') && /^All posts$/.test((a.textContent ?? '').trim()))) a.remove();
+  });
+  // A refresh button in the top bar (bug #18): reloads this page's data.
+  const bell = $<HTMLElement>(root, 'header.top .ib');
+  if (bell && !$(root, '[data-testid="button-admin-refresh"]')) {
+    const r = document.createElement('button');
+    r.type = 'button'; r.className = 'ib'; r.title = 'Refresh this page'; r.setAttribute('aria-label', 'Refresh this page'); r.setAttribute('data-testid', 'button-admin-refresh');
+    r.style.cursor = 'pointer'; r.style.marginRight = '8px';
+    r.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.7h-3.7"/></svg>';
+    r.addEventListener('click', () => { r.disabled = true; window.location.reload(); });
+    bell.before(r);
+  }
   const links = $$<HTMLAnchorElement>(root, 'aside a.it');
   const kala = links.find(a => ['/admin/kala-samagam', '/admin/events'].includes(a.getAttribute('data-route') ?? ''));
   if (kala) {

@@ -28,6 +28,7 @@ import { hydrateAdminCourses } from './pages/admin-courses';
 import { adminContentLive, adminContentNav } from './pages/admin-content-live';
 import { hydrateStudioLive } from './pages/studio-live';
 import { liveSidebarCounts } from './sidebar-counts';
+import { LOGO, swapLogo } from './brand-logo';
 import { buzzLabPublicLive, giftingEditLive, giftingStudioLive, homeMakerLive, moodPicksLive, sellMakersLive } from './pages/public-live';
 import { hydrateAdminOverviewLive } from './pages/admin-overview-live';
 import { hydrateAdminProductsLive } from './pages/admin-products-live';
@@ -740,6 +741,7 @@ function TemplatePage({ path, search, siteDocument, siteSettingsActive }: { path
     // absorbed by <html>/<body> rather than being ejected into root's parent element.
     const tplHtml = prepareTemplate(route.tpl);
     const parsed = new DOMParser().parseFromString(`<!DOCTYPE html><html><body>${tplHtml}</body></html>`, 'text/html');
+    if (!path.startsWith('/design')) swapLogo(parsed.body, path.startsWith('/admin') || path.startsWith('/studio') ? 'admin' : isMakerPortal(path) ? 'maker' : null);
     root.innerHTML = '';
     Array.from(parsed.body.childNodes).forEach(n => root.appendChild(n));
     const normPath = path.replace(/\/+$/, '') || '/';
@@ -1182,7 +1184,7 @@ function PublicPageHeader({ navigate, siteDocument, siteSettingsActive }: { navi
     <>
       <div className="bk-notice">Handmade gifts from independent Indian makers</div>
       <header className="bk-header" data-testid="shopper-site-header"><div className="bk-header-main">
-        <a className="bk-logo" href="/" onClick={e => nav(e, '/', navigate)}><span className="bk-wordmark">BAKSA TALES<small>Dil Se Duniya Tak</small></span></a>
+        <a className="bk-logo" href="/" onClick={e => nav(e, '/', navigate)}><img className="bk-wordmark" src={LOGO.burgundy} alt="Baksa Tales" width={163} height={48} style={{ height: 48, width: 'auto', display: 'block' }} data-testid="img-logo" /></a>
         <nav className="bk-nav" aria-label="Main navigation">
           <a href="/home" onClick={e => nav(e, '/home', navigate)}>Home</a>
           <span className="dd"><a href="/shop" onClick={e => nav(e, '/shop', navigate)}>The Baksa Edit<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{marginLeft:6,verticalAlign:'1px'}}><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.2"/></svg></a><div className="ddp ddp2"><div><p className="ddh">Shop</p><a href="/shop" className="ddl" onClick={e=>nav(e,'/shop',navigate)}>Shop all</a><a href="/shop?sort=new" className="ddl" onClick={e=>nav(e,'/shop?sort=new',navigate)}>New arrivals</a><a href="/shop?sort=best" className="ddl" onClick={e=>nav(e,'/shop?sort=best',navigate)}>Best sellers</a></div><div><p className="ddh">Shop by mood</p><a href="/shop?mood=explorer" className="ddl" onClick={e=>nav(e,'/shop?mood=explorer',navigate)}>The Explorer</a><a href="/shop?mood=heart-giver" className="ddl" onClick={e=>nav(e,'/shop?mood=heart-giver',navigate)}>The Heart-Giver</a><a href="/shop?mood=showstopper" className="ddl" onClick={e=>nav(e,'/shop?mood=showstopper',navigate)}>The Showstopper</a><a href="/shop?mood=soul-soother" className="ddl" onClick={e=>nav(e,'/shop?mood=soul-soother',navigate)}>The Soul Soother</a><a href="/shop?mood=thoughtful-planner" className="ddl" onClick={e=>nav(e,'/shop?mood=thoughtful-planner',navigate)}>The Thoughtful Planner</a></div></div></span>
@@ -1250,9 +1252,8 @@ function PublicFooter({ navigate }: { navigate: (path: string) => void; siteDocu
     <footer className="bk-footer">
       <FooterSleepingBee />
       <div className="bk-footbrand">
-        <p className="bk-footname">BAKSA TALES</p>
+        <p className="bk-footname" style={{ lineHeight: 0 }}><img src={LOGO.cream} alt="Baksa Tales" width={204} height={60} style={{ height: 60, width: 'auto', display: 'block' }} /></p>
         <p lang="hi" className="bk-footdevanagari">दिल से दुनिया तक</p>
-        <p className="bk-foottagline"><em>Dil Se Duniya Tak.</em></p>
         <p className="bk-footline">Beautiful things. Remarkable makers. Stories worth sharing.</p>
         <p className="bk-footsub">A curated world of handmade discoveries, thoughtful gifting and independent Indian makers.</p>
       </div>

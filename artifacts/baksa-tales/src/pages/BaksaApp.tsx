@@ -73,9 +73,8 @@ function Frame({ children, bagCount, savedCount, onBag, document:siteDoc, user, 
     {children}
     {!bare && <footer className="bk-footer">
       <div className="bk-footbrand">
-        <p className="bk-footname">BAKSA TALES</p>
+        <p className="bk-footname" style={{lineHeight:0}}><img src={`${import.meta.env.BASE_URL.replace(/\/$/,'')}/brand/logo-cream.png`} alt="Baksa Tales" width={204} height={60} style={{height:60,width:'auto',display:'block'}}/></p>
         <p lang="hi" className="bk-footdevanagari">दिल से दुनिया तक</p>
-        <p className="bk-foottagline"><em>Dil Se Duniya Tak.</em></p>
         <p className="bk-footline">Beautiful things. Remarkable makers. Stories worth sharing.</p>
         <p className="bk-footsub">A curated world of handmade discoveries, thoughtful gifting and independent Indian makers.</p>
       </div>
