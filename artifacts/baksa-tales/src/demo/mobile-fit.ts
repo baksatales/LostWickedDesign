@@ -111,14 +111,16 @@ function wrapOverflow(root: HTMLElement, vw: number) {
   root.querySelectorAll<HTMLElement>('*').forEach(el => {
     if (el.closest('[data-fit-skip]') || el.closest('[data-fit-scene]')) return;
     const placed = (Array.from(el.children) as HTMLElement[]).filter(c => getComputedStyle(c).position === 'absolute');
-    if (placed.length < 2) return;
-    const r = el.getBoundingClientRect();
     // How wide the scene really is: the design's own width, or as far as its pictures reach.
     const designW = px(designStyle(el).getPropertyValue('width') || '') ?? 0;
+    // A scene is pictures placed at fixed spots: two or more, or one picture in a fixed-width stage (the landing hives).
+    if (placed.length < 2 && !(placed.length >= 1 && designW > vw)) return;
+    const r = el.getBoundingClientRect();
     const reach = Math.max(r.width, ...placed.map(c => c.getBoundingClientRect().right - r.left));
     const sceneW = Math.max(designW, reach);
-    if (sceneW <= vw - 8 || sceneW > vw * 3) return;
-    const scale = Math.max(0.35, (vw - 32) / sceneW);
+    if (sceneW <= vw - 8 || sceneW > 2400) return;
+    // Full-width scenes (drawn for a whole computer screen) fill the phone's width; smaller ones keep a little margin.
+    const scale = Math.max(0.2, (sceneW >= 1200 ? vw : vw - 32) / sceneW);
     if (!el.hasAttribute(ORIGINAL)) el.setAttribute(ORIGINAL, el.getAttribute('style') ?? '');
     el.setAttribute('data-fit-scene', '');
     if (designW) { el.style.setProperty('width', `${designW}px`, 'important'); el.style.setProperty('max-width', 'none', 'important'); }

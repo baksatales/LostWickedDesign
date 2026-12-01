@@ -1407,6 +1407,8 @@ function ApprovedRoutes() {
   return (
     <div className="bt-site-theme" style={publicTheme} {...siteThemeAttributes(siteDocument, siteSettingsActive)}>
       {pageLocation !== '/' && !pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />}
+      {/* Landing page on phones (bug #7): the site's own phone header instead of the design's computer header. */}
+      {pageLocation === '/' && <div className="bt-landing-phone-header"><PublicPageHeader navigate={navigate} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} /></div>}
       <TemplatePage key={`${pageLocation}:${live ? 'live' : 'sample'}${!liveSettled && (pageLocation.startsWith('/product/') || pageLocation.startsWith('/checkout')) ? ':pending' : ''}`} path={pageLocation} search={directBea ? '' : search} siteDocument={siteDocument} siteSettingsActive={siteSettingsActive} />
       {!pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <BagDrawer />}
       {!pageLocation.startsWith('/admin') && !isMakerPortal(pageLocation) && !pageLocation.startsWith('/studio') && <BeaWidget autoOpenKey={autoOpenKey} autoOpenDetail={autoOpenDetail} />}

@@ -355,3 +355,10 @@ input[type="checkbox"], input[type="radio"] { min-height: 0; }
   [data-bt-page="maker"] .tabs, [data-bt-page="admin"] .tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   [data-bt-page="maker"] .tabs > *, [data-bt-page="admin"] .tabs > * { flex: none; white-space: nowrap; }
 }
+
+/* Landing page header (bug #7): the design's computer header on wide screens, the site's phone header on phones. */
+.bt-landing-phone-header { display: none; }
+@media (max-width: 820px) {
+  .bt-landing-phone-header { display: block; }
+  [data-testid="page-Landing"] > div > header, [data-testid="page-Landing"] header:first-of-type { display: none !important; }
+}
