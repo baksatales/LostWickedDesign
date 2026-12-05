@@ -58,7 +58,8 @@ import { hydrateAdminAcademy, hydrateAdminBea, hydrateAdminCoupons, hydrateAdmin
 import InformationDialog, { openDemoInformation } from './InformationDialog';
 import StudioRoute from '../home-studio/StudioRoute';
 import SampleNote from './SampleNote';
-import { initLiveMode, isLiveMode, isLiveSettled, isLiveUnreachable, subscribeLive } from './live';
+import { areOrdersOpen, initLiveMode, isLiveMode, isLiveSettled, isLiveUnreachable, subscribeLive } from './live';
+import './orders-paused';
 import { SampleBlog } from './SampleBlog';
 import BaksaApp from '../pages/BaksaApp';
 import { BeaWidget } from './BeaPopover';
@@ -244,6 +245,13 @@ function resolve(path: string): RouteDef | null {
   // Checkout1-4 designs remain static mock-ups in sample mode.
   if (p === '/checkout' || p.startsWith('/checkout/')) {
     // Live mode: the approved 4-step checkout design, working for real (roadmap 2.11).
+    // Launch before payments: checkout says orders open soon (the bag is kept).
+    if (isLiveMode() && !areOrdersOpen()) return { tpl: 'CheckoutLive', kind: 'none', hydrate: c => {
+      c.root.innerHTML = `<section data-testid="checkout-paused" style="max-width: 640px; margin: 0 auto; padding: 120px 24px; text-align: center">
+        <h1 style="margin: 0; font-family: 'Bodoni Moda', Didot, Georgia, serif; font-size: 44px; font-weight: 400">Orders open <em style="color: #752F43">very soon.</em></h1>
+        <p style="margin: 18px 0 0; font-size: 17px; font-weight: 300; line-height: 1.7; color: #71645E">We’re welcoming our makers first. Save the pieces you love to your wishlist, and they’ll be waiting for you.</p>
+        <a href="/shop" data-route="/shop" style="display: inline-block; margin-top: 28px; padding: 16px 30px; background: #752F43; color: #FAF6EF; font-size: 11.5px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; text-decoration: none">Keep browsing</a></section>`;
+    } };
     if (isLiveMode()) {
       if (p === '/checkout') return { tpl: 'Checkout1', kind: 'none', hydrate: hydrateCheckoutWhere };
       if (p === '/checkout/gift-touches') return { tpl: 'Checkout2', kind: 'none', hydrate: hydrateCheckoutGift };

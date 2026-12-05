@@ -6,7 +6,7 @@
  */
 import type { DemoMaker, DemoProduct } from './catalog';
 import type { GiftFeel, Occasion, Recipient } from './domain';
-import { getState, setLiveCatalog, type DemoState, type LiveBundle } from './store';
+import { getState, setLiveCatalog, setOrdersPaused, type DemoState, type LiveBundle } from './store';
 
 export interface LiveCatalogProduct {
   id: string; slug: string; makerId: string; name: string; pricePaise: number; image: string;
@@ -30,6 +30,9 @@ let settled = false;
 let unreachable = false;
 const listeners = new Set<() => void>();
 export const isLiveMode = () => live;
+let ordersOpen = false;
+/** Checkout is open (live mode). False while the shop is live with orders paused. */
+export const areOrdersOpen = () => live && ordersOpen;
 export const isLiveSettled = () => settled;
 export const isLiveUnreachable = () => unreachable;
 export function subscribeLive(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
@@ -90,7 +93,12 @@ export async function initLiveMode(fetcher: typeof fetch = fetch, timeoutMs = 10
   try {
     const readiness = await get('/api/sales/readiness');
     if (readiness.status >= 500) { unreachable = true; return done(false); }
-    if (!readiness.ok || (await readiness.json() as { checkoutEnabled?: boolean }).checkoutEnabled !== true) return done(false);
+    if (!readiness.ok) return done(false);
+    const ready = await readiness.json() as { checkoutEnabled?: boolean; catalogLive?: boolean };
+    // Real shop when checkout is open, or when the database is ready and orders are paused (launch before payments).
+    if (ready.checkoutEnabled !== true && ready.catalogLive !== true) return done(false);
+    ordersOpen = ready.checkoutEnabled === true;
+    setOrdersPaused(!ordersOpen);
     const response = await get('/api/catalog');
     if (response.status >= 500) { unreachable = true; return done(false); }
     if (!response.ok) return done(false);

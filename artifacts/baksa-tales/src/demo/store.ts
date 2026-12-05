@@ -111,7 +111,15 @@ export function maxQty(s: DemoState, id: string): number {
   if (!p) return 1;
   return p.madeToOrder ? 20 : Math.max(0, p.stock);
 }
+/** Launch before payments (5 Dec): the shop is live but orders are paused until checkout opens. */
+let ordersPaused = false;
+export const setOrdersPaused = (paused: boolean) => { ordersPaused = paused; };
+export const areOrdersPaused = () => ordersPaused;
 export function addToBag(s: DemoState, id: string, qty = 1, kind: BagLine['kind'] = 'product'): DemoState {
+  if (ordersPaused && kind !== 'course') {
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('baksa:orders-paused'));
+    return s;
+  }
   const n = clone(s);
   const line = n.bag.find(l => l.id === id && l.kind === kind);
   if (kind === 'course') { if (!line) n.bag.push({ kind, id, qty: 1 }); return n; }

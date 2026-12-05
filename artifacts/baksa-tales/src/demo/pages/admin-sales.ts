@@ -91,7 +91,7 @@ export function hydrateAdminSales(ctx: Ctx) {
       ${item('Razorpay payments', st.paymentsConfigured, st.provider === 'razorpay_live' ? 'Live keys' : 'Test keys', 'Not connected', 'hot')}
       ${item('Maker payouts (Route)', st.routeEnabled, 'On', 'Off, payouts recorded only')}
       ${item('Daily payout job secret', st.schedulerConfigured, 'Set', 'Not set')}
-      ${item('Stock reservations', !!o.policy.reservationsEnabled, 'On', 'Off')}
+      ${item('Taking orders', !!o.policy.reservationsEnabled, 'Yes', 'Paused (shop shows “Orders open soon”)')}
       ${st.blockers.length ? `<p class="sm muted" style="margin-top:12px">Still needed:</p><ul style="margin:6px 0 0 18px;font-size:13px" data-testid="list-blockers">${st.blockers.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}</div>`;
   }
   function policyCard(o: Overview) {
@@ -105,7 +105,7 @@ export function hydrateAdminSales(ctx: Ctx) {
         ${f('rate-commission', 'Commission (%)', r.commissionPct, '0.01')}${f('rate-commission-gst', 'GST on commission (%)', r.commissionGstPct, '0.01')}
         ${f('rate-tcs', 'TCS (%)', r.tcsPct, '0.01')}${f('rate-fee', 'Payment fee charged to maker (%)', r.paymentFeePct, '0.01')}
         ${f('rate-returns', 'Return window (days)', r.returnWindowDays, '1')}
-        <label style="display:flex;align-items:center;gap:10px;font-size:13.5px;margin-top:22px"><input id="reservations" data-testid="checkbox-reservations" type="checkbox" ${p.reservationsEnabled ? 'checked' : ''} style="width:18px;height:18px;accent-color:#752F43">Stock reservations on (needed for checkout)</label>
+        <label style="display:flex;align-items:center;gap:10px;font-size:13.5px;margin-top:22px"><input id="reservations" data-testid="checkbox-reservations" type="checkbox" ${p.reservationsEnabled ? 'checked' : ''} style="width:18px;height:18px;accent-color:#752F43">Take orders: shoppers can add to bag and check out (untick to pause orders; the shop stays open)</label>
       </div>
       <p class="sm muted" style="margin-top:12px">Confirm GST and TCS rates with your CA. New rates apply to future sales only.</p>
       <button type="button" class="btn p" style="margin-top:12px" data-act="save-policy" data-testid="button-save-policy">Save</button></div>`;

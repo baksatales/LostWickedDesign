@@ -99,10 +99,13 @@ export async function salesReadinessReport() {
   return {
     checkoutEnabled, developmentAuthorized, schemaReady, approvedProducts,
     provider: payments ? `razorpay_${payments.mode}` : "not_connected", blockers,
+    // The shop shows real makers and products whenever the database is ready, even while orders are paused.
+    catalogLive: developmentAuthorized && schemaReady,
   };
 }
 router.get("/sales/readiness", async (_req, res): Promise<void> => {
-  res.json(GetSalesReadinessResponse.parse(await salesReadinessReport()));
+  const report = await salesReadinessReport();
+  res.json({ ...GetSalesReadinessResponse.parse(report), catalogLive: report.catalogLive });
 });
 /** Holiday mode (script 026): refuse pieces from a maker who has paused their shop. */
 async function refusePaused(db: SupabaseClient, productIds: string[]): Promise<void> {

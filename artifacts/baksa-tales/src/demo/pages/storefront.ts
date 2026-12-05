@@ -4,6 +4,7 @@ import {
   COURSES_BY_TITLE, DEFAULT_RESULTS_ANSWERS, FINDER_STEPS, SHOP_FEELS, addAllToWishlist, addToBag, filterShop, finderResult, finderSummary,
   formatINR, getState, imgUrl, liveProducts, makerById, productById, productByName, productBySlug, setBagOpen, setFinderAnswer,
   submitBrief, subscribe, toggleWishlist, update, type PriceBand, type ShopFilters, type ShopSort, TODAY,
+  areOrdersPaused,
 } from '../store';
 import { canDeliver, stateFromPincode, type FinderAnswers, type NeedBy } from '../domain';
 import type { DemoProduct } from '../catalog';
@@ -14,6 +15,7 @@ import { hydrateLiveShop } from './live-shop';
 import { awayText, fillProductLive } from './product-live';
 import { trackProduct } from '../track';
 import { fillMakerPageLive, hydrateMakersDirectoryLive } from './makers-live';
+import { showOrdersPaused } from '../orders-paused';
 
 /** POST a vendor application to Supabase. Called from hydrateSell. */
 async function submitVendorApplication(supabaseUrl: string, anonKey: string, sessionToken: string, fields: {
@@ -311,7 +313,8 @@ export function hydrateProduct(ctx: Ctx) {
   const cap = () => (p.madeToOrder ? 20 : Math.max(1, productById(getState(), p.id)?.stock ?? 1));
   const paintQty = () => {
     if (qtySpan) qtySpan.textContent = String(qty);
-    if (addLink) addLink.textContent = m.away && !m.away.takeOrders ? 'Back soon' : `Add to bag, ${formatINR(p.pricePaise * qty)}`;
+    if (addLink) addLink.textContent = areOrdersPaused() ? (getState().wishlist.includes(p.id) ? 'Saved · orders open soon' : 'Orders open soon · save it ♥')
+      : m.away && !m.away.takeOrders ? 'Back soon' : `Add to bag, ${formatINR(p.pricePaise * qty)}`;
     if (addLink && m.away && !m.away.takeOrders) { addLink.setAttribute('aria-disabled', 'true'); addLink.style.opacity = '.55'; addLink.style.cursor = 'not-allowed'; }
     if (minus) minus.disabled = qty <= 1;
     if (plus) plus.disabled = qty >= cap();
@@ -326,7 +329,14 @@ export function hydrateProduct(ctx: Ctx) {
     n.style.cssText = 'margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#EEEAF3;font-size:13.5px;line-height:1.5;color:#3A1824';
     (addLink.parentElement?.parentElement ?? addLink.parentElement)?.insertBefore(n, addLink.parentElement?.parentElement ? addLink.parentElement : addLink);
   }
-  on(ctx, addLink, 'click', e => { e.preventDefault(); e.stopPropagation(); if (!paused) bagAndOpen(p.id, qty); });
+  // Launch before payments: the button saves the piece to the wishlist and says orders open soon.
+  if (areOrdersPaused() && addLink) {
+    const qtyRow = minus?.parentElement; if (qtyRow) qtyRow.style.display = 'none';
+    const label = () => { addLink.textContent = getState().wishlist.includes(p.id) ? 'Saved · orders open soon' : 'Orders open soon · save it ♥'; };
+    label(); addLink.setAttribute('data-orders-paused', '');
+    ctx.cleanups.push(subscribe(label));
+    on(ctx, addLink, 'click', e => { e.preventDefault(); e.stopPropagation(); if (!getState().wishlist.includes(p.id)) update(s => toggleWishlist(s, p.id)); showOrdersPaused('Saved to your wishlist. Orders open very soon.'); });
+  } else on(ctx, addLink, 'click', e => { e.preventDefault(); e.stopPropagation(); if (!paused) bagAndOpen(p.id, qty); });
   on(ctx, wishBtn, 'click', () => update(s => toggleWishlist(s, p.id)));
   const paintWish = () => paintHeart(wishBtn, getState().wishlist.includes(p.id));
   paintQty(); paintWish(); ctx.cleanups.push(subscribe(paintWish));
