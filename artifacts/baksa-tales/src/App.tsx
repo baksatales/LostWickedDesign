@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useLocation, Router as WouterRouter } from 'wouter';
 import BaksaApp from '@/demo/ApprovedApp';
+import PaapiBearRoute from '@/demo/paapi/PaapiBearRoute';
 
 const queryClient = new QueryClient();
 
@@ -27,6 +28,7 @@ function App() {
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <Router />
+          <PaapiBearRoute />
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

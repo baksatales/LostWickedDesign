@@ -1,0 +1,178 @@
+/* Paapi Bear: the About page's secret villain. Everything here is scoped to .pb-layer. */
+
+.pb-layer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+
+.pb { position: absolute; opacity: 0; transition: opacity .35s ease, transform .42s ease; will-change: transform, opacity; }
+.pb--in { opacity: 1; }
+.pb--out { opacity: 0; transform: translateY(10px); }
+.pb-move, .pb-rot, .pb-body { width: 100%; height: 100%; }
+.pb-move, .pb-rot { position: relative; }
+
+.pb-body {
+  position: relative; display: block; padding: 0; margin: 0; border: 0; background: none;
+  cursor: pointer; pointer-events: auto; transition: transform .3s ease; -webkit-tap-highlight-color: transparent;
+}
+.pb-body img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 10px 16px rgba(30, 10, 15, .32)); }
+.pb-body:focus-visible { outline: 2px solid #B08A55; outline-offset: 4px; border-radius: 14px; }
+
+/* Hover: a mischievous tilt and brighter eyes. */
+@media (hover: hover) {
+  .pb-body:hover { transform: rotate(-4deg) scale(1.03); }
+  .pb-body:hover .pb-eye { opacity: 1; transform: translate(-50%, -50%) scale(1.55); }
+}
+
+/* Glowing red eyes, laid over the picture's own eyes. */
+.pb-eye {
+  position: absolute; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 222, 200, .95) 0, rgba(255, 74, 52, .78) 30%, rgba(255, 0, 0, 0) 70%);
+  mix-blend-mode: screen; opacity: .35; pointer-events: none; transition: opacity .25s ease, transform .25s ease;
+}
+@keyframes pb-glow { to { opacity: 1; transform: translate(-50%, -50%) scale(1.6); } }
+@keyframes pb-glow-hold { 0% { opacity: .35; } 30%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1.85); } }
+
+/* 1. Sneaky: peeks in from a side edge, looks around, notices you, vanishes. */
+.pb--sneaky .pb-rot { transform-origin: 50% 100%; }
+.pb--sneaky.pb--left .pb-rot { transform: rotate(80deg); }
+.pb--sneaky.pb--right .pb-rot { transform: rotate(-80deg); }
+.pb--sneaky .pb-move { transform: translateX(calc(var(--pb-peek) * var(--pb-sign) * -1)); animation: pb-sneak var(--pb-dur) ease-in-out forwards; }
+@keyframes pb-sneak {
+  0% { transform: translateX(calc(var(--pb-peek) * var(--pb-sign) * -1)); }
+  30% { transform: translateX(calc(var(--pb-peek) * var(--pb-sign) * -.46)); }
+  42% { transform: translateX(calc(var(--pb-peek) * var(--pb-sign) * -.46)) translateY(-12px); }
+  54% { transform: translateX(calc(var(--pb-peek) * var(--pb-sign) * -.46)) translateY(12px); }
+  66% { transform: translateX(calc(var(--pb-peek) * var(--pb-sign) * -.46)) translateY(0); }
+  74%, 80% { transform: translateX(calc(var(--pb-peek) * var(--pb-sign) * -.36)); }
+  90%, 100% { transform: translateX(calc(var(--pb-peek) * var(--pb-sign) * -1.1)); }
+}
+.pb--sneaky .pb-eye { animation: pb-glow .25s ease-out forwards calc(var(--pb-dur) * .74); }
+
+/* 2. Evil laugh: shoulders shake, eyes flare. */
+.pb--laugh .pb-move { transform-origin: 50% 90%; animation: pb-shake .2s ease-in-out .25s infinite alternate; }
+@keyframes pb-shake { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg) translateY(-4px); } }
+.pb--laugh .pb-eye { animation: pb-glow .45s ease-in-out .3s 4 alternate; }
+
+/* 3. Honey thief: a sneaky sip, a look round, then he ducks away. */
+.pb--honey .pb-move { transform-origin: 50% 90%; animation: pb-sip var(--pb-dur) ease-in-out forwards; }
+@keyframes pb-sip {
+  0%, 12% { transform: none; }
+  26%, 42% { transform: rotate(-8deg) translateY(-6px); }
+  52% { transform: none; }
+  62% { transform: rotate(5deg); }
+  72% { transform: rotate(-5deg); }
+  82%, 88% { transform: none; }
+  100% { transform: translateY(26px) scale(.94); }
+}
+.pb-drip {
+  position: absolute; width: 3.4%; aspect-ratio: .72; transform: translate(-50%, 0); opacity: 0; pointer-events: none;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse at 45% 65%, #FFD15A 0 45%, #E8A013 58%, #C27C0E 70%);
+  animation: pb-drip 1.7s ease-in .4s infinite;
+}
+@keyframes pb-drip {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(.4); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, 280%); }
+  100% { opacity: 0; transform: translate(-50%, 340%); }
+}
+
+/* 4. The evil stare: eyes brighten, head tilts slowly. */
+.pb--stare .pb-move { transform-origin: 50% 85%; animation: pb-stare var(--pb-dur) ease-in-out forwards; }
+@keyframes pb-stare { 0% { transform: scale(.97); } 35% { transform: scale(1.04); } 60%, 100% { transform: scale(1.04) rotate(5deg); } }
+.pb--stare .pb-eye { animation: pb-glow-hold var(--pb-dur) ease forwards; }
+
+/* 5. Peekaboo: pops up from the bottom, looks left and right, bobs, drops back. */
+.pb--peekaboo .pb-move { transform-origin: 50% 100%; transform: translateY(26%); animation: pb-peekaboo var(--pb-dur) ease-in-out forwards; }
+@keyframes pb-peekaboo {
+  0% { transform: translateY(100%); }
+  16% { transform: translateY(26%); }
+  27% { transform: translateY(26%) rotate(-7deg); }
+  39% { transform: translateY(26%) rotate(7deg); }
+  48% { transform: translateY(26%); }
+  54% { transform: translateY(17%); }
+  60% { transform: translateY(26%); }
+  66% { transform: translateY(17%); }
+  72%, 86% { transform: translateY(26%); }
+  100% { transform: translateY(106%); }
+}
+
+/* 6. Villain entrance: a puff of red smoke, then a fluttering cape. */
+.pb--entrance .pb-move { transform-origin: 50% 100%; animation: pb-arrive .8s cubic-bezier(.2, .9, .3, 1.25) both, pb-flutter 1.4s ease-in-out .8s infinite alternate; }
+@keyframes pb-arrive { from { opacity: 0; transform: translateY(18px) scale(.75); } to { opacity: 1; transform: none; } }
+@keyframes pb-flutter { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+.pb-smoke { position: absolute; left: -22%; right: -22%; bottom: -8%; height: 60%; pointer-events: none; }
+.pb-smoke i {
+  position: absolute; bottom: 0; width: 46%; aspect-ratio: 1; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, rgba(160, 22, 34, .55), rgba(70, 12, 22, .28) 55%, rgba(70, 12, 22, 0) 70%);
+  animation: pb-smoke 1.5s ease-out forwards;
+}
+.pb-smoke i:nth-child(1) { left: 0; animation-delay: 0s; }
+.pb-smoke i:nth-child(2) { left: 22%; animation-delay: .08s; }
+.pb-smoke i:nth-child(3) { left: 44%; animation-delay: .04s; }
+.pb-smoke i:nth-child(4) { left: 12%; bottom: 22%; animation-delay: .16s; }
+.pb-smoke i:nth-child(5) { left: 36%; bottom: 26%; animation-delay: .2s; }
+@keyframes pb-smoke { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30%) scale(1.6); } }
+
+/* 7. Lazy Paapi: a honey break, eyes close, Zzz. */
+.pb--lazy .pb-move { transform-origin: 50% 100%; animation: pb-breathe 2.6s ease-in-out infinite alternate; }
+@keyframes pb-breathe { from { transform: scale(1); } to { transform: scale(1.018) translateY(-1px); } }
+.pb-lid {
+  position: absolute; aspect-ratio: 1.7; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, #6A3A22 0 55%, #4B2818 80%);
+  transform: translate(-50%, -50%) rotate(var(--pb-tilt)) scaleY(0);
+  animation: pb-lid var(--pb-dur) ease forwards;
+}
+@keyframes pb-lid {
+  0%, 38% { transform: translate(-50%, -50%) rotate(var(--pb-tilt)) scaleY(0); }
+  50%, 100% { transform: translate(-50%, -50%) rotate(var(--pb-tilt)) scaleY(1); }
+}
+.pb--lazy .pb-eye { animation: pb-dim var(--pb-dur) ease forwards; }
+@keyframes pb-dim { 0%, 38% { opacity: .35; } 50%, 100% { opacity: 0; } }
+.pb-zzz { position: absolute; right: 12%; top: 4%; pointer-events: none; font: italic 600 20px/1 'Bodoni Moda', Georgia, serif; color: #C9A56B; }
+.pb-zzz i { position: absolute; right: 0; top: 0; font-style: italic; opacity: 0; animation: pb-z 2.4s ease-out infinite; }
+.pb-zzz i:nth-child(1) { animation-delay: calc(var(--pb-dur) * .5); }
+.pb-zzz i:nth-child(2) { animation-delay: calc(var(--pb-dur) * .5 + .7s); font-size: 24px; }
+.pb-zzz i:nth-child(3) { animation-delay: calc(var(--pb-dur) * .5 + 1.4s); font-size: 30px; }
+@keyframes pb-z { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(20px, -48px) scale(1.15); } }
+
+/* 8. Runaway: dashes across the screen and off the other side. */
+.pb--run .pb-move { transform: translateX(calc(var(--pb-w) * -1.1)); animation: pb-run var(--pb-dur) linear forwards; }
+.pb--run.pb--right .pb-move { animation-direction: reverse; }
+@keyframes pb-run { from { transform: translateX(calc(var(--pb-w) * -1.1)); } to { transform: translateX(var(--pb-run)); } }
+.pb--run .pb-rot { animation: pb-bob .3s ease-in-out infinite alternate; }
+@keyframes pb-bob { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-9px) rotate(3deg); } }
+
+/* Caught: he freezes mid-move and hops. */
+.pb--caught .pb-move, .pb--caught .pb-rot { animation-play-state: paused !important; }
+.pb--caught .pb-body { animation: pb-hop .35s ease; }
+@keyframes pb-hop { 50% { transform: translateY(-10px); } }
+
+/* Speech bubble: stays clear of the page and never takes clicks. */
+.pb-bubble {
+  position: absolute; max-width: 220px; padding: 9px 15px 10px; transform: translate(-50%, -100%);
+  background: #2E1520; color: #FAF6EF; border: 1px solid rgba(201, 165, 107, .55); border-radius: 14px;
+  font: italic 500 16px/1.25 'Bodoni Moda', Georgia, serif; text-align: center;
+  box-shadow: 0 10px 26px rgba(30, 10, 15, .3); pointer-events: none;
+  animation: pb-pop .3s cubic-bezier(.2, .9, .3, 1.3) both;
+}
+.pb-bubble::after {
+  content: ''; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; background: #2E1520;
+  border-right: 1px solid rgba(201, 165, 107, .55); border-bottom: 1px solid rgba(201, 165, 107, .55);
+  transform: translateX(-50%) rotate(45deg);
+}
+@keyframes pb-pop { from { opacity: 0; transform: translate(-50%, -88%) scale(.8); } to { opacity: 1; transform: translate(-50%, -100%) scale(1); } }
+
+@media (max-width: 639px) {
+  .pb-bubble { max-width: 180px; font-size: 14px; padding: 8px 12px; }
+  .pb-zzz { font-size: 16px; }
+}
+
+/* Less motion: he simply fades in and out where he stands. */
+@media (prefers-reduced-motion: reduce) {
+  .pb { transition: opacity .3s ease; }
+  .pb--out { transform: none; }
+  .pb-move, .pb-rot, .pb-body, .pb-eye, .pb-lid, .pb-bubble { animation: none !important; }
+  .pb-body, .pb-body:hover { transition: none; transform: none; }
+  .pb-eye { opacity: .6; }
+  .pb--lazy .pb-lid { transform: translate(-50%, -50%) rotate(var(--pb-tilt)) scaleY(1); }
+  .pb-smoke, .pb-drip, .pb-zzz { display: none; }
+}
